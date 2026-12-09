@@ -35,7 +35,7 @@
 | Photos | Wikimedia Commons (licence CC à citer) ou kit presse de l'équipe | Selon candidat |
 | Titre IA | Données internes de l'app | — |
 
-## 3. Tables et champs à ajouter (proposition, non appliquée)
+## 3. Tables et champs ajoutés (appliqués au schéma le 09/12/2026)
 
 Toutes les nouvelles tables portent `sourceUrl`, `publishedAt`, `collectedAt` (règle de traçabilité), sauf mention contraire.
 
@@ -53,7 +53,7 @@ Toutes les nouvelles tables portent `sourceUrl`, `publishedAt`, `collectedAt` (r
 | **MayorTerm** | id, inseeCode, fullName, politicalNuance, startYear, endYear (nullable) |
 | **MunicipalOfficial** | id, inseeCode, fullName, function (maire, adjoint…), rank (nullable), politicalNuance |
 | Municipality | + population, populationYear, latitude, longitude |
-| Candidate | + birthDate, photoCredit, photoLicense, spectrumPosition (Decimal 0–1, nullable), spectrumSource |
+| Candidate | + birthDate, photoCredit, photoLicense, spectrumPosition (Decimal(3,2), de -1 gauche à +1 droite, nullable), spectrumSource |
 | ArcomMetric | + period [EQUITE, EGALITE] |
 | MediaAppearance | + location (meetings), endsAt ; enum `AppearanceStatus` à revoir (Annoncé / Confirmé affichés) |
 

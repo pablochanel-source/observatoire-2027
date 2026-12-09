@@ -328,7 +328,7 @@ model Conviction {
   offence            String
   sentence           String
   isFinal            Boolean
-  verificationStatus VerificationStatus
+  verificationStatus VerificationStatus @default(NON_VERIFIE)
   sourceUrl          String
   publishedAt        DateTime
   collectedAt        DateTime           @default(now())

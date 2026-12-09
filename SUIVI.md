@@ -40,11 +40,16 @@
 | 2026-12-09 | Montants en euros en `Decimal(15, 2)` ; `spectrumPosition` en `Decimal(3, 2)`, de -1 (gauche) à +1 (droite) | Décision de Pablo |
 | 2026-12-09 | Contraintes d'unicité sur les nouvelles tables (ElectionResult, Turnout, MunicipalFinance imposées ; équivalents naturels pour les autres) | Décision de Pablo |
 | 2026-12-09 | Schéma à 23 tables ; cahier §0/§4/§7, evolutions-v2.md (l. 3 et 60) et CLAUDE.md §3/§4/§5 mis à jour | Cohérence des fichiers de référence |
+| 2026-12-09 | Doublons sur colonnes vides : `NULLS NOT DISTINCT` dans la première migration SQL | Décision de Pablo |
+| 2026-12-09 | `spectrumPosition` : contrainte CHECK entre -1 et +1 dans la première migration SQL | Décision de Pablo |
+| 2026-12-09 | Équivalents naturels d'unicité validés ; pas de contrainte sur `Headline` | Décision de Pablo |
+| 2026-12-09 | Types déduits validés (Float lat/long, `politicalNuance` nullable, montants MunicipalFinance nullable, `PollRound` réutilisé, pas de FK `inseeCode`, `Headline.reviewedBy` texte nullable) ; `Conviction.verificationStatus` @default(NON_VERIFIE) | Décision de Pablo |
+| 2026-12-09 | Textes périmés corrigés : statuts d'agenda (CLAUDE.md §3, cahier §2), titre et `spectrumPosition` dans evolutions-v2.md §3 | Décision de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** aucune (schéma à 23 tables terminé, à vérifier dans le projet Claude).
-- **Fait :** `prisma/schema.prisma` à 23 tables, validé et formaté (Prisma 7.10.1) ; fichiers de référence alignés (CLAUDE.md §3/§4/§5, cahier §0/§4/§7, evolutions-v2.md l. 3 et 60).
-- **Reste :** initialisation du projet Next.js (aucun `package.json`, pas de `prisma.config.ts`) ; points ouverts §4.
+- **Tâche en cours :** aucune (finitions du schéma à 23 tables terminées, à vérifier dans le projet Claude).
+- **Fait :** `prisma/schema.prisma` à 23 tables, validé et formaté (Prisma 7.10.1) ; types et contraintes d'unicité validés ; fichiers de référence alignés.
+- **Reste :** initialisation du projet Next.js (aucun `package.json`, pas de `prisma.config.ts`) ; première migration avec les ajouts SQL listés en §3 ; points ouverts §4.
 - **Fichiers touchés :** prisma/schema.prisma, CLAUDE.md, cahier-des-charges/cahier-des-charges-v2.md, cahier-des-charges/evolutions-v2.md, SUIVI.md.
 - **Dernier état vérifié :** schéma valide et formaté (Prisma 7.10.1). Aucune migration, aucune base connectée.
 
@@ -53,10 +58,12 @@
 2. Trancher Supabase ou Neon.
 3. Trancher le modèle économique (impacte le paywall, pas le schéma).
 
+- **À faire lors de la première migration SQL** (non exprimable dans `schema.prisma`, à ajouter à la main dans le fichier de migration) :
+  - `NULLS NOT DISTINCT` sur les contraintes d'unicité contenant une colonne nullable : ElectionResult (electionId, round, inseeCode, candidateId), Turnout (electionId, round, inseeCode), Debate (electionId, channel, startsAt), DebatePollResult (debateId, pollId, theme, candidateId) — PostgreSQL 15 ou plus requis.
+  - Contrainte CHECK `spectrumPosition` entre -1 et +1 sur Candidate.
+
 ## 4. Points ouverts
 - Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).
-- Schéma, types déduits à confirmer : Float pour latitude/longitude, `politicalNuance` nullable (MayorTerm, MunicipalOfficial), montants MunicipalFinance nullable, pas de défaut pour `Conviction.verificationStatus`, réutilisation de `PollRound` pour ElectionResult/Turnout/Debate, pas de clé étrangère `inseeCode` → Municipality, `Headline.reviewedBy` en texte libre nullable.
-- Schéma, limites techniques : les contraintes d'unicité contenant une colonne nullable (`inseeCode` national, `startsAt`, `theme`, `candidateId`) ne bloquent pas les doublons quand cette colonne est vide (NULL distincts en PostgreSQL) ; l'intervalle -1/+1 de `spectrumPosition` n'est pas imposé en base (CHECK hors Prisma).
 - Supabase ou Neon pour PostgreSQL ?
 - `Proposal.costAnnounced` : coût annuel ou coût total ? (champ laissé tel quel, période à décider)
 - Patrimoine : méthode d'extraction des chiffres clés non définie (CLAUDE.md §3 réserve Claude Haiku à l'agenda et aux actus), fréquence de collecte HATVP / Journal officiel, place du module dans les priorités du cahier §2.

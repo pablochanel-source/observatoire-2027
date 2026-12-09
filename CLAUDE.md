@@ -65,7 +65,7 @@ Plateforme web de veille en temps réel sur la présidentielle 2027 (clôture pa
 
 **Stack imposée :** Next.js 15 (App Router, TypeScript strict, Server Components, Route Handlers) · PostgreSQL + Prisma · Tailwind, shadcn/ui, Lucide, Recharts, GeoJSON départements · Stripe Checkout + webhooks · Auth.js (magic link via Resend) · Vercel Cron · Claude Haiku (JSON structuré) uniquement pour extraire agenda TV/Radio et actus des flux RSS.
 
-**Modules :** tableau de bord · laboratoire des sondages (moyenne glissante 30 j, 1er/2nd tour strictement séparés) · parrainages + recherche par commune (500 signatures, 30 départements, plafond 50/département) · agenda TV/Radio/meetings (Annoncé / Confirmé / Diffusé / Annulé) · temps de parole et d'antenne Arcom · comparateur de programmes « Face-à-Face ».
+**Modules :** tableau de bord · laboratoire des sondages (moyenne glissante 30 j, 1er/2nd tour strictement séparés) · parrainages + recherche par commune (500 signatures, 30 départements, plafond 50/département) · agenda TV/Radio/meetings (Annoncé / Confirmé ; passage diffusé = lien replay, sans statut) · temps de parole et d'antenne Arcom · comparateur de programmes « Face-à-Face ».
 
 **Schéma (23 tables, multi-élections) :** Election, User, VerificationToken, Candidate, Poll, PollScore, Endorsement, Municipality, MediaAppearance, Proposal, ArcomMetric, AssetDeclaration, Conviction, CampaignFinance, ElectionResult, Turnout, MunicipalFinance, MayorTerm, MunicipalOfficial, Headline, Debate, DebateParticipant, DebatePollResult. Candidate, Poll et Endorsement sont rattachés à une Election. Toute nouvelle table = décision de Pablo. Cahier des charges de référence : `cahier-des-charges/cahier-des-charges-v2.md`.
 

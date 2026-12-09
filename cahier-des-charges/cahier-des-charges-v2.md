@@ -25,7 +25,7 @@ Contrainte de calendrier : le module parrainages doit être en ligne à l'ouvert
 - Sondages : moyenne glissante 30 j, filtres institut/hypothèse, 1er et 2nd tours strictement séparés.
 - Parrainages : compteur national, carte par département, double jauge (500 signatures, 30 départements, plafond 50 retenues par département).
 - Recherche par commune : maire, nuance politique (RNE), parrainage 2027 et historique 2017/2022.
-- Agenda TV/radio/meetings : statuts Annoncé / Confirmé / Diffusé / Annulé.
+- Agenda TV/radio/meetings : statuts Annoncé / Confirmé ; un passage diffusé n'a plus de statut, seulement un lien replay.
 - Comparateur de programmes « Face-à-Face ».
 - **Bloc « Voter » (nouveau)** : liens officiels uniquement, aucune démarche simulée (voir §5).
 
