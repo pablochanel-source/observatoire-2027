@@ -24,6 +24,7 @@ const elections: Prisma.ElectionCreateInput[] = [
     // Décret n° 2017-223 du 24 février 2017, JORF n° 47 du 24 février 2017 (art. 1 et 4).
     // Date limite des parrainages : décision CC n° 2017-165 PDR, JORF n° 0068 du 21 mars 2017.
     slug: "presidentielle-2017",
+    countryCode: "FR",
     type: ElectionType.PRESIDENTIELLE,
     year: 2017,
     round1Date: new Date("2017-04-23"),
@@ -40,6 +41,7 @@ const elections: Prisma.ElectionCreateInput[] = [
     // Décret n° 2022-66 du 26 janvier 2022, JORF n° 0022 du 27 janvier 2022 (art. 1 et 4).
     // Date limite des parrainages : décision CC n° 2022-187 PDR, JORF n° 0056 du 8 mars 2022.
     slug: "presidentielle-2022",
+    countryCode: "FR",
     type: ElectionType.PRESIDENTIELLE,
     year: 2022,
     round1Date: new Date("2022-04-10"),
@@ -55,6 +57,7 @@ const elections: Prisma.ElectionCreateInput[] = [
   {
     // Compte rendu du Conseil des ministres du 1er juillet 2026 (décret de convocation non publié).
     slug: "presidentielle-2027",
+    countryCode: "FR",
     type: ElectionType.PRESIDENTIELLE,
     year: 2027,
     round1Date: new Date("2027-04-18"),

@@ -90,6 +90,8 @@ enum AssetOrigin {
 model Election {
   id                           String         @id @default(cuid())
   slug                         String         @unique
+  /// Code pays ISO 3166-1 alpha-2
+  countryCode                  String         @default("FR")
   type                         ElectionType
   year                         Int
   round1Date                   DateTime       @db.Date
@@ -111,6 +113,7 @@ model Election {
   debates         Debate[]
 
   @@index([status])
+  @@index([countryCode])
 }
 
 model User {

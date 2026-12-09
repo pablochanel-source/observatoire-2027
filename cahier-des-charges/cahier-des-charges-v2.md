@@ -45,7 +45,7 @@ Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/R�
 
 | Table | Champs clés | Note |
 |---|---|---|
-| **Election** (nouvelle) | id, slug (`presidentielle-2027`), type [PRESIDENTIELLE, LEGISLATIVES, EUROPEENNES, MUNICIPALES, DEPARTEMENTALES, REGIONALES], year, round1Date, round2Date (nullable), endorsementDeadline (nullable), status [A_VENIR, EN_COURS, TERMINEE] | 2017 et 2022 deviennent des lignes `Election`, ce qui sert l'historique des parrainages |
+| **Election** (nouvelle) | id, slug (`presidentielle-2027`), countryCode (ISO 3166-1 alpha-2, `FR` par défaut), type [PRESIDENTIELLE, LEGISLATIVES, EUROPEENNES, MUNICIPALES, DEPARTEMENTALES, REGIONALES], year, round1Date, round2Date (nullable), endorsementDeadline (nullable), status [A_VENIR, EN_COURS, TERMINEE] | 2017 et 2022 deviennent des lignes `Election`, ce qui sert l'historique des parrainages |
 | User | id, email, emailVerified (nullable), plan, stripeCustomerId, activeUntil, alertPreferences | `emailVerified` exigé par l'adaptateur Auth.js |
 | **VerificationToken** (nouvelle) | identifier, token, expires | Jetons des liens magiques (Auth.js), sessions JWT |
 | Candidate | id, **electionId**, slug, fullName, party, currentRole, bio, photoUrl, status [DECLARE, OFFICIEL] | Une ligne par candidature : une personne candidate à deux élections a deux lignes (choix volontairement simple) |
@@ -88,3 +88,14 @@ Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel, au mo
 ## 8. Stack
 
 Next.js 15 (App Router, TypeScript strict) · PostgreSQL 18 (Neon) + Prisma · Tailwind, shadcn/ui, Lucide, Recharts, GeoJSON départements · Stripe Checkout + webhooks · Auth.js magic link via Resend · Vercel Cron · Claude Haiku pour l'extraction agenda/actus uniquement.
+
+## 9. V2 : extension aux pays européens
+
+L'application couvrira plus tard les élections des pays d'Europe. Préparation déjà en place : `Election.countryCode` (code pays ISO 3166-1 alpha-2, `FR` par défaut, indexé).
+
+Points à adapter alors (listés, non traités à ce stade) :
+
+- `ElectionType` : énumération propre à la France (présidentielle, législatives, européennes, municipales, départementales, régionales).
+- `Municipality` et codes INSEE : référentiel communal français, clé `inseeCode`.
+- Sources officielles par pays (équivalents du Journal officiel, du Conseil constitutionnel, du ministère de l'Intérieur, de l'INSEE, etc.).
+- Langues de l'interface.

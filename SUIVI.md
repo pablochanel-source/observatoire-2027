@@ -67,13 +67,14 @@
 | 2026-12-10 | Présidentielle 2027 : `datePrecision` JOUR (remplace MOIS), 18/04/2027 et 02/05/2027, A_VENIR, source = compte rendu du Conseil des ministres du 1er juillet 2026 (elysee.fr), `publishedAt` 2026-07-01T15:35:00Z, `endorsementDeadline` vide | Décision de Pablo |
 | 2026-12-10 | `publishedAt` d'un décret = date du Journal officiel à 00:00 UTC | Décision de Pablo |
 | 2026-12-10 | `prisma/seed.ts` écrit (upsert sur slug, 3 élections) et lancé deux fois : 3 lignes, aucun doublon | Consigne de Pablo |
+| 2026-12-10 | Préparer la V2 européenne : `Election.countryCode` String @default("FR") (ISO 3166-1 alpha-2), indexé ; migration `20261209233133_election_country_code` appliquée ; seed renseigne `countryCode` ; cahier §9 « V2 : extension aux pays européens » (points à adapter listés, non traités) | Décision de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** aucune (seed des élections terminé).
-- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 configurés ; règle mobile d'abord / PWA dans CLAUDE.md §3 et le cahier §0/§1 ; base Neon connectée en local (`.env`, pooler et directe) ; migrations `20261209231032_init` et `20261209232242_election_date_precision` appliquées ; seed des 3 présidentielles (2017, 2022, 2027) en base.
+- **Tâche en cours :** aucune (V2 européenne préparée : `countryCode`, cahier §9 ; CLAUDE.md §3 et cahier à vérifier dans le projet Claude).
+- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 configurés ; règle mobile d'abord / PWA dans CLAUDE.md §3 et le cahier §0/§1 ; base Neon connectée en local (`.env`, pooler et directe) ; migrations `20261209231032_init` `20261209232242_election_date_precision` et `20261209233133_election_country_code` appliquées ; seed des 3 présidentielles (2017, 2022, 2027) en base.
 - **Reste :** renseigner `DATABASE_URL` / `DIRECT_URL` sur Vercel ; seed des autres tables (non commencé) ; mise en œuvre PWA (non commencée).
-- **Fichiers touchés :** prisma/seed.ts, prisma.config.ts, package.json, package-lock.json, SUIVI.md.
-- **Dernier état vérifié (2026-12-10) :** connexions pooler et directe OK ; 23 tables présentes (hors `_prisma_migrations`) ; 4 index `NULLS NOT DISTINCT` et CHECK `spectrumPosition` présents en base ; `migrate status` à jour ; `migrate diff` base ↔ schéma : aucune différence (après la 2e migration) ; `prisma generate` et lint OK ; `tsc --noEmit` OK ; `prisma db seed` lancé 2 fois → table Election : 3 lignes, 3 slugs distincts.
+- **Fichiers touchés :** prisma/schema.prisma, prisma/migrations/20261209233133_election_country_code/migration.sql, prisma/seed.ts, cahier-des-charges/cahier-des-charges-v2.md (§4, §9), CLAUDE.md §3, SUIVI.md.
+- **Dernier état vérifié (2026-12-10) :** connexions pooler et directe OK ; 23 tables présentes (hors `_prisma_migrations`) ; 4 index `NULLS NOT DISTINCT` et CHECK `spectrumPosition` présents en base ; `migrate status` à jour ; `migrate diff` base ↔ schéma : aucune différence (après la 2e migration) ; `prisma generate` et lint OK ; `tsc --noEmit` OK ; `prisma db seed` lancé 2 fois → table Election : 3 lignes, 3 slugs distincts, `countryCode` FR ; index `Election_countryCode_idx` présent.
 
 ## 3. Prochaines tâches
 1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
