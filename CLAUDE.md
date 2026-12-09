@@ -63,7 +63,7 @@ Plateforme web de veille en temps réel sur la présidentielle 2027 (clôture pa
 
 **Modèle :** 100 % payant avec aperçu flouté (compteurs globaux, date de mise à jour et 2 premières lignes en clair). Stripe Checkout sans inscription ; le webhook crée l'accès et envoie un lien magique. Pass Campagne 19 € TTC (jusqu'au 31/05/2027), Pass Pro/Rédaction 149 € HT (exports CSV/PNG, alertes).
 
-**Stack imposée :** Next.js 15 (App Router, TypeScript strict, Server Components, Route Handlers) · PostgreSQL 17 (Neon) + Prisma · Tailwind, shadcn/ui, Lucide, Recharts, GeoJSON départements · Stripe Checkout + webhooks · Auth.js (magic link via Resend) · Vercel Cron · Claude Haiku (JSON structuré) uniquement pour extraire agenda TV/Radio et actus des flux RSS.
+**Stack imposée :** Next.js 15 (App Router, TypeScript strict, Server Components, Route Handlers) · PostgreSQL 18 (Neon) + Prisma · Tailwind, shadcn/ui, Lucide, Recharts, GeoJSON départements · Stripe Checkout + webhooks · Auth.js (magic link via Resend) · Vercel Cron · Claude Haiku (JSON structuré) uniquement pour extraire agenda TV/Radio et actus des flux RSS.
 
 **Modules :** tableau de bord · laboratoire des sondages (moyenne glissante 30 j, 1er/2nd tour strictement séparés) · parrainages + recherche par commune (500 signatures, 30 départements, plafond 50/département) · agenda TV/Radio/meetings (Annoncé / Confirmé ; passage diffusé = lien replay, sans statut) · temps de parole et d'antenne Arcom · comparateur de programmes « Face-à-Face ».
 
