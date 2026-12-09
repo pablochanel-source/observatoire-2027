@@ -53,13 +53,16 @@
 | 2026-12-09 | Turbopack conservé dans les scripts dev et build | Décision de Pablo |
 | 2026-12-09 | Vulnérabilités `npm audit` : attendre les correctifs ; contrôle `npm audit` obligatoire avant mise en production | Décision de Pablo |
 | 2026-12-09 | Page de démonstration du gabarit conservée jusqu'aux premières pages | Décision de Pablo |
+| 2026-12-09 | Script `"postinstall": "prisma generate"` | Décision de Pablo (Prisma Client généré à chaque installation, dont le build Vercel) |
+| 2026-12-09 | Node 22.x fixé via `"engines"` dans package.json | Décision de Pablo (WebSocket natif requis par le pilote Neon) |
+| 2026-12-09 | `dotenv` reste en devDependencies | Décision de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** aucune (initialisation Next.js + Prisma terminée, à vérifier dans le projet Claude).
-- **Fait :** create-next-app 15.5.29 ; next-auth 5.0.0-beta.32, prisma / @prisma/client / @prisma/adapter-neon 7.10.1, dotenv 18.0.10 en versions fixées ; `prisma.config.ts` (doc Prisma 7 : `dotenv/config`, `datasource.url = env("DIRECT_URL")`) ; `src/lib/db.ts` (instance unique de PrismaClient avec `PrismaNeon` sur `DATABASE_URL`) ; `.env.example` (DATABASE_URL, DIRECT_URL vides).
-- **Reste :** étape `prisma generate` dans le build Vercel (voir §4) ; première migration avec les ajouts SQL listés en §3.
-- **Fichiers touchés :** prisma.config.ts, src/lib/db.ts, .env.example, package.json, package-lock.json, SUIVI.md.
-- **Dernier état vérifié :** `prisma generate` OK (avec `DIRECT_URL` renseignée), `npm run lint` OK, `npm run build` OK, `tsc --noEmit` OK. Aucune base connectée, aucun `.env` local.
+- **Tâche en cours :** aucune (configuration build terminée, à vérifier dans le projet Claude).
+- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 ; `prisma.config.ts`, `src/lib/db.ts`, `.env.example` ; `postinstall: prisma generate` ; `engines.node = 22.x`.
+- **Reste :** créer la base Neon et renseigner `DATABASE_URL` / `DIRECT_URL` (local et Vercel) ; première migration avec les ajouts SQL listés en §3.
+- **Fichiers touchés :** package.json, package-lock.json, SUIVI.md.
+- **Dernier état vérifié :** `npm install` (postinstall → Prisma Client généré, avec `DIRECT_URL` renseignée), `npm run lint` OK, `npm run build` OK. Aucune base connectée.
 
 ## 3. Prochaines tâches
 1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
@@ -74,7 +77,7 @@
 
 ## 4. Points ouverts
 - Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).
-- `prisma generate` exige `DIRECT_URL` (le helper `env()` de `prisma.config.ts` échoue si la variable est absente, même vide) ; `src/generated/` étant ignoré par git, le build Vercel doit lancer `prisma generate` (script `postinstall` ou commande de build) avec `DIRECT_URL` définie : à décider.
+- `npm install` lance `prisma generate` (postinstall), qui exige `DIRECT_URL` : sans `.env` local ni variable définie, l'installation échoue. `DIRECT_URL` doit aussi être définie sur Vercel pour le build.
 - `Proposal.costAnnounced` : coût annuel ou coût total ? (champ laissé tel quel, période à décider)
 - Patrimoine : méthode d'extraction des chiffres clés non définie (CLAUDE.md §3 réserve Claude Haiku à l'agenda et aux actus), fréquence de collecte HATVP / Journal officiel, place du module dans les priorités du cahier §2.
 - Modèle économique à choisir : A hard paywall (CDC actuel) / B gratuit public + Pro payant (recommandé) / C B2B pur. Doc : https://claude.ai/artifact/Pdgpur19wQ6im1yi221DMM
