@@ -57,26 +57,26 @@
 | 2026-12-09 | Node 22.x fixé via `"engines"` dans package.json | Décision de Pablo (WebSocket natif requis par le pilote Neon) |
 | 2026-12-09 | `dotenv` reste en devDependencies | Décision de Pablo |
 | 2026-12-09 | Mobile d'abord (téléphone, tablette, ordinateur) ; application web installable (PWA : manifeste, icônes, notifications push pour les alertes) ; pas d'app native ; chaque page vérifiée en 375, 768 et 1280 px. Écrit dans CLAUDE.md §3 et cahier §0/§1 | Décision de Pablo |
+| 2026-12-10 | Première migration `20261209231032_init` créée (`migrate dev --create-only`), complétée à la main (`NULLS NOT DISTINCT` sur ElectionResult, Turnout, Debate, DebatePollResult ; CHECK `Candidate_spectrumPosition_check` entre -1 et +1) puis appliquée à Neon avec `migrate deploy` ; aucun seed | Consigne de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** aucune (règle mobile d'abord + PWA ajoutée aux fichiers de référence, à vérifier dans le projet Claude).
-- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 configurés ; règle mobile d'abord / PWA / vérification 375-768-1280 px dans CLAUDE.md §3 et le cahier §0/§1.
-- **Reste :** créer la base Neon et renseigner `DATABASE_URL` / `DIRECT_URL` (local et Vercel) ; première migration avec les ajouts SQL listés en §3 ; mise en œuvre PWA (non commencée).
-- **Fichiers touchés :** CLAUDE.md, cahier-des-charges/cahier-des-charges-v2.md, SUIVI.md.
-- **Dernier état vérifié :** aucun code modifié ; dernier build et lint OK (commit 25ce322). Aucune base connectée.
+- **Tâche en cours :** aucune (première migration appliquée).
+- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 configurés ; règle mobile d'abord / PWA dans CLAUDE.md §3 et le cahier §0/§1 ; base Neon connectée en local (`.env`, pooler et directe) ; migration `20261209231032_init` appliquée.
+- **Reste :** renseigner `DATABASE_URL` / `DIRECT_URL` sur Vercel ; seed (non commencé) ; mise en œuvre PWA (non commencée).
+- **Fichiers touchés :** prisma/migrations/ (migration_lock.toml, 20261209231032_init/migration.sql), SUIVI.md.
+- **Dernier état vérifié (2026-12-10) :** connexions pooler et directe OK ; 23 tables présentes (hors `_prisma_migrations`) ; 4 index `NULLS NOT DISTINCT` et CHECK `spectrumPosition` présents en base ; `migrate status` à jour ; `migrate diff` base ↔ schéma : aucune différence.
 
 ## 3. Prochaines tâches
 1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
 2. ~~Trancher Supabase ou Neon~~ → Neon (PostgreSQL 17), décidé le 2026-12-09.
 3. Trancher le modèle économique (impacte le paywall, pas le schéma).
 
-- **À faire lors de la première migration SQL** (non exprimable dans `schema.prisma`, à ajouter à la main dans le fichier de migration) :
-  - `NULLS NOT DISTINCT` sur les contraintes d'unicité contenant une colonne nullable : ElectionResult (electionId, round, inseeCode, candidateId), Turnout (electionId, round, inseeCode), Debate (electionId, channel, startsAt), DebatePollResult (debateId, pollId, theme, candidateId) — PostgreSQL 15 ou plus requis.
-  - Contrainte CHECK `spectrumPosition` entre -1 et +1 sur Candidate.
+- ~~À faire lors de la première migration SQL~~ → fait le 2026-12-10 dans `20261209231032_init` (`NULLS NOT DISTINCT` sur ElectionResult, Turnout, Debate, DebatePollResult ; CHECK `spectrumPosition` entre -1 et +1). Ces ajouts manuels ne sont pas dans `schema.prisma` : à reporter à la main si une future migration recrée ces index.
 
 - **Avant toute mise en production :** contrôle `npm audit` obligatoire (vulnérabilités connues au 2026-12-09 : postcss via next 15.5.29 ; effect via @prisma/config / prisma 7.10.1).
 
 ## 4. Points ouverts
+- Version PostgreSQL : la base Neon fournie tourne en PostgreSQL 18 (`server_version_num` 180007), la décision du 2026-12-09 dit PostgreSQL 17. Migration appliquée sur la 18. Garder la 18 (et corriger CLAUDE.md §3, cahier §8, SUIVI) ou recréer le projet Neon en 17 ?
 - PWA : technique des notifications push non choisie (service worker, abonnements, stockage des abonnements : aucune table prévue au schéma), place du push parmi les canaux d'alerte (cahier §2 : email puis Slack/webhook).
 - Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).
 - `npm install` lance `prisma generate` (postinstall), qui exige `DIRECT_URL` : sans `.env` local ni variable définie, l'installation échoue. `DIRECT_URL` doit aussi être définie sur Vercel pour le build.
