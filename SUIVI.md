@@ -25,12 +25,19 @@
 | 2026-12-09 | Préfixe `/[election]/` dans les URL | Choix de Pablo |
 | 2026-12-09 | Suppression restreinte sur toutes les relations (défaut Prisma) | Éviter la perte de données sourcées |
 | 2026-12-09 | `Proposal.costAnnounced` laissé tel quel (Decimal nullable, euros) ; période à décider plus tard | Choix de Pablo |
+| 2026-12-09 | CLAUDE.md §3 et cahier des charges §4 mis à jour avec le nombre réel de tables (12) | Cohérence des fichiers de référence |
+| 2026-12-09 | `/` redirige vers l'élection `EN_COURS` | Choix de Pablo (cohérent avec CDC §4) |
+| 2026-12-09 | `PollScore` sans `sourceUrl`/`publishedAt`/`collectedAt`, tracé par son `Poll` parent ; exception écrite dans CLAUDE.md §4 | Choix de Pablo |
+| 2026-12-09 | `PollScore.value` en `Decimal(5, 2)` | Choix de Pablo |
+| 2026-12-09 | Écarts confirmés : `User.emailVerified`, `sourceUrl`/`publishedAt`/`collectedAt` sur `Election`, `Proposal.previousVersionId`, `Endorsement.inseeCode` nullable | Validés par Pablo |
+| 2026-12-09 | Patrimoine des candidats : table `AssetDeclaration` (origin JOURNAL_OFFICIEL/HATVP, documentUrl, declaredAt, 5 montants Decimal(15,2) nullable en euros, verificationStatus défaut NON_VERIFIE, traçabilité) ; aucune valeur estimée | Décision de Pablo |
+| 2026-12-09 | Sources HATVP open data et Journal officiel ajoutées au cahier des charges §7 | Décision de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** aucune (tâche « arborescence + schema.prisma » terminée, à vérifier dans le projet Claude).
-- **Fait :** CLAUDE.md, SUIVI.md, analyse de rentabilité, cahier des charges v2, dépôt GitHub privé créé et alimenté ; décisions schéma/auth/versions consignées (§1) ; `prisma/schema.prisma` écrit (11 tables : 9 du CDC + `VerificationToken` + `PollScore`), validé par `prisma validate` 7.10.1.
-- **Reste :** l'arborescence Next.js validée (préfixe `/[election]/`) n'est pas encore créée : aucun `package.json`, aucune dépendance installée, pas de `prisma.config.ts`.
-- **Fichiers touchés :** SUIVI.md, prisma/schema.prisma.
+- **Tâche en cours :** aucune (tâche « décisions schéma + patrimoine » terminée, à vérifier dans le projet Claude).
+- **Fait :** `prisma/schema.prisma` à 12 tables (ajout `AssetDeclaration`, `PollScore.value` en Decimal(5,2)), validé et formaté par Prisma 7.10.1 ; CLAUDE.md §3/§4 et cahier des charges §0/§4/§7 mis à jour.
+- **Reste :** initialisation du projet Next.js et création de l'arborescence validée (préfixe `/[election]/`, `/` → élection EN_COURS) : aucun `package.json`, aucune dépendance, pas de `prisma.config.ts`.
+- **Fichiers touchés :** prisma/schema.prisma, CLAUDE.md, cahier-des-charges/cahier-des-charges-v2.md, SUIVI.md.
 - **Dernier état vérifié :** schéma valide et formaté (Prisma 7.10.1). Aucune migration, aucune base connectée.
 
 ## 3. Prochaines tâches
@@ -41,6 +48,7 @@
 ## 4. Points ouverts
 - Supabase ou Neon pour PostgreSQL ?
 - `Proposal.costAnnounced` : coût annuel ou coût total ? (champ laissé tel quel, période à décider)
+- Patrimoine : méthode d'extraction des chiffres clés non définie (CLAUDE.md §3 réserve Claude Haiku à l'agenda et aux actus), fréquence de collecte HATVP / Journal officiel, place du module dans les priorités du cahier §2.
 - Modèle économique à choisir : A hard paywall (CDC actuel) / B gratuit public + Pro payant (recommandé) / C B2B pur. Doc : https://claude.ai/artifact/Pdgpur19wQ6im1yi221DMM
 - Test de prévente avant de coder ? (seuil proposé : ≥ 5 préventes Pro/Cabinet avant le 10/01/2027)
 - Réduire le MVP à parrainages par commune + alertes + exports ?

@@ -8,7 +8,7 @@
 |---|---|---|
 | 1 | **Modèle de données multi-élections** : une table `Election` ; candidats, sondages et parrainages rattachés à une élection. Objectif : réutiliser l'app aux législatives, départementales/régionales 2028, européennes 2029, municipales 2032. | Validé par Pablo (09/12/2026) |
 | 2 | **Pas de lien de vote en ligne** (le vote par Internet n'existe pas en France, sauf Français de l'étranger aux législatives). Remplacé par des **liens officiels** : vérifier son inscription, trouver son bureau, procuration en ligne. | Validé par Pablo (09/12/2026) |
-| 3 | Schéma : **9 tables** au lieu de 8 (ajout de `Election`), conséquence du point 1. | Découle du point 1 |
+| 3 | Schéma : **12 tables** au lieu de 8 : `Election` (point 1), `VerificationToken` (lien magique Auth.js), `PollScore` (scores des sondages), `AssetDeclaration` (patrimoine des candidats). | Validé par Pablo (09/12/2026) |
 | — | Modèle économique (hard paywall / gratuit + Pro / B2B pur) | **Ouvert**, voir SUIVI.md |
 | — | Chatbot, débats et meetings comme modules à part entière | **Ouvert**, non intégré tant que Pablo n'a pas tranché |
 
@@ -38,21 +38,24 @@ Contrainte de calendrier : le module parrainages doit être en ligne à l'ouvert
 
 Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/Rédaction 149 € HT · Pack Cabinet 490 € HT. Stripe Checkout sans inscription, webhook → accès + lien magique (Resend). Paywall appliqué côté serveur.
 
-## 4. Schéma de données (9 tables)
+## 4. Schéma de données (12 tables)
 
 | Table | Champs clés | Note |
 |---|---|---|
 | **Election** (nouvelle) | id, slug (`presidentielle-2027`), type [PRESIDENTIELLE, LEGISLATIVES, EUROPEENNES, MUNICIPALES, DEPARTEMENTALES, REGIONALES], year, round1Date, round2Date (nullable), endorsementDeadline (nullable), status [A_VENIR, EN_COURS, TERMINEE] | 2017 et 2022 deviennent des lignes `Election`, ce qui sert l'historique des parrainages |
-| User | id, email, plan, stripeCustomerId, activeUntil, alertPreferences | Inchangé |
+| User | id, email, emailVerified (nullable), plan, stripeCustomerId, activeUntil, alertPreferences | `emailVerified` exigé par l'adaptateur Auth.js |
+| **VerificationToken** (nouvelle) | identifier, token, expires | Jetons des liens magiques (Auth.js), sessions JWT |
 | Candidate | id, **electionId**, slug, fullName, party, currentRole, bio, photoUrl, status [DECLARE, OFFICIEL] | Une ligne par candidature : une personne candidate à deux élections a deux lignes (choix volontairement simple) |
-| Poll | id, **electionId**, institute, sponsor, buyer (nullable), fieldworkStart, fieldworkEnd, sampleSize, marginOfError (nullable), round [1, 2], hypothesis, noticeUrl, scores | `buyer` et `marginOfError` ajoutés pour les mentions légales (§6) |
+| Poll | id, **electionId**, institute, sponsor, buyer (nullable), fieldworkStart, fieldworkEnd, sampleSize, marginOfError (nullable), round [1, 2], hypothesis, noticeUrl | `buyer` et `marginOfError` ajoutés pour les mentions légales (§6). Scores dans `PollScore` |
+| **PollScore** (nouvelle) | id, pollId, candidateId, value (Decimal 5,2) | Sans `sourceUrl`/`publishedAt`/`collectedAt` : tracé par son sondage parent |
 | Endorsement | id, **electionId** (remplace `year`), officialName, role, inseeCode, departmentCode, candidateId | |
-| Municipality | inseeCode, postalCode, name, departmentCode, mayorName, politicalNuance | Seul territoire stocké. Les circonscriptions (législatives) seront une décision future, pas maintenant |
+| Municipality | inseeCode, postalCodes (liste), name, departmentCode, mayorName, politicalNuance | Seul territoire stocké. Les circonscriptions (législatives) seront une décision future, pas maintenant |
 | MediaAppearance | id, candidateId, mediaType [TV, RADIO, MEETING], outletName, showName, startsAt (nullable), status, replayUrl, verificationStatus | |
 | Proposal | id, candidateId, theme, title, summary, costAnnounced (nullable), status, previousVersion | |
 | ArcomMetric | id, candidateId, outletName, periodStart, periodEnd, speakingTimeSec, airtimeSec | |
+| **AssetDeclaration** (nouvelle) | id, candidateId, origin [JOURNAL_OFFICIEL, HATVP], documentUrl, declaredAt, realEstate, financialAssets, otherAssets, liabilities, netWorth, verificationStatus (défaut NON_VERIFIE) | Chiffres clés extraits du document, en euros, nullable : vides si absents du document, aucune valeur estimée |
 
-Toutes les tables de données portent `sourceUrl`, `publishedAt`, `collectedAt`. L'élection affichée par défaut est celle dont le statut est `EN_COURS`. Aucune fonctionnalité spécifique aux autres types d'élection n'est construite maintenant : seul le modèle les permet.
+Toutes les tables de données portent `sourceUrl`, `publishedAt`, `collectedAt` (exception : `PollScore`, tracé par `Poll`). L'élection affichée par défaut est celle dont le statut est `EN_COURS`. Aucune fonctionnalité spécifique aux autres types d'élection n'est construite maintenant : seul le modèle les permet.
 
 ## 5. Bloc « Voter » : liens officiels
 
@@ -75,7 +78,7 @@ Règles : liens externes uniquement, ouverts dans un nouvel onglet, jamais de fo
 
 ## 7. Sources et fréquences
 
-Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel, au moins 2×/semaine pendant la collecte) · Maires et communes (RNE, mensuel) · Programmes (sites officiels, quotidien, détection de diffs) · Arcom (à chaque publication) · Actus et agenda (RSS + extraction Claude Haiku en JSON, horaire).
+Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel, au moins 2×/semaine pendant la collecte) · Maires et communes (RNE, mensuel) · Programmes (sites officiels, quotidien, détection de diffs) · Arcom (à chaque publication) · Actus et agenda (RSS + extraction Claude Haiku en JSON, horaire) · Patrimoine des candidats : HATVP open data (https://www.hatvp.fr/open-data/) et Journal officiel (fréquence à définir).
 
 ## 8. Stack
 

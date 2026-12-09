@@ -62,6 +62,11 @@ enum ProposalStatus {
   RETIREE
 }
 
+enum AssetOrigin {
+  JOURNAL_OFFICIEL
+  HATVP
+}
+
 model Election {
   id                  String         @id @default(cuid())
   slug                String         @unique
@@ -116,12 +121,13 @@ model Candidate {
   publishedAt DateTime
   collectedAt DateTime        @default(now())
 
-  election         Election          @relation(fields: [electionId], references: [id])
-  pollScores       PollScore[]
-  endorsements     Endorsement[]
-  mediaAppearances MediaAppearance[]
-  proposals        Proposal[]
-  arcomMetrics     ArcomMetric[]
+  election          Election           @relation(fields: [electionId], references: [id])
+  pollScores        PollScore[]
+  endorsements      Endorsement[]
+  mediaAppearances  MediaAppearance[]
+  proposals         Proposal[]
+  arcomMetrics      ArcomMetric[]
+  assetDeclarations AssetDeclaration[]
 
   @@unique([electionId, slug])
 }
@@ -154,7 +160,7 @@ model PollScore {
   id          String  @id @default(cuid())
   pollId      String
   candidateId String
-  value       Decimal
+  value       Decimal @db.Decimal(5, 2)
 
   poll      Poll      @relation(fields: [pollId], references: [id])
   candidate Candidate @relation(fields: [candidateId], references: [id])
@@ -254,4 +260,25 @@ model ArcomMetric {
   candidate Candidate @relation(fields: [candidateId], references: [id])
 
   @@unique([candidateId, outletName, periodStart, periodEnd])
+}
+
+model AssetDeclaration {
+  id                 String             @id @default(cuid())
+  candidateId        String
+  origin             AssetOrigin
+  documentUrl        String
+  declaredAt         DateTime           @db.Date
+  realEstate         Decimal?           @db.Decimal(15, 2)
+  financialAssets    Decimal?           @db.Decimal(15, 2)
+  otherAssets        Decimal?           @db.Decimal(15, 2)
+  liabilities        Decimal?           @db.Decimal(15, 2)
+  netWorth           Decimal?           @db.Decimal(15, 2)
+  verificationStatus VerificationStatus @default(NON_VERIFIE)
+  sourceUrl          String
+  publishedAt        DateTime
+  collectedAt        DateTime           @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@index([candidateId, declaredAt])
 }
