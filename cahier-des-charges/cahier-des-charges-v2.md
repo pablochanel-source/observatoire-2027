@@ -15,7 +15,7 @@
 
 ## 1. Cap
 
-Plateforme web de veille sur la présidentielle 2027 : parrainages (clôture 12 mars 2027, 18 h), 1er tour 18 avril, 2nd tour 2 mai 2027. Cibles : journalistes (PQR, pigistes), collaborateurs d'élus, cabinets d'affaires publiques, citoyens engagés. Promesse : tout centraliser au même endroit, sourcé, avec alertes et exports.
+Plateforme web de veille sur la présidentielle 2027 : parrainages (date limite des parrainages 2027 : non fixée, à renseigner dès le texte officiel), 1er tour 18 avril, 2nd tour 2 mai 2027. Cibles : journalistes (PQR, pigistes), collaborateurs d'élus, cabinets d'affaires publiques, citoyens engagés. Promesse : tout centraliser au même endroit, sourcé, avec alertes et exports.
 
 Contrainte de calendrier : le module parrainages doit être en ligne à l'ouverture de la collecte (décret de convocation au plus tard le 7 février 2027).
 
@@ -45,7 +45,7 @@ Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/R�
 
 | Table | Champs clés | Note |
 |---|---|---|
-| **Election** (nouvelle) | id, slug (`presidentielle-2027`), countryCode (ISO 3166-1 alpha-2, `FR` par défaut), type [PRESIDENTIELLE, LEGISLATIVES, EUROPEENNES, MUNICIPALES, DEPARTEMENTALES, REGIONALES], year, round1Date, round2Date (nullable), endorsementDeadline (nullable), status [A_VENIR, EN_COURS, TERMINEE] | 2017 et 2022 deviennent des lignes `Election`, ce qui sert l'historique des parrainages |
+| **Election** (nouvelle) | id, slug (`presidentielle-2027`), countryCode (ISO 3166-1 alpha-2, `FR` par défaut), type [PRESIDENTIELLE, LEGISLATIVES, EUROPEENNES, MUNICIPALES, DEPARTEMENTALES, REGIONALES], year, round1Date, round2Date (nullable), datePrecision [JOUR, MOIS] (défaut JOUR ; en MOIS, round1Date = 1er du mois annoncé, affiché « mois + année (dates à confirmer) »), endorsementDeadline (nullable), endorsementDeadlineSourceUrl (nullable, source de la date limite des parrainages), status [A_VENIR, EN_COURS, TERMINEE] | 2017 et 2022 deviennent des lignes `Election`, ce qui sert l'historique des parrainages |
 | User | id, email, emailVerified (nullable), plan, stripeCustomerId, activeUntil, alertPreferences | `emailVerified` exigé par l'adaptateur Auth.js |
 | **VerificationToken** (nouvelle) | identifier, token, expires | Jetons des liens magiques (Auth.js), sessions JWT |
 | Candidate | id, **electionId**, slug, fullName, party, currentRole, bio, photoUrl, status [DECLARE, OFFICIEL] | Une ligne par candidature : une personne candidate à deux élections a deux lignes (choix volontairement simple) |
@@ -99,3 +99,4 @@ Points à adapter alors (listés, non traités à ce stade) :
 - `Municipality` et codes INSEE : référentiel communal français, clé `inseeCode`.
 - Sources officielles par pays (équivalents du Journal officiel, du Conseil constitutionnel, du ministère de l'Intérieur, de l'INSEE, etc.).
 - Langues de l'interface.
+- Unicité de `Election.slug` par pays (`countryCode` + `slug`) à prévoir en V2.

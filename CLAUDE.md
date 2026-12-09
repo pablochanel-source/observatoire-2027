@@ -64,7 +64,7 @@ Hors périmètre non traité : [ce qui a été vu mais volontairement pas fait] 
 
 ## 3. Le projet
 
-Plateforme web de veille en temps réel sur la présidentielle 2027 (clôture parrainages 12 mars, 1er tour 18 avril, 2nd tour 2 mai 2027). Cibles : journalistes, collaborateurs d'élus, affaires publiques, citoyens engagés.
+Plateforme web de veille en temps réel sur la présidentielle 2027 (1er tour 18 avril, 2nd tour 2 mai 2027 ; date limite des parrainages 2027 : non fixée, à renseigner dès le texte officiel). Cibles : journalistes, collaborateurs d'élus, affaires publiques, citoyens engagés.
 
 **Modèle :** 100 % payant avec aperçu flouté (compteurs globaux, date de mise à jour et 2 premières lignes en clair). Stripe Checkout sans inscription ; le webhook crée l'accès et envoie un lien magique. Pass Campagne 19 € TTC (jusqu'au 31/05/2027), Pass Pro/Rédaction 149 € HT (exports CSV/PNG, alertes).
 
