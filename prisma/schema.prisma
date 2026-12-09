@@ -1,0 +1,257 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ElectionType {
+  PRESIDENTIELLE
+  LEGISLATIVES
+  EUROPEENNES
+  MUNICIPALES
+  DEPARTEMENTALES
+  REGIONALES
+}
+
+enum ElectionStatus {
+  A_VENIR
+  EN_COURS
+  TERMINEE
+}
+
+enum Plan {
+  CAMPAGNE
+  PRO
+  CABINET
+}
+
+enum CandidateStatus {
+  DECLARE
+  OFFICIEL
+}
+
+enum PollRound {
+  TOUR_1
+  TOUR_2
+}
+
+enum MediaType {
+  TV
+  RADIO
+  MEETING
+}
+
+enum AppearanceStatus {
+  ANNONCE
+  CONFIRME
+  DIFFUSE
+  ANNULE
+}
+
+enum VerificationStatus {
+  NON_VERIFIE
+  VERIFIE
+}
+
+enum ProposalStatus {
+  ACTIVE
+  MODIFIEE
+  RETIREE
+}
+
+model Election {
+  id                  String         @id @default(cuid())
+  slug                String         @unique
+  type                ElectionType
+  year                Int
+  round1Date          DateTime       @db.Date
+  round2Date          DateTime?      @db.Date
+  endorsementDeadline DateTime?
+  status              ElectionStatus
+  sourceUrl           String
+  publishedAt         DateTime
+  collectedAt         DateTime       @default(now())
+
+  candidates   Candidate[]
+  polls        Poll[]
+  endorsements Endorsement[]
+
+  @@index([status])
+}
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  emailVerified    DateTime?
+  plan             Plan?
+  stripeCustomerId String?   @unique
+  activeUntil      DateTime?
+  alertPreferences Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+model Candidate {
+  id          String          @id @default(cuid())
+  electionId  String
+  slug        String
+  fullName    String
+  party       String?
+  currentRole String?
+  bio         String?
+  photoUrl    String?
+  status      CandidateStatus
+  sourceUrl   String
+  publishedAt DateTime
+  collectedAt DateTime        @default(now())
+
+  election         Election          @relation(fields: [electionId], references: [id])
+  pollScores       PollScore[]
+  endorsements     Endorsement[]
+  mediaAppearances MediaAppearance[]
+  proposals        Proposal[]
+  arcomMetrics     ArcomMetric[]
+
+  @@unique([electionId, slug])
+}
+
+model Poll {
+  id             String    @id @default(cuid())
+  electionId     String
+  institute      String
+  sponsor        String
+  buyer          String?
+  fieldworkStart DateTime  @db.Date
+  fieldworkEnd   DateTime  @db.Date
+  sampleSize     Int
+  marginOfError  Decimal?  @db.Decimal(4, 2)
+  round          PollRound
+  hypothesis     String
+  noticeUrl      String
+  sourceUrl      String
+  publishedAt    DateTime
+  collectedAt    DateTime  @default(now())
+
+  election Election    @relation(fields: [electionId], references: [id])
+  scores   PollScore[]
+
+  @@unique([electionId, institute, fieldworkStart, fieldworkEnd, round, hypothesis])
+  @@index([electionId, round, fieldworkEnd])
+}
+
+model PollScore {
+  id          String  @id @default(cuid())
+  pollId      String
+  candidateId String
+  value       Decimal
+
+  poll      Poll      @relation(fields: [pollId], references: [id])
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@unique([pollId, candidateId])
+  @@index([candidateId])
+}
+
+model Endorsement {
+  id             String   @id @default(cuid())
+  electionId     String
+  candidateId    String
+  officialName   String
+  role           String
+  inseeCode      String?
+  departmentCode String
+  sourceUrl      String
+  publishedAt    DateTime
+  collectedAt    DateTime @default(now())
+
+  election  Election  @relation(fields: [electionId], references: [id])
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@unique([electionId, officialName, role, departmentCode])
+  @@index([electionId, candidateId])
+  @@index([electionId, departmentCode])
+  @@index([inseeCode])
+}
+
+model Municipality {
+  inseeCode       String   @id
+  postalCodes     String[]
+  name            String
+  departmentCode  String
+  mayorName       String?
+  politicalNuance String?
+  sourceUrl       String
+  publishedAt     DateTime
+  collectedAt     DateTime @default(now())
+
+  @@index([name])
+  @@index([departmentCode])
+}
+
+model MediaAppearance {
+  id                 String             @id @default(cuid())
+  candidateId        String
+  mediaType          MediaType
+  outletName         String
+  showName           String?
+  startsAt           DateTime?
+  status             AppearanceStatus
+  replayUrl          String?
+  verificationStatus VerificationStatus @default(NON_VERIFIE)
+  sourceUrl          String
+  publishedAt        DateTime
+  collectedAt        DateTime           @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@index([candidateId, startsAt])
+  @@index([status, startsAt])
+}
+
+model Proposal {
+  id                String         @id @default(cuid())
+  candidateId       String
+  theme             String
+  title             String
+  summary           String
+  costAnnounced     Decimal?       @db.Decimal(15, 2)
+  status            ProposalStatus
+  previousVersionId String?        @unique
+  sourceUrl         String
+  publishedAt       DateTime
+  collectedAt       DateTime       @default(now())
+
+  candidate       Candidate @relation(fields: [candidateId], references: [id])
+  previousVersion Proposal? @relation("ProposalVersions", fields: [previousVersionId], references: [id])
+  nextVersion     Proposal? @relation("ProposalVersions")
+
+  @@index([candidateId, theme])
+}
+
+model ArcomMetric {
+  id              String   @id @default(cuid())
+  candidateId     String
+  outletName      String
+  periodStart     DateTime @db.Date
+  periodEnd       DateTime @db.Date
+  speakingTimeSec Int
+  airtimeSec      Int
+  sourceUrl       String
+  publishedAt     DateTime
+  collectedAt     DateTime @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@unique([candidateId, outletName, periodStart, periodEnd])
+}

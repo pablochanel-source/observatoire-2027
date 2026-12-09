@@ -27,14 +27,14 @@
 | 2026-12-09 | `Proposal.costAnnounced` laissé tel quel (Decimal nullable, euros) ; période à décider plus tard | Choix de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** synchronisation GitHub + dossier local, puis lancement du code avec Claude Code.
-- **Fait :** CLAUDE.md, SUIVI.md, analyse de rentabilité, cahier des charges v2, dépôt GitHub privé pablochanel-source/observatoire-2027 créé et alimenté.
-- **Reste :** 1re tâche de code = proposer l'arborescence et le schema.prisma (9 tables), à valider par Pablo avant toute page.
-- **Fichiers touchés :** CLAUDE.md, SUIVI.md, cahier-des-charges/cahier-des-charges-v2.md.
-- **Dernier état vérifié :** aucun code pour l'instant.
+- **Tâche en cours :** aucune (tâche « arborescence + schema.prisma » terminée, à vérifier dans le projet Claude).
+- **Fait :** CLAUDE.md, SUIVI.md, analyse de rentabilité, cahier des charges v2, dépôt GitHub privé créé et alimenté ; décisions schéma/auth/versions consignées (§1) ; `prisma/schema.prisma` écrit (11 tables : 9 du CDC + `VerificationToken` + `PollScore`), validé par `prisma validate` 7.10.1.
+- **Reste :** l'arborescence Next.js validée (préfixe `/[election]/`) n'est pas encore créée : aucun `package.json`, aucune dépendance installée, pas de `prisma.config.ts`.
+- **Fichiers touchés :** SUIVI.md, prisma/schema.prisma.
+- **Dernier état vérifié :** schéma valide et formaté (Prisma 7.10.1). Aucune migration, aucune base connectée.
 
 ## 3. Prochaines tâches
-1. Arborescence + schema.prisma (9 tables) → validation de Pablo.
+1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
 2. Trancher Supabase ou Neon.
 3. Trancher le modèle économique (impacte le paywall, pas le schéma).
 
