@@ -8,7 +8,7 @@
 |---|---|---|
 | 1 | **Modèle de données multi-élections** : une table `Election` ; candidats, sondages et parrainages rattachés à une élection. Objectif : réutiliser l'app aux législatives, départementales/régionales 2028, européennes 2029, municipales 2032. | Validé par Pablo (09/12/2026) |
 | 2 | **Pas de lien de vote en ligne** (le vote par Internet n'existe pas en France, sauf Français de l'étranger aux législatives). Remplacé par des **liens officiels** : vérifier son inscription, trouver son bureau, procuration en ligne. | Validé par Pablo (09/12/2026) |
-| 3 | Schéma : **12 tables** au lieu de 8 : `Election` (point 1), `VerificationToken` (lien magique Auth.js), `PollScore` (scores des sondages), `AssetDeclaration` (patrimoine des candidats). | Validé par Pablo (09/12/2026) |
+| 3 | Schéma : **23 tables** au lieu de 8 : `Election` (point 1), `VerificationToken` (lien magique Auth.js), `PollScore` (scores des sondages), `AssetDeclaration` (patrimoine des candidats), et les 11 tables issues de la maquette v2 (`evolutions-v2.md` §3). | Validé par Pablo (09/12/2026) |
 | — | Modèle économique (hard paywall / gratuit + Pro / B2B pur) | **Ouvert**, voir SUIVI.md |
 | — | Chatbot, débats et meetings comme modules à part entière | **Ouvert**, non intégré tant que Pablo n'a pas tranché |
 
@@ -38,7 +38,7 @@ Contrainte de calendrier : le module parrainages doit être en ligne à l'ouvert
 
 Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/Rédaction 149 € HT · Pack Cabinet 490 € HT. Stripe Checkout sans inscription, webhook → accès + lien magique (Resend). Paywall appliqué côté serveur.
 
-## 4. Schéma de données (19 tables)
+## 4. Schéma de données (23 tables)
 
 | Table | Champs clés | Note |
 |---|---|---|
@@ -55,9 +55,9 @@ Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/R�
 | ArcomMetric | id, candidateId, outletName, periodStart, periodEnd, speakingTimeSec, airtimeSec | |
 | **AssetDeclaration** (nouvelle) | id, candidateId, origin [JOURNAL_OFFICIEL, HATVP], documentUrl, declaredAt, realEstate, financialAssets, otherAssets, liabilities, netWorth, verificationStatus (défaut NON_VERIFIE) | Chiffres clés extraits du document, en euros, nullable : vides si absents du document, aucune valeur estimée |
 
-Les 7 tables Conviction, CampaignFinance, ElectionResult, Turnout, MunicipalFinance, MayorTerm, MunicipalOfficial et les champs ajoutés à Candidate, Municipality, MediaAppearance et ArcomMetric sont décrits dans `evolutions-v2.md` §3 ; le schéma fait foi (`prisma/schema.prisma`).
+Les 11 tables Headline, Debate, DebateParticipant, DebatePollResult, Conviction, CampaignFinance, ElectionResult, Turnout, MunicipalFinance, MayorTerm, MunicipalOfficial et les champs ajoutés à Candidate, Municipality, MediaAppearance et ArcomMetric sont décrits dans `evolutions-v2.md` §3 ; le schéma fait foi (`prisma/schema.prisma`).
 
-Toutes les tables de données portent `sourceUrl`, `publishedAt`, `collectedAt` (exception : `PollScore`, tracé par `Poll`). L'élection affichée par défaut est celle dont le statut est `EN_COURS`. Aucune fonctionnalité spécifique aux autres types d'élection n'est construite maintenant : seul le modèle les permet.
+Toutes les tables de données portent `sourceUrl`, `publishedAt`, `collectedAt` (exceptions : `PollScore`, tracé par `Poll` ; `Headline`, tracé par `sourceUrls` et `generatedAt`). L'élection affichée par défaut est celle dont le statut est `EN_COURS`. Aucune fonctionnalité spécifique aux autres types d'élection n'est construite maintenant : seul le modèle les permet.
 
 ## 5. Bloc « Voter » : liens officiels
 
@@ -80,7 +80,7 @@ Règles : liens externes uniquement, ouverts dans un nouvel onglet, jamais de fo
 
 ## 7. Sources et fréquences
 
-Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel, au moins 2×/semaine pendant la collecte) · Maires et communes (RNE, mensuel) · Programmes (sites officiels, quotidien, détection de diffs) · Arcom (à chaque publication) · Actus et agenda (RSS + extraction Claude Haiku en JSON, horaire) · Patrimoine des candidats : HATVP open data (https://www.hatvp.fr/open-data/) et Journal officiel (fréquence à définir).
+Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel, au moins 2×/semaine pendant la collecte) · Maires et communes (RNE, mensuel) · Programmes (sites officiels, quotidien, détection de diffs) · Arcom (à chaque publication) · Actus et agenda (RSS + extraction Claude Haiku en JSON, horaire) · Patrimoine des candidats : HATVP open data (https://www.hatvp.fr/open-data/) et Journal officiel (fréquence à définir) · Population (INSEE, populations légales, annuelle) · Équipe municipale et historique des maires (RNE + extractions RNE sur data.gouv.fr ; partiel avant 2014 environ) · Résultats électoraux par commune (ministère de l'Intérieur sur data.gouv.fr : 2017, 2022 ; 2027 les soirs de vote) · Budgets communaux (DGFiP / OFGL, « Comptes des communes 2018-2025 » sur data.gouv.fr, annuelle) · Localisation des communes parrainantes (Conseil constitutionnel + API Géo ou IGN Admin Express) · Financement de campagne (CNCCFP, comptes publiés après décision ; 2027 seulement après l'élection) · Sondages flash après débat (instituts / médias commanditaires, selon publication) · Photos (Wikimedia Commons, licence CC à citer, ou kit presse de l'équipe) · Condamnations judiciaires : aucune source open data, saisie manuelle uniquement.
 
 ## 8. Stack
 

@@ -47,8 +47,17 @@ enum MediaType {
 enum AppearanceStatus {
   ANNONCE
   CONFIRME
-  DIFFUSE
-  ANNULE
+}
+
+enum DebateStatus {
+  ANNONCE
+  CONFIRME
+}
+
+enum HeadlineStatus {
+  BROUILLON
+  PUBLIE
+  REJETE
 }
 
 enum VerificationStatus {
@@ -90,6 +99,8 @@ model Election {
   endorsements    Endorsement[]
   electionResults ElectionResult[]
   turnouts        Turnout[]
+  headlines       Headline[]
+  debates         Debate[]
 
   @@index([status])
 }
@@ -126,23 +137,26 @@ model Candidate {
   birthDate        DateTime?       @db.Date
   photoCredit      String?
   photoLicense     String?
-  spectrumPosition Decimal?
+  /// -1 (gauche) à +1 (droite)
+  spectrumPosition Decimal?        @db.Decimal(3, 2)
   spectrumSource   String?
   status           CandidateStatus
   sourceUrl        String
   publishedAt      DateTime
   collectedAt      DateTime        @default(now())
 
-  election          Election           @relation(fields: [electionId], references: [id])
-  pollScores        PollScore[]
-  endorsements      Endorsement[]
-  mediaAppearances  MediaAppearance[]
-  proposals         Proposal[]
-  arcomMetrics      ArcomMetric[]
-  assetDeclarations AssetDeclaration[]
-  convictions       Conviction[]
-  campaignFinances  CampaignFinance[]
-  electionResults   ElectionResult[]
+  election             Election            @relation(fields: [electionId], references: [id])
+  pollScores           PollScore[]
+  endorsements         Endorsement[]
+  mediaAppearances     MediaAppearance[]
+  proposals            Proposal[]
+  arcomMetrics         ArcomMetric[]
+  assetDeclarations    AssetDeclaration[]
+  convictions          Conviction[]
+  campaignFinances     CampaignFinance[]
+  electionResults      ElectionResult[]
+  debateParticipations DebateParticipant[]
+  debatePollResults    DebatePollResult[]
 
   @@unique([electionId, slug])
 }
@@ -164,8 +178,9 @@ model Poll {
   publishedAt    DateTime
   collectedAt    DateTime  @default(now())
 
-  election Election    @relation(fields: [electionId], references: [id])
-  scores   PollScore[]
+  election          Election           @relation(fields: [electionId], references: [id])
+  scores            PollScore[]
+  debatePollResults DebatePollResult[]
 
   @@unique([electionId, institute, fieldworkStart, fieldworkEnd, round, hypothesis])
   @@index([electionId, round, fieldworkEnd])
@@ -319,23 +334,27 @@ model Conviction {
   collectedAt        DateTime           @default(now())
 
   candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@unique([candidateId, decisionDate, court, offence])
 }
 
 model CampaignFinance {
   id                   String   @id @default(cuid())
   candidateId          String
-  personalContribution Decimal?
-  partyContribution    Decimal?
-  donations            Decimal?
-  loans                Decimal?
-  totalExpenses        Decimal?
-  stateRefund          Decimal?
+  personalContribution Decimal? @db.Decimal(15, 2)
+  partyContribution    Decimal? @db.Decimal(15, 2)
+  donations            Decimal? @db.Decimal(15, 2)
+  loans                Decimal? @db.Decimal(15, 2)
+  totalExpenses        Decimal? @db.Decimal(15, 2)
+  stateRefund          Decimal? @db.Decimal(15, 2)
   decisionDate         DateTime @db.Date
   sourceUrl            String
   publishedAt          DateTime
   collectedAt          DateTime @default(now())
 
   candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@unique([candidateId, decisionDate])
 }
 
 model ElectionResult {
@@ -351,6 +370,8 @@ model ElectionResult {
 
   election  Election  @relation(fields: [electionId], references: [id])
   candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@unique([electionId, round, inseeCode, candidateId])
 }
 
 model Turnout {
@@ -367,19 +388,23 @@ model Turnout {
   collectedAt DateTime  @default(now())
 
   election Election @relation(fields: [electionId], references: [id])
+
+  @@unique([electionId, round, inseeCode])
 }
 
 model MunicipalFinance {
   id                String   @id @default(cuid())
   inseeCode         String
   year              Int
-  operatingExpenses Decimal?
-  operatingRevenue  Decimal?
-  investment        Decimal?
-  debt              Decimal?
+  operatingExpenses Decimal? @db.Decimal(15, 2)
+  operatingRevenue  Decimal? @db.Decimal(15, 2)
+  investment        Decimal? @db.Decimal(15, 2)
+  debt              Decimal? @db.Decimal(15, 2)
   sourceUrl         String
   publishedAt       DateTime
   collectedAt       DateTime @default(now())
+
+  @@unique([inseeCode, year])
 }
 
 model MayorTerm {
@@ -392,6 +417,8 @@ model MayorTerm {
   sourceUrl       String
   publishedAt     DateTime
   collectedAt     DateTime @default(now())
+
+  @@unique([inseeCode, fullName, startYear])
 }
 
 model MunicipalOfficial {
@@ -404,4 +431,69 @@ model MunicipalOfficial {
   sourceUrl       String
   publishedAt     DateTime
   collectedAt     DateTime @default(now())
+
+  @@unique([inseeCode, fullName, function])
+}
+
+model Headline {
+  id          String         @id @default(cuid())
+  electionId  String
+  text        String
+  triggerRule String
+  sourceUrls  String[]
+  status      HeadlineStatus
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  generatedAt DateTime
+
+  election Election @relation(fields: [electionId], references: [id])
+}
+
+model Debate {
+  id          String       @id @default(cuid())
+  electionId  String
+  round       PollRound?
+  channel     String
+  startsAt    DateTime?
+  status      DebateStatus
+  sourceUrl   String
+  publishedAt DateTime
+  collectedAt DateTime     @default(now())
+
+  election     Election            @relation(fields: [electionId], references: [id])
+  participants DebateParticipant[]
+  pollResults  DebatePollResult[]
+
+  @@unique([electionId, channel, startsAt])
+}
+
+model DebateParticipant {
+  debateId    String
+  candidateId String
+  sourceUrl   String
+  publishedAt DateTime
+  collectedAt DateTime @default(now())
+
+  debate    Debate    @relation(fields: [debateId], references: [id])
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  @@id([debateId, candidateId])
+}
+
+model DebatePollResult {
+  id          String   @id @default(cuid())
+  debateId    String
+  pollId      String
+  theme       String?
+  candidateId String?
+  value       Decimal  @db.Decimal(5, 2)
+  sourceUrl   String
+  publishedAt DateTime
+  collectedAt DateTime @default(now())
+
+  debate    Debate     @relation(fields: [debateId], references: [id])
+  poll      Poll       @relation(fields: [pollId], references: [id])
+  candidate Candidate? @relation(fields: [candidateId], references: [id])
+
+  @@unique([debateId, pollId, theme, candidateId])
 }

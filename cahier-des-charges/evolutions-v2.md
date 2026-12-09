@@ -1,6 +1,6 @@
 # Évolutions issues de la maquette v2 (9 déc. 2026)
 
-> Complète `cahier-des-charges-v2.md` sans le remplacer. Maquette validée par Pablo le 09/12/2026 : `maquette/index.html` (données fictives). Rien ici ne modifie encore `prisma/schema.prisma` ni `CLAUDE.md` : chaque table listée en §3 reste à valider avant d'entrer dans le schéma (règle « toute nouvelle table = décision de Pablo »).
+> Complète `cahier-des-charges-v2.md` sans le remplacer. Maquette validée par Pablo le 09/12/2026 : `maquette/index.html` (données fictives). Les tables et champs du §3 ont été validés par Pablo et appliqués à `prisma/schema.prisma` le 09/12/2026 (détail des décisions dans `SUIVI.md`) ; le schéma fait foi.
 
 ## 1. Écrans
 
@@ -57,7 +57,7 @@ Toutes les nouvelles tables portent `sourceUrl`, `publishedAt`, `collectedAt` (r
 | ArcomMetric | + period [EQUITE, EGALITE] |
 | MediaAppearance | + location (meetings), endsAt ; enum `AppearanceStatus` à revoir (Annoncé / Confirmé affichés) |
 
-Soit 11 nouvelles tables (23 au total) et 5 tables existantes modifiées.
+Soit 11 nouvelles tables (23 au total) et 5 tables existantes modifiées : appliqué au schéma le 09/12/2026.
 
 ## 4. Points ouverts
 

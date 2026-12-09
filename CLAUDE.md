@@ -67,13 +67,13 @@ Plateforme web de veille en temps réel sur la présidentielle 2027 (clôture pa
 
 **Modules :** tableau de bord · laboratoire des sondages (moyenne glissante 30 j, 1er/2nd tour strictement séparés) · parrainages + recherche par commune (500 signatures, 30 départements, plafond 50/département) · agenda TV/Radio/meetings (Annoncé / Confirmé / Diffusé / Annulé) · temps de parole et d'antenne Arcom · comparateur de programmes « Face-à-Face ».
 
-**Schéma (19 tables, multi-élections) :** Election, User, VerificationToken, Candidate, Poll, PollScore, Endorsement, Municipality, MediaAppearance, Proposal, ArcomMetric, AssetDeclaration, Conviction, CampaignFinance, ElectionResult, Turnout, MunicipalFinance, MayorTerm, MunicipalOfficial. Candidate, Poll et Endorsement sont rattachés à une Election. Toute nouvelle table = décision de Pablo. Cahier des charges de référence : `cahier-des-charges/cahier-des-charges-v2.md`.
+**Schéma (23 tables, multi-élections) :** Election, User, VerificationToken, Candidate, Poll, PollScore, Endorsement, Municipality, MediaAppearance, Proposal, ArcomMetric, AssetDeclaration, Conviction, CampaignFinance, ElectionResult, Turnout, MunicipalFinance, MayorTerm, MunicipalOfficial, Headline, Debate, DebateParticipant, DebatePollResult. Candidate, Poll et Endorsement sont rattachés à une Election. Toute nouvelle table = décision de Pablo. Cahier des charges de référence : `cahier-des-charges/cahier-des-charges-v2.md`.
 
 **Pas de vote en ligne :** uniquement des liens officiels (inscription/bureau de vote, procuration).
 
 ## 4. Règles métier strictes
 
-- **Traçabilité :** toute donnée stockée a `sourceUrl` et `publishedAt`. Seule exception : `PollScore` n'a pas ces champs, il est tracé par son sondage parent (`Poll`).
+- **Traçabilité :** toute donnée stockée a `sourceUrl` et `publishedAt`. Deux exceptions : `PollScore` n'a pas ces champs, il est tracé par son sondage parent (`Poll`) ; `Headline` (titre généré à partir des données internes) est tracé par `sourceUrls` (liste) et `generatedAt`.
 - **Zéro donnée inventée :** horaire ou chiffrage absent de la source → `null` en base, « Non communiqué » à l'écran.
 - **Sondages :** toujours afficher institut, commanditaire, dates de terrain, échantillon, lien notice Commission des sondages.
 - **Réserve électorale (art. L. 52-2) :** `ELECTORAL_RESERVE_MODE` gèle publication et mise à jour des sondages les 17–18 avril et 1er–2 mai 2027.
@@ -81,4 +81,4 @@ Plateforme web de veille en temps réel sur la présidentielle 2027 (clôture pa
 
 ## 5. Sources open data
 
-Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel / data.gouv.fr, 2×/semaine) · Maires et communes (RNE) · Programmes (data.gouv.fr + sites officiels, quotidien) · Temps de parole (Arcom, à chaque publication) · Actus et agenda (Google News RSS par candidat + parsing IA, horaire).
+Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel / data.gouv.fr, 2×/semaine) · Maires et communes (RNE) · Programmes (data.gouv.fr + sites officiels, quotidien) · Temps de parole (Arcom, à chaque publication) · Actus et agenda (Google News RSS par candidat + parsing IA, horaire) · Patrimoine (HATVP open data, Journal officiel) · Population (INSEE, populations légales, annuelle) · Équipe municipale et historique des maires (RNE + extractions RNE sur data.gouv.fr ; partiel avant 2014 environ) · Résultats électoraux par commune (ministère de l'Intérieur sur data.gouv.fr : 2017, 2022 ; 2027 les soirs de vote) · Budgets communaux (DGFiP / OFGL, « Comptes des communes 2018-2025 » sur data.gouv.fr, annuelle) · Localisation des communes parrainantes (Conseil constitutionnel + API Géo ou IGN Admin Express) · Financement de campagne (CNCCFP, comptes publiés après décision ; 2027 seulement après l'élection) · Sondages flash après débat (instituts / médias commanditaires, selon publication) · Photos (Wikimedia Commons, licence CC à citer, ou kit presse de l'équipe) · Condamnations judiciaires : aucune source open data, saisie manuelle uniquement.
