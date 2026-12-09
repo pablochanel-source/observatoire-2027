@@ -1,0 +1,117 @@
+# Étude : module Parrainages sur les données réelles de 2022 (10 déc. 2026)
+
+> Étude réalisée le 10/12/2026 sur la publication finale du Conseil constitutionnel (7 mars 2022). Décisions de Pablo du 10/12/2026 intégrées. Complète `cahier-des-charges-v2.md` (§2 Parrainages) sans le remplacer.
+
+## 1. Source officielle
+
+| Élément | Valeur |
+|---|---|
+| Jeu de données | « Parrainages des candidats à l'élection présidentielle française de 2022 », data.gouv.fr, organisation **Conseil constitutionnel** (id `61f109d1fdf76c4be0604d0c`) |
+| Page | https://www.data.gouv.fr/datasets/parrainages-des-candidats-a-lelection-presidentielle-francaise-de-2022 |
+| Licence | `other-pd` |
+| Fréquence annoncée | « deux fois par semaine » (`semiweekly`) ; 11 publications du 01/02 au 07/03/2022, les mardis et jeudis |
+| Fichiers | 34 : CSV, JSON et XLSX par publication + « derniers parrainages connus » |
+| Fichier de référence | publication du 07/03/2022 : https://static.data.gouv.fr/resources/parrainages-des-candidats-a-lelection-presidentielle-francaise-de-2022/20220307-183308/parrainagestotal.csv |
+| Site du Conseil constitutionnel | presidentielle2022.conseil-constitutionnel.fr (page « les parrainages » en HTTP 403 lors de l'étude) |
+
+**Mise en garde publiée avec le jeu de données :** « le total des parrainages affiché ne préjuge pas de la validité de la candidature. Seule la décision finale du Conseil constitutionnel fait foi. »
+
+## 2. Format exact
+
+- UTF-8 sans BOM, séparateur `;`, guillemets sur certains champs, fins de ligne LF, dates `jj/mm/aaaa`.
+- JSON : mêmes lignes, clés sans accents (`Civilite`, `Prenom`, `Departement`, `DatePublication`), dates ISO `2022-02-01T00:00:00`.
+- **Cumulatif :** chaque publication contient les précédentes (vérifié : 01/03 ⊂ 07/03) ; `Date de publication` = publication où le parrainage est apparu.
+- **Volume au 07/03/2022 :** 13 427 lignes, 64 personnes parrainées.
+
+| Colonne | Contenu observé |
+|---|---|
+| Civilité | `M.` (9 889), `Mme` (3 538) |
+| Nom | majuscules |
+| Prénom | — |
+| Mandat | 29 libellés accordés en genre ; 8 712 « Maire », 468 maires délégués |
+| Circonscription | selon le mandat : commune, « 3ème circonscription », région, EPCI, circonscription consulaire ; vide sur 2 401 lignes (sénateurs, conseillers départementaux, de Paris, métropolitains de Lyon, collectivités d'outre-mer, Parlement européen, maires d'arrondissement) |
+| Département | libellé seul (110 valeurs), dont « Français de l'étranger », « Parlement européen », « Saint-Martin / Saint-Barthélémy », « Wallis et Futuna » |
+| Candidat | « NOM Prénom » ; doubles espaces possibles (`SMATI  Rafik`) |
+| Date de publication | 11 valeurs |
+
+**Personnes parrainées :** 12 candidats retenus (décision n° 2022-187 PDR) = 12 195 lignes ; 52 autres personnes = 1 232 lignes (dont des candidatures déclarées non retenues, par exemple « TAUBIRA Christiane » 274, et des personnes non candidates, par exemple « PESQUET Thomas » 1).
+
+## 3. Règle légale de rattachement (plafond de 50)
+
+Loi n° 62-1292 du 6 novembre 1962, **article 3, I**, version compilée par les services du Conseil constitutionnel (édition du 1er septembre 2021, https://www.conseil-constitutionnel.fr/sites/default/files/2021-11/20211_loi62.pdf), applicable à 2022 :
+
+- « Une candidature ne peut être retenue que si, parmi les signataires de la présentation, figurent des élus d'au moins trente départements ou collectivités d'outre-mer, sans que plus d'un dixième d'entre eux puissent être les élus d'un même département ou d'une même collectivité d'outre-mer. »
+- « les députés et les sénateurs représentant les Français établis hors de France et les conseillers à l'Assemblée des Français de l'étranger, les conseillers à l'Assemblée des Français de l'étranger et les vice-présidents présidents des conseils consulaires sont réputés être les élus d'un même département. »
+- « les députés et les sénateurs élus en Nouvelle-Calédonie et les membres des assemblées de province de la Nouvelle-Calédonie sont réputés être élus d'un même département d'outre-mer ou d'une même collectivité d'outre-mer. »
+- « les ressortissants français membres du Parlement européen élus en France sont réputés être les élus d'un même département. »
+- Présidents d'EPCI : « réputés être les élus du département auquel appartient la commune dont ils sont délégués ».
+- Conseillers régionaux : élus des départements correspondant à leur section départementale (art. L. 338-1 du code électoral), avec des règles particulières pour l'Alsace, la Corse et la métropole de Lyon (rattachée au Rhône).
+
+Conséquence : « Français de l'étranger » et « Parlement européen » comptent chacun comme **un groupe** pour le plafond de 50 et pour le seuil de 30, sans code INSEE. Le calcul des jauges doit donc regrouper par **libellé de rattachement**, pas seulement par `departmentCode`.
+
+Pour 2027, la même compilation mentionne la transmission « par voie électronique […] au plus tard à compter du 1er janvier 2027 » : texte à revérifier dans sa version en vigueur avant le branchement 2027.
+
+## 4. Correspondance avec le schéma (après migration du 10/12/2026)
+
+| Endorsement | Source | Remarque |
+|---|---|---|
+| electionId | constante `presidentielle-2022` | — |
+| candidateId | Candidat | rapprochement sur le nom normalisé (espaces multiples) ; les 52 non retenus sont ignorés |
+| officialName | Prénom + Nom | — |
+| civility | Civilité | **ajouté** |
+| role | Mandat | libellé brut |
+| constituency | Circonscription | **ajouté**, inclus dans la clé d'unicité (cas réel : deux maires homonymes en Dordogne) |
+| inseeCode | Circonscription + Département → COG | maires et maires délégués seulement |
+| departmentCode | Département → COG | **facultatif** ; codes INSEE des collectivités d'outre-mer quand ils existent ; vide pour « Français de l'étranger » et « Parlement européen » |
+| publishedAt | Date de publication | 00:00 UTC |
+| sourceUrl | URL de la publication data.gouv.fr | — |
+
+Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency)` en `NULLS NOT DISTINCT`.
+
+**Rapprochement des communes (COG INSEE 2022) :** maires 8 712 → 8 658 exacts, 2 après normalisation (accents, tirets), 51 en Polynésie française et Nouvelle-Calédonie (fichier `com_comer_2022.csv`), 1 introuvable (« Bors-de-Baignes », Charente ; probablement « Bors (Canton de Charente-Sud) » 16053, à confirmer). Aucun homonyme dans un même département. Les maires délégués donnent le nom de la **commune nouvelle**, pas de la commune déléguée.
+
+**Candidate :** la source ne fournit que « NOM Prénom ». Les 12 candidats viennent de la décision n° 2022-187 PDR (JORF n° 0056 du 8 mars 2022).
+
+**Municipality :** seuls les champs INSEE (code, nom, département) seront importés pour l'instant (décision 6) ; un seul `sourceUrl` pour des champs multi-sources reste un point ouvert.
+
+## 5. Données préalables et sources
+
+| Donnée | Source officielle | État |
+|---|---|---|
+| Candidats 2022 | Décision CC n° 2022-187 PDR | Vérifiée |
+| Communes 2022 | INSEE, COG 2022 (`cog_ensemble_2022_csv.zip`, fichiers `commune_2022.csv`, `departement_2022.csv`, `comer_2022.csv`, `com_comer_2022.csv`) | Téléchargé, testé |
+| Coordonnées | API Géo (geo.api.gouv.fr, `centre`) ou IGN Admin Express | API testée (communes actuelles) |
+| GeoJSON des départements (carte) | Source officielle à choisir (IGN Admin Express) | Non vérifiée |
+| Codes postaux | Base officielle des codes postaux (La Poste, data.gouv.fr) | Non vérifiée |
+| Population | INSEE, populations légales | Non vérifiée |
+| Maire et nuance | RNE ; nuances 2020 : ministère de l'Intérieur | Non vérifiée |
+
+## 6. Décisions de Pablo (10/12/2026)
+
+1. Endorsement : `constituency String?`, `civility String?`, `departmentCode` facultatif, `constituency` dans la clé d'unicité (`NULLS NOT DISTINCT`).
+2. Élus hors département : code officiel INSEE quand il existe (986, 977, 978…), sinon vide.
+3. Les 52 personnes non retenues sont ignorées à l'import ; le total exact de la source est conservé pour l'affichage (lieu de stockage à décider, voir §8).
+4. Référentiel des communes : COG INSEE de l'année de chaque élection.
+5. Carte des départements en SVG généré depuis le GeoJSON officiel, sans librairie ; points par commune décidés plus tard.
+6. Sources multiples de Municipality reportées ; seuls les champs INSEE sont importés pour l'instant.
+
+## 7. Plan en 9 étapes
+
+1. ~~Décisions et migration du schéma Endorsement~~ → fait le 10/12/2026 (migration `20261209235726_endorsement_constituency`).
+2. Référentiel communes : import COG 2022 (communes + collectivités d'outre-mer) dans Municipality, champs INSEE seulement.
+3. Candidats 2022 : les 12 retenus, source décision n° 2022-187 PDR.
+4. Import parrainages 2022 : script idempotent depuis la publication du 07/03/2022.
+5. Contrôles : totaux par candidat contre le fichier, qualification à 500 contre la décision du Conseil constitutionnel.
+6. Écran Parrainages : jauges 500 signatures, 30 départements ou collectivités, plafond 50, calcul côté serveur selon les règles de rattachement du §3.
+7. Page de parrainages d'un candidat : liste et répartition par mandat.
+8. Carte des départements (SVG depuis GeoJSON officiel) ; points par commune plus tard.
+9. Branchement 2027 : collecte automatique (Vercel Cron) dès la publication du jeu de données 2027 ; format à revérifier.
+
+## 8. Points ouverts
+
+- **Stockage du total exact de la source (décision 3).** Propositions :
+  - A : nouvelle table `EndorsementPublication` (electionId, publishedAt, sourceUrl, totalCount, collectedAt), une ligne par publication du Conseil constitutionnel ; elle sert aussi la « date de dernière mise à jour » du tableau de bord. **Recommandée.** Nouvelle table = décision de Pablo.
+  - B : champs sur Election (`endorsementSourceTotal`, `endorsementSourcePublishedAt`) ; plus simple, sans historique des publications.
+- Rattachement « Saint-Martin / Saint-Barthélémy » (libellé commun) à un code : à trancher à l'import.
+- Groupes « Français de l'étranger » et « Parlement européen » sans code : clé de regroupement à définir pour les jauges.
+- Confirmation de « Bors-de-Baignes » → 16053.

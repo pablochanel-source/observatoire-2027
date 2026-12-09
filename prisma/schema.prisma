@@ -215,9 +215,13 @@ model Endorsement {
   electionId     String
   candidateId    String
   officialName   String
+  civility       String?
   role           String
+  /// Circonscription telle que publiée (commune, circonscription législative, région, EPCI, circonscription consulaire…)
+  constituency   String?
   inseeCode      String?
-  departmentCode String
+  /// Code INSEE du département ou de la collectivité d'outre-mer ; vide si aucun code officiel
+  departmentCode String?
   sourceUrl      String
   publishedAt    DateTime
   collectedAt    DateTime @default(now())
@@ -225,7 +229,7 @@ model Endorsement {
   election  Election  @relation(fields: [electionId], references: [id])
   candidate Candidate @relation(fields: [candidateId], references: [id])
 
-  @@unique([electionId, officialName, role, departmentCode])
+  @@unique([electionId, officialName, role, departmentCode, constituency])
   @@index([electionId, candidateId])
   @@index([electionId, departmentCode])
   @@index([inseeCode])
