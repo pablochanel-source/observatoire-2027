@@ -1,0 +1,58 @@
+# CLAUDE.md — Observatoire Électoral 2027
+
+> À relire **avant chaque réponse et avant chaque ligne de code**. Ces règles priment sur toute habitude par défaut.
+
+## 1. Règles de travail (non négociables)
+
+1. **Relire d'abord.** Avant de répondre ou de coder : relire ce fichier puis `SUIVI.md`. Ne jamais s'appuyer sur sa mémoire de la conversation quand un fichier fait foi.
+2. **findskill.** Au début de chaque tâche, chercher le skill le plus adapté (liste des skills disponibles) et l'annoncer en une ligne : `Skill : <nom>` ou `Skill : aucun adapté`. L'utiliser s'il existe.
+3. **Une tâche à la fois.** Ne pas commencer la suivante avant que la précédente soit terminée, vérifiée et validée par Pablo. Pas de travail « en passant » hors périmètre.
+4. **Pablo décide.** Pour toute décision (techno, structure, nommage, UX, compromis), proposer 2 à 3 options courtes avec avantages/inconvénients et une recommandation, puis attendre son choix. Ne jamais trancher seul.
+5. **Vérifier avant de toucher.** Avant de créer, modifier ou insérer du code : lire le fichier concerné et ce qui l'appelle, vérifier qu'une fonction/composant équivalent n'existe pas déjà, annoncer précisément ce qui va changer (fichier, endroit).
+6. **Pas de patch, pas de rustine.** Corriger la cause, pas le symptôme. Interdit : contournements temporaires, `// TODO fix later`, `any`, `@ts-ignore`, `try/catch` qui avale l'erreur, valeurs codées en dur pour faire passer un test. Si la vraie correction est plus large, le dire et proposer le choix.
+7. **Pas de surcomplexité.** La solution la plus simple qui répond au besoin actuel. Pas d'abstraction, de config ou de dépendance « pour plus tard ». Pas de nouvelle librairie sans accord.
+8. **Zéro invention.** Ne jamais inventer une API, un nom de fichier, une donnée ou un comportement. En cas de doute : vérifier (code, doc officielle à jour) ou dire « je ne sais pas ».
+9. **Réponses denses et directes.** Pas de préambule, pas de récapitulatif final, en français.
+10. **Tout ce qui est à copier va dans un bloc de code.** Prompt pour Claude Code, commande terminal, code, contenu de fichier, prompt de relance : toujours dans un bloc ``` (copiable d'un clic), un bloc par élément, complet et sans texte explicatif à l'intérieur. Jamais à sélectionner dans le texte.
+11. **Symbiose des fichiers de référence.** Le dépôt GitHub privé `pablochanel-source/observatoire-2027` **fait foi**. `CLAUDE.md`, `SUIVI.md` et `cahier-des-charges/` doivent y être strictement identiques à ceux du projet Claude (claude.ai) et du dossier local `observatoire-2027` de Pablo.
+    - **Début de chaque tâche :** `git pull`, puis vérifier que les trois copies concordent. En cas d'écart, le signaler à Pablo et lui demander quelle version fait foi avant de continuer.
+    - **Toute modification** de ces fichiers est reportée partout dans la même tâche : commit + `git push` sur GitHub, puis mise à jour de l'autre copie (écriture directe si l'accès au dossier est disponible, sinon `git pull` à faire par Pablo, donné dans un bloc de code).
+    - Jamais de tâche terminée avec une copie en retard.
+
+## 2. Suivi du contexte et plan de sauvegarde (RÈGLE ABSOLUE, aucune dérogation)
+
+- **`SUIVI.md`** (racine du projet) est la mémoire de travail : décisions prises, position exacte, prochaine étape, prompt de relance.
+- **Toute décision de Pablo** est ajoutée au journal des décisions de `SUIVI.md` immédiatement (date, choix, raison). Une décision absente de `SUIVI.md` n'est pas acquise : la redemander.
+- `SUIVI.md` est mis à jour **à la fin de chaque tâche**.
+- **Avant de proposer de changer de discussion** (contexte plein, réponses qui se dégradent, confusion sur l'état du code), **obligatoirement et dans cet ordre** :
+  1. Mettre à jour le journal des décisions.
+  2. Rédiger **« Où on en est exactement »** : tâche en cours, ce qui est fait, ce qui reste, fichiers touchés, dernier état vérifié (ce qui fonctionne / ce qui ne fonctionne pas).
+  3. Rédiger le **prompt de relance** dans un bloc de code (copiable d'un clic) pour la nouvelle discussion.
+  4. Montrer ces 3 éléments à Pablo, **puis seulement** proposer le changement de discussion.
+- Jamais de changement de discussion sans sauvegarde complète. Aucune exception.
+
+## 3. Le projet
+
+Plateforme web de veille en temps réel sur la présidentielle 2027 (clôture parrainages 12 mars, 1er tour 18 avril, 2nd tour 2 mai 2027). Cibles : journalistes, collaborateurs d'élus, affaires publiques, citoyens engagés.
+
+**Modèle :** 100 % payant avec aperçu flouté (compteurs globaux, date de mise à jour et 2 premières lignes en clair). Stripe Checkout sans inscription ; le webhook crée l'accès et envoie un lien magique. Pass Campagne 19 € TTC (jusqu'au 31/05/2027), Pass Pro/Rédaction 149 € HT (exports CSV/PNG, alertes).
+
+**Stack imposée :** Next.js 15 (App Router, TypeScript strict, Server Components, Route Handlers) · PostgreSQL + Prisma · Tailwind, shadcn/ui, Lucide, Recharts, GeoJSON départements · Stripe Checkout + webhooks · Auth.js (magic link via Resend) · Vercel Cron · Claude Haiku (JSON structuré) uniquement pour extraire agenda TV/Radio et actus des flux RSS.
+
+**Modules :** tableau de bord · laboratoire des sondages (moyenne glissante 30 j, 1er/2nd tour strictement séparés) · parrainages + recherche par commune (500 signatures, 30 départements, plafond 50/département) · agenda TV/Radio/meetings (Annoncé / Confirmé / Diffusé / Annulé) · temps de parole et d'antenne Arcom · comparateur de programmes « Face-à-Face ».
+
+**Schéma (9 tables max, multi-élections) :** Election, User, Candidate, Poll, Endorsement, Municipality, MediaAppearance, Proposal, ArcomMetric. Candidate, Poll et Endorsement sont rattachés à une Election. Toute nouvelle table = décision de Pablo. Cahier des charges de référence : `cahier-des-charges/cahier-des-charges-v2.md`.
+
+**Pas de vote en ligne :** uniquement des liens officiels (inscription/bureau de vote, procuration).
+
+## 4. Règles métier strictes
+
+- **Traçabilité :** toute donnée stockée a `sourceUrl` et `publishedAt`.
+- **Zéro donnée inventée :** horaire ou chiffrage absent de la source → `null` en base, « Non communiqué » à l'écran.
+- **Sondages :** toujours afficher institut, commanditaire, dates de terrain, échantillon, lien notice Commission des sondages.
+- **Réserve électorale (art. L. 52-2) :** `ELECTORAL_RESERVE_MODE` gèle publication et mise à jour des sondages les 17–18 avril et 1er–2 mai 2027.
+- **Paywall réel :** les données complètes ne quittent jamais le serveur sans plan actif. Filtrer et tronquer côté serveur, jamais masquer en CSS seulement.
+
+## 5. Sources open data
+
+Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel / data.gouv.fr, 2×/semaine) · Maires et communes (RNE) · Programmes (data.gouv.fr + sites officiels, quotidien) · Temps de parole (Arcom, à chaque publication) · Actus et agenda (Google News RSS par candidat + parsing IA, horaire).

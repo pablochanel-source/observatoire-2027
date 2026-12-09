@@ -1,0 +1,82 @@
+# Cahier des charges — Observatoire Électoral 2027 (v2, 9 déc. 2026)
+
+> Version de travail. Remplace le PDF « Cahier des charges — Application Présidentielle 2027 » sur les points listés en §0. Tout le reste du PDF reste valable. Règles de travail : `CLAUDE.md`. Décisions et état : `SUIVI.md`.
+
+## 0. Changements depuis le PDF
+
+| # | Changement | Statut |
+|---|---|---|
+| 1 | **Modèle de données multi-élections** : une table `Election` ; candidats, sondages et parrainages rattachés à une élection. Objectif : réutiliser l'app aux législatives, départementales/régionales 2028, européennes 2029, municipales 2032. | Validé par Pablo (09/12/2026) |
+| 2 | **Pas de lien de vote en ligne** (le vote par Internet n'existe pas en France, sauf Français de l'étranger aux législatives). Remplacé par des **liens officiels** : vérifier son inscription, trouver son bureau, procuration en ligne. | Validé par Pablo (09/12/2026) |
+| 3 | Schéma : **9 tables** au lieu de 8 (ajout de `Election`), conséquence du point 1. | Découle du point 1 |
+| — | Modèle économique (hard paywall / gratuit + Pro / B2B pur) | **Ouvert**, voir SUIVI.md |
+| — | Chatbot, débats et meetings comme modules à part entière | **Ouvert**, non intégré tant que Pablo n'a pas tranché |
+
+## 1. Cap
+
+Plateforme web de veille sur la présidentielle 2027 : parrainages (clôture 12 mars 2027, 18 h), 1er tour 18 avril, 2nd tour 2 mai 2027. Cibles : journalistes (PQR, pigistes), collaborateurs d'élus, cabinets d'affaires publiques, citoyens engagés. Promesse : tout centraliser au même endroit, sourcé, avec alertes et exports.
+
+Contrainte de calendrier : le module parrainages doit être en ligne à l'ouverture de la collecte (décret de convocation au plus tard le 7 février 2027).
+
+## 2. Modules
+
+**Priorité 1**
+- Tableau de bord (compteurs, dernière mise à jour).
+- Sondages : moyenne glissante 30 j, filtres institut/hypothèse, 1er et 2nd tours strictement séparés.
+- Parrainages : compteur national, carte par département, double jauge (500 signatures, 30 départements, plafond 50 retenues par département).
+- Recherche par commune : maire, nuance politique (RNE), parrainage 2027 et historique 2017/2022.
+- Agenda TV/radio/meetings : statuts Annoncé / Confirmé / Diffusé / Annulé.
+- Comparateur de programmes « Face-à-Face ».
+- **Bloc « Voter » (nouveau)** : liens officiels uniquement, aucune démarche simulée (voir §5).
+
+**Priorité 2**
+- Temps de parole et d'antenne Arcom (distinction stricte, période d'équité puis d'égalité).
+- Fiches candidats et revue de presse dédupliquée.
+- Outils pros : exports CSV avec codes INSEE, graphiques PNG/SVG, alertes email (puis Slack/webhook).
+
+## 3. Offres (inchangées, en attente de la décision sur le modèle économique)
+
+Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/Rédaction 149 € HT · Pack Cabinet 490 € HT. Stripe Checkout sans inscription, webhook → accès + lien magique (Resend). Paywall appliqué côté serveur.
+
+## 4. Schéma de données (9 tables)
+
+| Table | Champs clés | Note |
+|---|---|---|
+| **Election** (nouvelle) | id, slug (`presidentielle-2027`), type [PRESIDENTIELLE, LEGISLATIVES, EUROPEENNES, MUNICIPALES, DEPARTEMENTALES, REGIONALES], year, round1Date, round2Date (nullable), endorsementDeadline (nullable), status [A_VENIR, EN_COURS, TERMINEE] | 2017 et 2022 deviennent des lignes `Election`, ce qui sert l'historique des parrainages |
+| User | id, email, plan, stripeCustomerId, activeUntil, alertPreferences | Inchangé |
+| Candidate | id, **electionId**, slug, fullName, party, currentRole, bio, photoUrl, status [DECLARE, OFFICIEL] | Une ligne par candidature : une personne candidate à deux élections a deux lignes (choix volontairement simple) |
+| Poll | id, **electionId**, institute, sponsor, buyer (nullable), fieldworkStart, fieldworkEnd, sampleSize, marginOfError (nullable), round [1, 2], hypothesis, noticeUrl, scores | `buyer` et `marginOfError` ajoutés pour les mentions légales (§6) |
+| Endorsement | id, **electionId** (remplace `year`), officialName, role, inseeCode, departmentCode, candidateId | |
+| Municipality | inseeCode, postalCode, name, departmentCode, mayorName, politicalNuance | Seul territoire stocké. Les circonscriptions (législatives) seront une décision future, pas maintenant |
+| MediaAppearance | id, candidateId, mediaType [TV, RADIO, MEETING], outletName, showName, startsAt (nullable), status, replayUrl, verificationStatus | |
+| Proposal | id, candidateId, theme, title, summary, costAnnounced (nullable), status, previousVersion | |
+| ArcomMetric | id, candidateId, outletName, periodStart, periodEnd, speakingTimeSec, airtimeSec | |
+
+Toutes les tables de données portent `sourceUrl`, `publishedAt`, `collectedAt`. L'élection affichée par défaut est celle dont le statut est `EN_COURS`. Aucune fonctionnalité spécifique aux autres types d'élection n'est construite maintenant : seul le modèle les permet.
+
+## 5. Bloc « Voter » : liens officiels
+
+| Démarche | Lien | Source |
+|---|---|---|
+| Vérifier son inscription et trouver son bureau de vote | https://situation.elections.interieur.gouv.fr/ | Fiche Service-Public F34852 |
+| Faire une procuration en ligne | https://www.maprocuration.gouv.fr/ | Fiche Service-Public F1604 |
+| Comprendre le vote par procuration | https://www.service-public.gouv.fr/particuliers/vosdroits/F1604 | Service-Public |
+
+Règles : liens externes uniquement, ouverts dans un nouvel onglet, jamais de formulaire ni de collecte de données sur ces démarches. Aucun lien ou bouton « voter en ligne ». Liens à revérifier avant la mise en ligne.
+
+## 6. Conformité
+
+- **Mentions des sondages** : institut, commanditaire **et acheteur s'il diffère**, dates de terrain, échantillon, **marge d'erreur**, rappel que la notice est consultable auprès de la Commission des sondages (lien). Amende jusqu'à 75 000 €.
+- **Réserve électorale** : `ELECTORAL_RESERVE_MODE` gèle publication et mise à jour des sondages les 17–18 avril et 1er–2 mai 2027. Statut juridique de notre propre moyenne à faire confirmer par la Commission des sondages.
+- **Zéro donnée inventée** : valeur absente de la source → `null`, affichée « Non communiqué ».
+- **Open data** : Licence Ouverte 2.0, citer la source. Ne pas dépendre du jeu « Repère 2027 » (plus mis à jour depuis le 25/10/2026).
+- **Google News RSS** : usage commercial non garanti, risque pour le module agenda.
+- **RGPD** : mentions légales, base légale et minimisation pour les données d'élus (parrainages × nuance politique).
+
+## 7. Sources et fréquences
+
+Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel, au moins 2×/semaine pendant la collecte) · Maires et communes (RNE, mensuel) · Programmes (sites officiels, quotidien, détection de diffs) · Arcom (à chaque publication) · Actus et agenda (RSS + extraction Claude Haiku en JSON, horaire).
+
+## 8. Stack
+
+Next.js 15 (App Router, TypeScript strict) · PostgreSQL + Prisma (Supabase ou Neon : ouvert) · Tailwind, shadcn/ui, Lucide, Recharts, GeoJSON départements · Stripe Checkout + webhooks · Auth.js magic link via Resend · Vercel Cron · Claude Haiku pour l'extraction agenda/actus uniquement.

@@ -1,0 +1,44 @@
+# SUIVI.md — Sauvegarde du projet
+
+> Mis à jour à chaque décision et à la fin de chaque tâche. Complété intégralement avant tout changement de discussion (règle absolue, voir CLAUDE.md §2).
+
+## 1. Journal des décisions
+| Date | Décision | Raison |
+|------|----------|--------|
+| 2026-12-09 | Stack et règles métier reprises du PDF de contexte | Imposées par Pablo |
+| 2026-12-09 | Plan de sauvegarde obligatoire avant tout changement de discussion | Règle absolue de Pablo |
+| 2026-12-09 | Tout ce qui est destiné à Claude Code est donné dans un bloc de code copiable | Demande de Pablo |
+| 2026-12-09 | CLAUDE.md et SUIVI.md identiques entre le projet Claude et le dossier Claude Code local | Demande de Pablo |
+| 2026-12-09 | Synchronisation par dépôt GitHub privé (fait foi) + accès direct au dossier local observatoire-2027 | Pablo veut les deux |
+| 2026-12-09 | Modèle de données multi-élections (table Election, schéma à 9 tables) | Réutiliser l'app aux prochaines élections |
+| 2026-12-09 | Pas de lien de vote en ligne ; liens officiels inscription/bureau de vote et procuration | Le vote par Internet n'existe pas pour la présidentielle |
+| 2026-12-09 | Cahier des charges v2 : cahier-des-charges/cahier-des-charges-v2.md | Intègre les deux décisions ci-dessus |
+| 2026-12-09 | Analyse de rentabilité livrée (doc « Présidentielle 2027 : l'app peut-elle rapporter ? ») — aucune décision prise | Demande de Pablo |
+
+## 2. Où on en est exactement
+- **Tâche en cours :** synchronisation GitHub + dossier local, puis lancement du code avec Claude Code.
+- **Fait :** CLAUDE.md, SUIVI.md, analyse de rentabilité, cahier des charges v2, dépôt GitHub privé pablochanel-source/observatoire-2027 créé et alimenté.
+- **Reste :** 1re tâche de code = proposer l'arborescence et le schema.prisma (9 tables), à valider par Pablo avant toute page.
+- **Fichiers touchés :** CLAUDE.md, SUIVI.md, cahier-des-charges/cahier-des-charges-v2.md.
+- **Dernier état vérifié :** aucun code pour l'instant.
+
+## 3. Prochaines tâches
+1. Arborescence + schema.prisma (9 tables) → validation de Pablo.
+2. Trancher Supabase ou Neon.
+3. Trancher le modèle économique (impacte le paywall, pas le schéma).
+
+## 4. Points ouverts
+- Supabase ou Neon pour PostgreSQL ?
+- Modèle économique à choisir : A hard paywall (CDC actuel) / B gratuit public + Pro payant (recommandé) / C B2B pur. Doc : https://claude.ai/artifact/Pdgpur19wQ6im1yi221DMM
+- Test de prévente avant de coder ? (seuil proposé : ≥ 5 préventes Pro/Cabinet avant le 10/01/2027)
+- Réduire le MVP à parrainages par commune + alertes + exports ?
+- Chatbot, débats et meetings comme modules à part entière ?
+- Points clés de l'analyse (hypothèses) : CA central ~17 k€ net Stripe avec le modèle actuel ; fenêtre de vente ~13 semaines (début févr. → début mai 2027) ; pub Meta/Google politique interdite dans l'UE depuis oct. 2025 ; concurrents gratuits (votons-2027.fr, 2027etmoi.fr, PolitPro, ÉlyséeScope) ; mentions sondages à compléter (acheteur, marges d'erreur) ; jeu Repère 2027 plus mis à jour depuis le 25/10/2026 ; Google News RSS = risque d'usage commercial.
+
+## 5. Prompt de relance (toujours dans un bloc de code, copiable d'un clic)
+```
+Projet : Observatoire Électoral 2027. Avant toute chose, lis CLAUDE.md puis SUIVI.md en entier et applique leurs règles.
+Où on en est : [résumé de la section 2].
+Prochaine étape : [première ligne de la section 3].
+Annonce le skill adapté, puis propose-moi les options avant de coder.
+```
