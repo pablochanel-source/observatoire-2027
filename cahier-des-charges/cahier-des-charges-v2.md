@@ -84,4 +84,4 @@ Sondages (data.gouv.fr, 2×/jour) · Parrainages (Conseil constitutionnel, au mo
 
 ## 8. Stack
 
-Next.js 15 (App Router, TypeScript strict) · PostgreSQL + Prisma (Supabase ou Neon : ouvert) · Tailwind, shadcn/ui, Lucide, Recharts, GeoJSON départements · Stripe Checkout + webhooks · Auth.js magic link via Resend · Vercel Cron · Claude Haiku pour l'extraction agenda/actus uniquement.
+Next.js 15 (App Router, TypeScript strict) · PostgreSQL 17 (Neon) + Prisma · Tailwind, shadcn/ui, Lucide, Recharts, GeoJSON départements · Stripe Checkout + webhooks · Auth.js magic link via Resend · Vercel Cron · Claude Haiku pour l'extraction agenda/actus uniquement.
