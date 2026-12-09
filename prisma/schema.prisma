@@ -22,6 +22,12 @@ enum ElectionStatus {
   TERMINEE
 }
 
+/// MOIS : round1Date stocke le 1er du mois annoncé ; l'app affiche « mois + année (dates à confirmer) », jamais le jour
+enum DatePrecision {
+  JOUR
+  MOIS
+}
+
 enum Plan {
   CAMPAGNE
   PRO
@@ -82,17 +88,19 @@ enum AssetOrigin {
 }
 
 model Election {
-  id                  String         @id @default(cuid())
-  slug                String         @unique
-  type                ElectionType
-  year                Int
-  round1Date          DateTime       @db.Date
-  round2Date          DateTime?      @db.Date
-  endorsementDeadline DateTime?
-  status              ElectionStatus
-  sourceUrl           String
-  publishedAt         DateTime
-  collectedAt         DateTime       @default(now())
+  id                           String         @id @default(cuid())
+  slug                         String         @unique
+  type                         ElectionType
+  year                         Int
+  round1Date                   DateTime       @db.Date
+  round2Date                   DateTime?      @db.Date
+  datePrecision                DatePrecision  @default(JOUR)
+  endorsementDeadline          DateTime?
+  endorsementDeadlineSourceUrl String?
+  status                       ElectionStatus
+  sourceUrl                    String
+  publishedAt                  DateTime
+  collectedAt                  DateTime       @default(now())
 
   candidates      Candidate[]
   polls           Poll[]
