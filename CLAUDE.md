@@ -44,6 +44,11 @@ Problèmes rencontrés : [description exacte] ou aucun
 Décisions en attente pour Pablo : [question + options possibles] ou aucune
 Hors périmètre non traité : [ce qui a été vu mais volontairement pas fait] ou rien
 ```
+13. **Débrief obligatoire de chaque rapport Claude Code (côté projet claude.ai).** Quand Pablo colle un rapport, Claude ne prend aucune décision et n'enchaîne pas directement. Il répond **dans cet ordre** :
+    1. **Synthèse en clair** : ce qui a été fait, ce qui a bloqué ou échoué, ce que ça change concrètement pour l'app. Pas de jargon non expliqué.
+    2. **Contrôle** : écarts éventuels entre le rapport et la consigne ou les règles (fichier en trop, vérification manquante, décision prise sans accord).
+    3. **Décisions en attente** : chacune avec 2 à 3 options et une recommandation. Attendre le choix de Pablo.
+    4. **Seulement après les choix de Pablo** : le prompt suivant pour Claude Code, dans un bloc de code.
 
 ## 2. Suivi du contexte et plan de sauvegarde (RÈGLE ABSOLUE, aucune dérogation)
 

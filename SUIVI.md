@@ -59,6 +59,7 @@
 | 2026-12-09 | Mobile d'abord (téléphone, tablette, ordinateur) ; application web installable (PWA : manifeste, icônes, notifications push pour les alertes) ; pas d'app native ; chaque page vérifiée en 375, 768 et 1280 px. Écrit dans CLAUDE.md §3 et cahier §0/§1 | Décision de Pablo |
 | 2026-12-10 | Première migration `20261209231032_init` créée (`migrate dev --create-only`), complétée à la main (`NULLS NOT DISTINCT` sur ElectionResult, Turnout, Debate, DebatePollResult ; CHECK `Candidate_spectrumPosition_check` entre -1 et +1) puis appliquée à Neon avec `migrate deploy` ; aucun seed | Consigne de Pablo |
 | 2026-12-10 | PostgreSQL 18 conservé (version de la base Neon fournie) au lieu de 17 ; corrigé dans CLAUDE.md §3, cahier §8 et SUIVI.md | Décision de Pablo |
+| 2026-12-10 | Règle 13 : chaque rapport Claude Code est d'abord synthétisé en clair pour Pablo, puis contrôlé, puis décisions avec options ; le prompt suivant seulement après ses choix | Demande de Pablo (trop de décisions sans débrief) |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** aucune (PostgreSQL 18 reporté dans CLAUDE.md §3, cahier §8 et SUIVI.md, à vérifier dans le projet Claude).
