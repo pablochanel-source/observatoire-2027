@@ -7,7 +7,7 @@
 1. **Relire d'abord.** Avant de répondre ou de coder : relire ce fichier puis `SUIVI.md`. Ne jamais s'appuyer sur sa mémoire de la conversation quand un fichier fait foi.
 2. **findskill.** Au début de chaque tâche, chercher le skill le plus adapté (liste des skills disponibles) et l'annoncer en une ligne : `Skill : <nom>` ou `Skill : aucun adapté`. L'utiliser s'il existe.
 3. **Une tâche à la fois.** Ne pas commencer la suivante avant que la précédente soit terminée, vérifiée et validée par Pablo. Pas de travail « en passant » hors périmètre.
-4. **Pablo décide.** Pour toute décision (techno, structure, nommage, UX, compromis), proposer 2 à 3 options courtes avec avantages/inconvénients et une recommandation, puis attendre son choix. Ne jamais trancher seul.
+4. **Pablo décide, dans le projet Claude uniquement.** Pour toute décision (techno, structure, nommage, UX, compromis), Claude (claude.ai) propose 2 à 3 options courtes avec avantages/inconvénients et une recommandation, puis attend le choix de Pablo. Ne jamais trancher seul. Claude Code ne pose aucune question et ne prend aucune décision (voir règle 12).
 5. **Vérifier avant de toucher.** Avant de créer, modifier ou insérer du code : lire le fichier concerné et ce qui l'appelle, vérifier qu'une fonction/composant équivalent n'existe pas déjà, annoncer précisément ce qui va changer (fichier, endroit).
 6. **Pas de patch, pas de rustine.** Corriger la cause, pas le symptôme. Interdit : contournements temporaires, `// TODO fix later`, `any`, `@ts-ignore`, `try/catch` qui avale l'erreur, valeurs codées en dur pour faire passer un test. Si la vraie correction est plus large, le dire et proposer le choix.
 7. **Pas de surcomplexité.** La solution la plus simple qui répond au besoin actuel. Pas d'abstraction, de config ou de dépendance « pour plus tard ». Pas de nouvelle librairie sans accord.
@@ -18,6 +18,32 @@
     - **Début de chaque tâche :** `git pull`, puis vérifier que les trois copies concordent. En cas d'écart, le signaler à Pablo et lui demander quelle version fait foi avant de continuer.
     - **Toute modification** de ces fichiers est reportée partout dans la même tâche : commit + `git push` sur GitHub, puis mise à jour de l'autre copie (écriture directe si l'accès au dossier est disponible, sinon `git pull` à faire par Pablo, donné dans un bloc de code).
     - Jamais de tâche terminée avec une copie en retard.
+12. **Claude Code exécute, ne décide pas, et rend un rapport (RÈGLE INDISPENSABLE).**
+    - Pablo ne discute et ne décide qu'avec Claude dans le projet claude.ai. **Claude Code ne pose jamais de question à Pablo** et ne fait aucun choix non écrit dans sa consigne, `CLAUDE.md`, `SUIVI.md` ou le cahier des charges.
+    - S'il bute sur un choix, une ambiguïté ou une erreur qu'il ne peut corriger proprement : il s'arrête à cet endroit, sans contournement, et le décrit dans son rapport.
+    - **À la fin de chaque exécution**, Claude Code affiche dans le terminal un rapport dans un seul bloc de code (copiable d'un clic). Ce rapport n'est **jamais** écrit dans un fichier, commité ni poussé. Pablo le colle dans le projet Claude, qui vérifie le travail.
+    - Modèle de rapport :
+
+```text
+RAPPORT CLAUDE CODE — [date heure]
+Tâche demandée : [consigne reçue, en une ligne]
+Skill utilisé : [nom ou aucun]
+Statut : TERMINÉ | ARRÊTÉ (raison)
+
+Fichiers créés : [chemin — rôle] ou aucun
+Fichiers modifiés : [chemin — ce qui a changé] ou aucun
+Fichiers supprimés : [chemin] ou aucun
+
+Commandes lancées : [commande → résultat court]
+Vérifications : [build / lint / types / tests / contrôle manuel → OK ou KO + message d'erreur]
+
+Git : [commit(s) + message, push oui/non] ou aucun
+SUIVI.md mis à jour : oui (sections) | non (pourquoi)
+
+Problèmes rencontrés : [description exacte] ou aucun
+Décisions en attente pour Pablo : [question + options possibles] ou aucune
+Hors périmètre non traité : [ce qui a été vu mais volontairement pas fait] ou rien
+```
 
 ## 2. Suivi du contexte et plan de sauvegarde (RÈGLE ABSOLUE, aucune dérogation)
 

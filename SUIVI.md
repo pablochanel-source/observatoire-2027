@@ -10,6 +10,7 @@
 | 2026-12-09 | Tout ce qui est destiné à Claude Code est donné dans un bloc de code copiable | Demande de Pablo |
 | 2026-12-09 | CLAUDE.md et SUIVI.md identiques entre le projet Claude et le dossier Claude Code local | Demande de Pablo |
 | 2026-12-09 | Synchronisation par dépôt GitHub privé (fait foi) + accès direct au dossier local observatoire-2027 | Pablo veut les deux |
+| 2026-12-09 | Claude Code ne pose aucune question ni ne décide ; rapport de fin d'exécution affiché (jamais stocké ni poussé), vérifié dans le projet Claude | Règle indispensable de Pablo |
 | 2026-12-09 | Modèle de données multi-élections (table Election, schéma à 9 tables) | Réutiliser l'app aux prochaines élections |
 | 2026-12-09 | Pas de lien de vote en ligne ; liens officiels inscription/bureau de vote et procuration | Le vote par Internet n'existe pas pour la présidentielle |
 | 2026-12-09 | Cahier des charges v2 : cahier-des-charges/cahier-des-charges-v2.md | Intègre les deux décisions ci-dessus |
@@ -40,5 +41,5 @@
 Projet : Observatoire Électoral 2027. Avant toute chose, lis CLAUDE.md puis SUIVI.md en entier et applique leurs règles.
 Où on en est : [résumé de la section 2].
 Prochaine étape : [première ligne de la section 3].
-Annonce le skill adapté, puis propose-moi les options avant de coder.
+Annonce le skill adapté. Ne me pose aucune question : si un choix manque, arrête-toi et signale-le. Termine par le rapport de la règle 12 dans un bloc de code.
 ```
