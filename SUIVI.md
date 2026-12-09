@@ -63,19 +63,23 @@
 | 2026-12-10 | Election : enum `DatePrecision` (JOUR, MOIS), champ `datePrecision` @default(JOUR) ; en MOIS, `round1Date` = 1er du mois annoncé et l'app affiche « mois + année (dates à confirmer) », jamais le jour | Décision de Pablo |
 | 2026-12-10 | Election : champ `endorsementDeadlineSourceUrl String?` (source de la date limite des parrainages) ; migration `20261209232242_election_date_precision` appliquée | Décision de Pablo |
 | 2026-12-10 | Seed : présidentielles 2017 et 2022 (dates des décrets 2017-223 et 2022-66) ; `endorsementDeadline` uniquement depuis la décision du Conseil constitutionnel publiée au JO, en UTC (18 h heure de Paris), lien dans `endorsementDeadlineSourceUrl` ; 2027 en A_VENIR, MOIS, `round1Date` 2027-04-01, `round2Date` vide, source = page officielle annonçant avril 2027 ; slugs `presidentielle-AAAA` | Décision de Pablo |
+| 2026-12-10 | `tsx` 4.23.15 (version fixée, devDependency) ; `migrations.seed = "tsx prisma/seed.ts"` dans prisma.config.ts, selon la doc Prisma 7 | Décision de Pablo |
+| 2026-12-10 | Présidentielle 2027 : `datePrecision` JOUR (remplace MOIS), 18/04/2027 et 02/05/2027, A_VENIR, source = compte rendu du Conseil des ministres du 1er juillet 2026 (elysee.fr), `publishedAt` 2026-07-01T15:35:00Z, `endorsementDeadline` vide | Décision de Pablo |
+| 2026-12-10 | `publishedAt` d'un décret = date du Journal officiel à 00:00 UTC | Décision de Pablo |
+| 2026-12-10 | `prisma/seed.ts` écrit (upsert sur slug, 3 élections) et lancé deux fois : 3 lignes, aucun doublon | Consigne de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** seed des élections, arrêté avant `prisma/seed.ts` : l'exécuteur `tsx` (doc Prisma 7) n'est pas installé, nouvelle dépendance à valider.
-- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 configurés ; règle mobile d'abord / PWA dans CLAUDE.md §3 et le cahier §0/§1 ; base Neon connectée en local (`.env`, pooler et directe) ; migrations `20261209231032_init` et `20261209232242_election_date_precision` appliquées ; sources du seed vérifiées (voir rapport du 2026-12-10).
-- **Reste :** renseigner `DATABASE_URL` / `DIRECT_URL` sur Vercel ; seed (sources vérifiées, `seed.ts` non écrit) ; mise en œuvre PWA (non commencée).
-- **Fichiers touchés :** prisma/schema.prisma, prisma/migrations/20261209232242_election_date_precision/migration.sql, SUIVI.md.
-- **Dernier état vérifié (2026-12-10) :** connexions pooler et directe OK ; 23 tables présentes (hors `_prisma_migrations`) ; 4 index `NULLS NOT DISTINCT` et CHECK `spectrumPosition` présents en base ; `migrate status` à jour ; `migrate diff` base ↔ schéma : aucune différence (après la 2e migration) ; `prisma generate` et lint OK.
+- **Tâche en cours :** aucune (seed des élections terminé).
+- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 configurés ; règle mobile d'abord / PWA dans CLAUDE.md §3 et le cahier §0/§1 ; base Neon connectée en local (`.env`, pooler et directe) ; migrations `20261209231032_init` et `20261209232242_election_date_precision` appliquées ; seed des 3 présidentielles (2017, 2022, 2027) en base.
+- **Reste :** renseigner `DATABASE_URL` / `DIRECT_URL` sur Vercel ; seed des autres tables (non commencé) ; mise en œuvre PWA (non commencée).
+- **Fichiers touchés :** prisma/seed.ts, prisma.config.ts, package.json, package-lock.json, SUIVI.md.
+- **Dernier état vérifié (2026-12-10) :** connexions pooler et directe OK ; 23 tables présentes (hors `_prisma_migrations`) ; 4 index `NULLS NOT DISTINCT` et CHECK `spectrumPosition` présents en base ; `migrate status` à jour ; `migrate diff` base ↔ schéma : aucune différence (après la 2e migration) ; `prisma generate` et lint OK ; `tsc --noEmit` OK ; `prisma db seed` lancé 2 fois → table Election : 3 lignes, 3 slugs distincts.
 
 ## 3. Prochaines tâches
 1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
 2. ~~Trancher Supabase ou Neon~~ → Neon, décidé le 2026-12-09 ; PostgreSQL 18 conservé le 2026-12-10.
 3. Trancher le modèle économique (impacte le paywall, pas le schéma).
-4. **À surveiller :** dès la publication au Journal officiel du décret de convocation pour la présidentielle 2027 (au plus tard début février 2027), passer l'élection `presidentielle-2027` en `datePrecision` JOUR avec les dates, `sourceUrl` et `publishedAt` du décret, et renseigner `endorsementDeadline` depuis la décision du Conseil constitutionnel.
+4. **À surveiller :** dès la publication au Journal officiel du décret de convocation pour la présidentielle 2027 (au plus tard début février 2027), vérifier les dates de `presidentielle-2027` (18/04 et 02/05/2027) contre le décret, remplacer `sourceUrl` et `publishedAt` par ceux du décret, puis renseigner `endorsementDeadline` depuis la décision du Conseil constitutionnel publiée au JO.
 
 - ~~À faire lors de la première migration SQL~~ → fait le 2026-12-10 dans `20261209231032_init` (`NULLS NOT DISTINCT` sur ElectionResult, Turnout, Debate, DebatePollResult ; CHECK `spectrumPosition` entre -1 et +1). Ces ajouts manuels ne sont pas dans `schema.prisma` : à reporter à la main si une future migration recrée ces index.
 
