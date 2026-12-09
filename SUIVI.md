@@ -32,13 +32,14 @@
 | 2026-12-09 | Écarts confirmés : `User.emailVerified`, `sourceUrl`/`publishedAt`/`collectedAt` sur `Election`, `Proposal.previousVersionId`, `Endorsement.inseeCode` nullable | Validés par Pablo |
 | 2026-12-09 | Patrimoine des candidats : table `AssetDeclaration` (origin JOURNAL_OFFICIEL/HATVP, documentUrl, declaredAt, 5 montants Decimal(15,2) nullable en euros, verificationStatus défaut NON_VERIFIE, traçabilité) ; aucune valeur estimée | Décision de Pablo |
 | 2026-12-09 | Sources HATVP open data et Journal officiel ajoutées au cahier des charges §7 | Décision de Pablo |
+| 2026-12-09 | Maquette v2 validée (`maquette/index.html`, données fictives) ; évolutions listées dans `cahier-des-charges/evolutions-v2.md` (11 tables proposées, non appliquées au schéma) | « ok ça me va, on avance avec celle-là » |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** aucune (tâche « décisions schéma + patrimoine » terminée, à vérifier dans le projet Claude).
-- **Fait :** `prisma/schema.prisma` à 12 tables (ajout `AssetDeclaration`, `PollScore.value` en Decimal(5,2)), validé et formaté par Prisma 7.10.1 ; CLAUDE.md §3/§4 et cahier des charges §0/§4/§7 mis à jour.
-- **Reste :** initialisation du projet Next.js et création de l'arborescence validée (préfixe `/[election]/`, `/` → élection EN_COURS) : aucun `package.json`, aucune dépendance, pas de `prisma.config.ts`.
-- **Fichiers touchés :** prisma/schema.prisma, CLAUDE.md, cahier-des-charges/cahier-des-charges-v2.md, SUIVI.md.
-- **Dernier état vérifié :** schéma valide et formaté (Prisma 7.10.1). Aucune migration, aucune base connectée.
+- **Tâche en cours :** aucune (maquette v2 validée et enregistrée).
+- **Fait :** `prisma/schema.prisma` à 12 tables, validé et formaté (Prisma 7.10.1). Maquette cliquable v2 (`maquette/index.html`) et liste des évolutions (`cahier-des-charges/evolutions-v2.md`) : écrans, sources, 11 tables et 5 tables modifiées proposées.
+- **Reste :** décider quelles évolutions de `evolutions-v2.md` entrent dans le schéma et le cahier ; initialisation du projet Next.js (aucun `package.json`, pas de `prisma.config.ts`).
+- **Fichiers touchés :** maquette/index.html, cahier-des-charges/evolutions-v2.md, SUIVI.md.
+- **Dernier état vérifié :** schéma valide ; maquette testée (aucune erreur JavaScript, pas de débordement à 390 px). Aucune migration, aucune base connectée.
 
 ## 3. Prochaines tâches
 1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
@@ -46,6 +47,7 @@
 3. Trancher le modèle économique (impacte le paywall, pas le schéma).
 
 ## 4. Points ouverts
+- Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).
 - Supabase ou Neon pour PostgreSQL ?
 - `Proposal.costAnnounced` : coût annuel ou coût total ? (champ laissé tel quel, période à décider)
 - Patrimoine : méthode d'extraction des chiffres clés non définie (CLAUDE.md §3 réserve Claude Haiku à l'agenda et aux actus), fréquence de collecte HATVP / Journal officiel, place du module dans les priorités du cahier §2.
