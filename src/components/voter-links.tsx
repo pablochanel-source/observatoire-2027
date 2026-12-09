@@ -9,6 +9,10 @@ const VOTER_LINKS = [
     label: "Faire une procuration en ligne",
     href: "https://www.maprocuration.gouv.fr/",
   },
+  {
+    label: "Comprendre la procuration",
+    href: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1604",
+  },
 ] as const;
 
 export function VoterLinks() {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { VoterLinks } from "@/components/voter-links";
-import { DatePrecision } from "@/generated/prisma/client";
+import { DatePrecision, ElectionStatus, ElectionType } from "@/generated/prisma/client";
 import {
   daysUntil,
   electionName,
@@ -69,9 +69,18 @@ export default async function ElectionDashboard({ params }: Props) {
         </section>
       </div>
 
-      <h2 className="mb-3 mt-10 font-display text-[22px] font-bold">Voter</h2>
-      <p className="mb-4 text-sm text-mute">Liens officiels uniquement, ouverts dans un nouvel onglet.</p>
-      <VoterLinks />
+      {election.status !== ElectionStatus.TERMINEE ? (
+        <>
+          <h2 className="mb-3 mt-10 font-display text-[22px] font-bold">Voter</h2>
+          <p className="mb-4 text-sm text-mute">
+            Liens officiels uniquement, ouverts dans un nouvel onglet.
+            {election.type === ElectionType.PRESIDENTIELLE
+              ? " Le vote par Internet n'existe pas pour l'élection présidentielle."
+              : null}
+          </p>
+          <VoterLinks />
+        </>
+      ) : null}
     </>
   );
 }
