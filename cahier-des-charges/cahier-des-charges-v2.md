@@ -9,6 +9,7 @@
 | 1 | **Modèle de données multi-élections** : une table `Election` ; candidats, sondages et parrainages rattachés à une élection. Objectif : réutiliser l'app aux législatives, départementales/régionales 2028, européennes 2029, municipales 2032. | Validé par Pablo (09/12/2026) |
 | 2 | **Pas de lien de vote en ligne** (le vote par Internet n'existe pas en France, sauf Français de l'étranger aux législatives). Remplacé par des **liens officiels** : vérifier son inscription, trouver son bureau, procuration en ligne. | Validé par Pablo (09/12/2026) |
 | 3 | Schéma : **23 tables** au lieu de 8 : `Election` (point 1), `VerificationToken` (lien magique Auth.js), `PollScore` (scores des sondages), `AssetDeclaration` (patrimoine des candidats), et les 11 tables issues de la maquette v2 (`evolutions-v2.md` §3). | Validé par Pablo (09/12/2026) |
+| 4 | **Mobile d'abord + PWA** : adaptée téléphone, tablette et ordinateur, installable (manifeste, icônes, notifications push pour les alertes), pas d'app native ; chaque page vérifiée en 375, 768 et 1280 px. | Validé par Pablo (09/12/2026) |
 | — | Modèle économique (hard paywall / gratuit + Pro / B2B pur) | **Ouvert**, voir SUIVI.md |
 | — | Chatbot, débats et meetings comme modules à part entière | **Ouvert**, non intégré tant que Pablo n'a pas tranché |
 
@@ -17,6 +18,8 @@
 Plateforme web de veille sur la présidentielle 2027 : parrainages (clôture 12 mars 2027, 18 h), 1er tour 18 avril, 2nd tour 2 mai 2027. Cibles : journalistes (PQR, pigistes), collaborateurs d'élus, cabinets d'affaires publiques, citoyens engagés. Promesse : tout centraliser au même endroit, sourcé, avec alertes et exports.
 
 Contrainte de calendrier : le module parrainages doit être en ligne à l'ouverture de la collecte (décret de convocation au plus tard le 7 février 2027).
+
+Conception : **mobile d'abord**, adaptée téléphone, tablette et ordinateur ; l'app est **installable comme application web (PWA)** : manifeste, icônes, notifications push pour les alertes. Pas d'application native. Chaque page est vérifiée en **375 px, 768 px et 1280 px** de large.
 
 ## 2. Modules
 

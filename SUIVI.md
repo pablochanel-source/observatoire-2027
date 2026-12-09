@@ -56,13 +56,14 @@
 | 2026-12-09 | Script `"postinstall": "prisma generate"` | Décision de Pablo (Prisma Client généré à chaque installation, dont le build Vercel) |
 | 2026-12-09 | Node 22.x fixé via `"engines"` dans package.json | Décision de Pablo (WebSocket natif requis par le pilote Neon) |
 | 2026-12-09 | `dotenv` reste en devDependencies | Décision de Pablo |
+| 2026-12-09 | Mobile d'abord (téléphone, tablette, ordinateur) ; application web installable (PWA : manifeste, icônes, notifications push pour les alertes) ; pas d'app native ; chaque page vérifiée en 375, 768 et 1280 px. Écrit dans CLAUDE.md §3 et cahier §0/§1 | Décision de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** aucune (configuration build terminée, à vérifier dans le projet Claude).
-- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 ; `prisma.config.ts`, `src/lib/db.ts`, `.env.example` ; `postinstall: prisma generate` ; `engines.node = 22.x`.
-- **Reste :** créer la base Neon et renseigner `DATABASE_URL` / `DIRECT_URL` (local et Vercel) ; première migration avec les ajouts SQL listés en §3.
-- **Fichiers touchés :** package.json, package-lock.json, SUIVI.md.
-- **Dernier état vérifié :** `npm install` (postinstall → Prisma Client généré, avec `DIRECT_URL` renseignée), `npm run lint` OK, `npm run build` OK. Aucune base connectée.
+- **Tâche en cours :** aucune (règle mobile d'abord + PWA ajoutée aux fichiers de référence, à vérifier dans le projet Claude).
+- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 configurés ; règle mobile d'abord / PWA / vérification 375-768-1280 px dans CLAUDE.md §3 et le cahier §0/§1.
+- **Reste :** créer la base Neon et renseigner `DATABASE_URL` / `DIRECT_URL` (local et Vercel) ; première migration avec les ajouts SQL listés en §3 ; mise en œuvre PWA (non commencée).
+- **Fichiers touchés :** CLAUDE.md, cahier-des-charges/cahier-des-charges-v2.md, SUIVI.md.
+- **Dernier état vérifié :** aucun code modifié ; dernier build et lint OK (commit 25ce322). Aucune base connectée.
 
 ## 3. Prochaines tâches
 1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
@@ -76,6 +77,7 @@
 - **Avant toute mise en production :** contrôle `npm audit` obligatoire (vulnérabilités connues au 2026-12-09 : postcss via next 15.5.29 ; effect via @prisma/config / prisma 7.10.1).
 
 ## 4. Points ouverts
+- PWA : technique des notifications push non choisie (service worker, abonnements, stockage des abonnements : aucune table prévue au schéma), place du push parmi les canaux d'alerte (cahier §2 : email puis Slack/webhook).
 - Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).
 - `npm install` lance `prisma generate` (postinstall), qui exige `DIRECT_URL` : sans `.env` local ni variable définie, l'installation échoue. `DIRECT_URL` doit aussi être définie sur Vercel pour le build.
 - `Proposal.costAnnounced` : coût annuel ou coût total ? (champ laissé tel quel, période à décider)

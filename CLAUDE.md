@@ -71,6 +71,8 @@ Plateforme web de veille en temps réel sur la présidentielle 2027 (clôture pa
 
 **Pas de vote en ligne :** uniquement des liens officiels (inscription/bureau de vote, procuration).
 
+**Mobile d'abord et application web installable :** conception mobile d'abord, adaptée téléphone, tablette et ordinateur ; installable comme application web (PWA : manifeste, icônes, notifications push pour les alertes). Pas d'application native. **Chaque page est vérifiée en 375 px, 768 px et 1280 px de large.**
+
 ## 4. Règles métier strictes
 
 - **Traçabilité :** toute donnée stockée a `sourceUrl` et `publishedAt`. Deux exceptions : `PollScore` n'a pas ces champs, il est tracé par son sondage parent (`Poll`) ; `Headline` (titre généré à partir des données internes) est tracé par `sourceUrls` (liste) et `generatedAt`.
