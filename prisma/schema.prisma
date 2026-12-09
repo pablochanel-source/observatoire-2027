@@ -62,6 +62,11 @@ enum ProposalStatus {
   RETIREE
 }
 
+enum ArcomPeriod {
+  EQUITE
+  EGALITE
+}
+
 enum AssetOrigin {
   JOURNAL_OFFICIEL
   HATVP
@@ -80,9 +85,11 @@ model Election {
   publishedAt         DateTime
   collectedAt         DateTime       @default(now())
 
-  candidates   Candidate[]
-  polls        Poll[]
-  endorsements Endorsement[]
+  candidates      Candidate[]
+  polls           Poll[]
+  endorsements    Endorsement[]
+  electionResults ElectionResult[]
+  turnouts        Turnout[]
 
   @@index([status])
 }
@@ -108,18 +115,23 @@ model VerificationToken {
 }
 
 model Candidate {
-  id          String          @id @default(cuid())
-  electionId  String
-  slug        String
-  fullName    String
-  party       String?
-  currentRole String?
-  bio         String?
-  photoUrl    String?
-  status      CandidateStatus
-  sourceUrl   String
-  publishedAt DateTime
-  collectedAt DateTime        @default(now())
+  id               String          @id @default(cuid())
+  electionId       String
+  slug             String
+  fullName         String
+  party            String?
+  currentRole      String?
+  bio              String?
+  photoUrl         String?
+  birthDate        DateTime?       @db.Date
+  photoCredit      String?
+  photoLicense     String?
+  spectrumPosition Decimal?
+  spectrumSource   String?
+  status           CandidateStatus
+  sourceUrl        String
+  publishedAt      DateTime
+  collectedAt      DateTime        @default(now())
 
   election          Election           @relation(fields: [electionId], references: [id])
   pollScores        PollScore[]
@@ -128,6 +140,9 @@ model Candidate {
   proposals         Proposal[]
   arcomMetrics      ArcomMetric[]
   assetDeclarations AssetDeclaration[]
+  convictions       Conviction[]
+  campaignFinances  CampaignFinance[]
+  electionResults   ElectionResult[]
 
   @@unique([electionId, slug])
 }
@@ -197,6 +212,10 @@ model Municipality {
   departmentCode  String
   mayorName       String?
   politicalNuance String?
+  population      Int?
+  populationYear  Int?
+  latitude        Float?
+  longitude       Float?
   sourceUrl       String
   publishedAt     DateTime
   collectedAt     DateTime @default(now())
@@ -212,6 +231,8 @@ model MediaAppearance {
   outletName         String
   showName           String?
   startsAt           DateTime?
+  endsAt             DateTime?
+  location           String?
   status             AppearanceStatus
   replayUrl          String?
   verificationStatus VerificationStatus @default(NON_VERIFIE)
@@ -246,16 +267,17 @@ model Proposal {
 }
 
 model ArcomMetric {
-  id              String   @id @default(cuid())
+  id              String      @id @default(cuid())
   candidateId     String
   outletName      String
-  periodStart     DateTime @db.Date
-  periodEnd       DateTime @db.Date
+  periodStart     DateTime    @db.Date
+  periodEnd       DateTime    @db.Date
+  period          ArcomPeriod
   speakingTimeSec Int
   airtimeSec      Int
   sourceUrl       String
   publishedAt     DateTime
-  collectedAt     DateTime @default(now())
+  collectedAt     DateTime    @default(now())
 
   candidate Candidate @relation(fields: [candidateId], references: [id])
 
@@ -281,4 +303,105 @@ model AssetDeclaration {
   candidate Candidate @relation(fields: [candidateId], references: [id])
 
   @@index([candidateId, declaredAt])
+}
+
+model Conviction {
+  id                 String             @id @default(cuid())
+  candidateId        String
+  decisionDate       DateTime           @db.Date
+  court              String
+  offence            String
+  sentence           String
+  isFinal            Boolean
+  verificationStatus VerificationStatus
+  sourceUrl          String
+  publishedAt        DateTime
+  collectedAt        DateTime           @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+}
+
+model CampaignFinance {
+  id                   String   @id @default(cuid())
+  candidateId          String
+  personalContribution Decimal?
+  partyContribution    Decimal?
+  donations            Decimal?
+  loans                Decimal?
+  totalExpenses        Decimal?
+  stateRefund          Decimal?
+  decisionDate         DateTime @db.Date
+  sourceUrl            String
+  publishedAt          DateTime
+  collectedAt          DateTime @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+}
+
+model ElectionResult {
+  id          String    @id @default(cuid())
+  electionId  String
+  round       PollRound
+  inseeCode   String?
+  candidateId String
+  votes       Int
+  sourceUrl   String
+  publishedAt DateTime
+  collectedAt DateTime  @default(now())
+
+  election  Election  @relation(fields: [electionId], references: [id])
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+}
+
+model Turnout {
+  id          String    @id @default(cuid())
+  electionId  String
+  round       PollRound
+  inseeCode   String?
+  registered  Int
+  voters      Int
+  blank       Int
+  invalid     Int
+  sourceUrl   String
+  publishedAt DateTime
+  collectedAt DateTime  @default(now())
+
+  election Election @relation(fields: [electionId], references: [id])
+}
+
+model MunicipalFinance {
+  id                String   @id @default(cuid())
+  inseeCode         String
+  year              Int
+  operatingExpenses Decimal?
+  operatingRevenue  Decimal?
+  investment        Decimal?
+  debt              Decimal?
+  sourceUrl         String
+  publishedAt       DateTime
+  collectedAt       DateTime @default(now())
+}
+
+model MayorTerm {
+  id              String   @id @default(cuid())
+  inseeCode       String
+  fullName        String
+  politicalNuance String?
+  startYear       Int
+  endYear         Int?
+  sourceUrl       String
+  publishedAt     DateTime
+  collectedAt     DateTime @default(now())
+}
+
+model MunicipalOfficial {
+  id              String   @id @default(cuid())
+  inseeCode       String
+  fullName        String
+  function        String
+  rank            Int?
+  politicalNuance String?
+  sourceUrl       String
+  publishedAt     DateTime
+  collectedAt     DateTime @default(now())
 }

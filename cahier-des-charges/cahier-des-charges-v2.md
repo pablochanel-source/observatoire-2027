@@ -38,7 +38,7 @@ Contrainte de calendrier : le module parrainages doit être en ligne à l'ouvert
 
 Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/Rédaction 149 € HT · Pack Cabinet 490 € HT. Stripe Checkout sans inscription, webhook → accès + lien magique (Resend). Paywall appliqué côté serveur.
 
-## 4. Schéma de données (12 tables)
+## 4. Schéma de données (19 tables)
 
 | Table | Champs clés | Note |
 |---|---|---|
@@ -54,6 +54,8 @@ Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/R�
 | Proposal | id, candidateId, theme, title, summary, costAnnounced (nullable), status, previousVersion | |
 | ArcomMetric | id, candidateId, outletName, periodStart, periodEnd, speakingTimeSec, airtimeSec | |
 | **AssetDeclaration** (nouvelle) | id, candidateId, origin [JOURNAL_OFFICIEL, HATVP], documentUrl, declaredAt, realEstate, financialAssets, otherAssets, liabilities, netWorth, verificationStatus (défaut NON_VERIFIE) | Chiffres clés extraits du document, en euros, nullable : vides si absents du document, aucune valeur estimée |
+
+Les 7 tables Conviction, CampaignFinance, ElectionResult, Turnout, MunicipalFinance, MayorTerm, MunicipalOfficial et les champs ajoutés à Candidate, Municipality, MediaAppearance et ArcomMetric sont décrits dans `evolutions-v2.md` §3 ; le schéma fait foi (`prisma/schema.prisma`).
 
 Toutes les tables de données portent `sourceUrl`, `publishedAt`, `collectedAt` (exception : `PollScore`, tracé par `Poll`). L'élection affichée par défaut est celle dont le statut est `EN_COURS`. Aucune fonctionnalité spécifique aux autres types d'élection n'est construite maintenant : seul le modèle les permet.
 

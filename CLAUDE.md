@@ -67,7 +67,7 @@ Plateforme web de veille en temps réel sur la présidentielle 2027 (clôture pa
 
 **Modules :** tableau de bord · laboratoire des sondages (moyenne glissante 30 j, 1er/2nd tour strictement séparés) · parrainages + recherche par commune (500 signatures, 30 départements, plafond 50/département) · agenda TV/Radio/meetings (Annoncé / Confirmé / Diffusé / Annulé) · temps de parole et d'antenne Arcom · comparateur de programmes « Face-à-Face ».
 
-**Schéma (12 tables, multi-élections) :** Election, User, VerificationToken, Candidate, Poll, PollScore, Endorsement, Municipality, MediaAppearance, Proposal, ArcomMetric, AssetDeclaration. Candidate, Poll et Endorsement sont rattachés à une Election. Toute nouvelle table = décision de Pablo. Cahier des charges de référence : `cahier-des-charges/cahier-des-charges-v2.md`.
+**Schéma (19 tables, multi-élections) :** Election, User, VerificationToken, Candidate, Poll, PollScore, Endorsement, Municipality, MediaAppearance, Proposal, ArcomMetric, AssetDeclaration, Conviction, CampaignFinance, ElectionResult, Turnout, MunicipalFinance, MayorTerm, MunicipalOfficial. Candidate, Poll et Endorsement sont rattachés à une Election. Toute nouvelle table = décision de Pablo. Cahier des charges de référence : `cahier-des-charges/cahier-des-charges-v2.md`.
 
 **Pas de vote en ligne :** uniquement des liens officiels (inscription/bureau de vote, procuration).
 
