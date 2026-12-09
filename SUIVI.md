@@ -47,13 +47,19 @@
 | 2026-12-09 | Textes périmés corrigés : statuts d'agenda (CLAUDE.md §3, cahier §2), titre et `spectrumPosition` dans evolutions-v2.md §3 | Décision de Pablo |
 | 2026-12-09 | Base de données : Neon (PostgreSQL 17) ; noté dans CLAUDE.md §3 et cahier §8 | Décision de Pablo |
 | 2026-12-09 | Projet Next.js initialisé avec create-next-app 15.5.29 (TypeScript, Tailwind, App Router, ESLint, src/) ; next-auth 5.0.0-beta.32, prisma 7.10.1 et @prisma/client 7.10.1 en versions fixées | Consigne de Pablo |
+| 2026-12-09 | Adaptateur Prisma : `@prisma/adapter-neon` 7.10.1 (version fixée) | Décision de Pablo |
+| 2026-12-09 | `dotenv` 18.0.10 (version fixée, devDependency) pour `prisma.config.ts`, méthode de la doc Prisma | Décision de Pablo |
+| 2026-12-09 | Deux URL Neon : `DATABASE_URL` (pooler, application) et `DIRECT_URL` (CLI Prisma, migrations), vides dans `.env.example` | Décision de Pablo |
+| 2026-12-09 | Turbopack conservé dans les scripts dev et build | Décision de Pablo |
+| 2026-12-09 | Vulnérabilités `npm audit` : attendre les correctifs ; contrôle `npm audit` obligatoire avant mise en production | Décision de Pablo |
+| 2026-12-09 | Page de démonstration du gabarit conservée jusqu'aux premières pages | Décision de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** initialisation Next.js — faite sauf `prisma.config.ts` et `src/lib/db.ts` (arrêt : dépendances non validées, voir §4).
-- **Fait :** create-next-app 15.5.29 (fichiers générés seulement, aucun fichier existant touché) ; dépendances installées ; `.env.example` (DATABASE_URL vide) ; `.gitignore` complété (`/src/generated/`, `!.env.example`) ; `prisma generate`, `npm run lint` et `npm run build` OK.
-- **Reste :** `prisma.config.ts` et `src/lib/db.ts` après décision sur l'adaptateur Prisma et le chargement de `.env` ; première migration avec les ajouts SQL listés en §3.
-- **Fichiers touchés :** fichiers générés par create-next-app, package.json, package-lock.json, .gitignore, .env.example, CLAUDE.md, cahier-des-charges/cahier-des-charges-v2.md, SUIVI.md.
-- **Dernier état vérifié :** build OK (Next.js 15.5.29, pages `/` et `/_not-found` du gabarit), lint OK, Prisma Client 7.10.1 généré dans `src/generated/prisma`. `npm audit` : 5 vulnérabilités (postcss via next, effect via prisma). Aucune base connectée.
+- **Tâche en cours :** aucune (initialisation Next.js + Prisma terminée, à vérifier dans le projet Claude).
+- **Fait :** create-next-app 15.5.29 ; next-auth 5.0.0-beta.32, prisma / @prisma/client / @prisma/adapter-neon 7.10.1, dotenv 18.0.10 en versions fixées ; `prisma.config.ts` (doc Prisma 7 : `dotenv/config`, `datasource.url = env("DIRECT_URL")`) ; `src/lib/db.ts` (instance unique de PrismaClient avec `PrismaNeon` sur `DATABASE_URL`) ; `.env.example` (DATABASE_URL, DIRECT_URL vides).
+- **Reste :** étape `prisma generate` dans le build Vercel (voir §4) ; première migration avec les ajouts SQL listés en §3.
+- **Fichiers touchés :** prisma.config.ts, src/lib/db.ts, .env.example, package.json, package-lock.json, SUIVI.md.
+- **Dernier état vérifié :** `prisma generate` OK (avec `DIRECT_URL` renseignée), `npm run lint` OK, `npm run build` OK, `tsc --noEmit` OK. Aucune base connectée, aucun `.env` local.
 
 ## 3. Prochaines tâches
 1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
@@ -64,10 +70,11 @@
   - `NULLS NOT DISTINCT` sur les contraintes d'unicité contenant une colonne nullable : ElectionResult (electionId, round, inseeCode, candidateId), Turnout (electionId, round, inseeCode), Debate (electionId, channel, startsAt), DebatePollResult (debateId, pollId, theme, candidateId) — PostgreSQL 15 ou plus requis.
   - Contrainte CHECK `spectrumPosition` entre -1 et +1 sur Candidate.
 
+- **Avant toute mise en production :** contrôle `npm audit` obligatoire (vulnérabilités connues au 2026-12-09 : postcss via next 15.5.29 ; effect via @prisma/config / prisma 7.10.1).
+
 ## 4. Points ouverts
 - Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).
-- Prisma 7 : `PrismaClient` exige un adaptateur de pilote (`@prisma/adapter-neon` ou `@prisma/adapter-pg`) et `prisma.config.ts` ne charge plus `.env` (doc : `dotenv`, ou `process.loadEnvFile` natif de Node) ; nouvelles dépendances à valider avant d'écrire `prisma.config.ts` et `src/lib/db.ts`.
-- `npm audit` : 5 vulnérabilités (postcss via next 15.5.29 ; effect via @prisma/config / prisma 7.10.1) ; correctif proposé par npm = `--force` avec changements majeurs.
+- `prisma generate` exige `DIRECT_URL` (le helper `env()` de `prisma.config.ts` échoue si la variable est absente, même vide) ; `src/generated/` étant ignoré par git, le build Vercel doit lancer `prisma generate` (script `postinstall` ou commande de build) avec `DIRECT_URL` définie : à décider.
 - `Proposal.costAnnounced` : coût annuel ou coût total ? (champ laissé tel quel, période à décider)
 - Patrimoine : méthode d'extraction des chiffres clés non définie (CLAUDE.md §3 réserve Claude Haiku à l'agenda et aux actus), fréquence de collecte HATVP / Journal officiel, place du module dans les priorités du cahier §2.
 - Modèle économique à choisir : A hard paywall (CDC actuel) / B gratuit public + Pro payant (recommandé) / C B2B pur. Doc : https://claude.ai/artifact/Pdgpur19wQ6im1yi221DMM
