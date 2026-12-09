@@ -15,6 +15,16 @@
 | 2026-12-09 | Pas de lien de vote en ligne ; liens officiels inscription/bureau de vote et procuration | Le vote par Internet n'existe pas pour la présidentielle |
 | 2026-12-09 | Cahier des charges v2 : cahier-des-charges/cahier-des-charges-v2.md | Intègre les deux décisions ci-dessus |
 | 2026-12-09 | Analyse de rentabilité livrée (doc « Présidentielle 2027 : l'app peut-elle rapporter ? ») — aucune décision prise | Demande de Pablo |
+| 2026-12-09 | Auth : table `VerificationToken` ajoutée + sessions JWT (option A) | Le provider Resend d'Auth.js exige un adaptateur avec `VerificationToken` (doc officielle) ; solution standard, sans code d'auth maison |
+| 2026-12-09 | Prisma 7.10.1 | Dernière version stable (8.0.0 encore en RC) |
+| 2026-12-09 | next-auth 5.0.0-beta.32, version fixée | Version documentée pour l'App Router |
+| 2026-12-09 | `Municipality.postalCodes String[]` au lieu de `postalCode String` | Une commune peut avoir plusieurs codes postaux |
+| 2026-12-09 | Table `PollScore` (pollId, candidateId, value Decimal) à la place de `Poll.scores Json` | Choix de Pablo |
+| 2026-12-09 | Pas de clé étrangère entre `Endorsement.inseeCode` et `Municipality` | Codes INSEE 2017/2022 de communes fusionnées ; élus sans commune |
+| 2026-12-09 | Statuts : `VerificationStatus` = NON_VERIFIE, VERIFIE ; `ProposalStatus` = ACTIVE, MODIFIEE, RETIREE | Proposition validée par Pablo |
+| 2026-12-09 | Préfixe `/[election]/` dans les URL | Choix de Pablo |
+| 2026-12-09 | Suppression restreinte sur toutes les relations (défaut Prisma) | Éviter la perte de données sourcées |
+| 2026-12-09 | `Proposal.costAnnounced` laissé tel quel (Decimal nullable, euros) ; période à décider plus tard | Choix de Pablo |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** synchronisation GitHub + dossier local, puis lancement du code avec Claude Code.
@@ -30,6 +40,7 @@
 
 ## 4. Points ouverts
 - Supabase ou Neon pour PostgreSQL ?
+- `Proposal.costAnnounced` : coût annuel ou coût total ? (champ laissé tel quel, période à décider)
 - Modèle économique à choisir : A hard paywall (CDC actuel) / B gratuit public + Pro payant (recommandé) / C B2B pur. Doc : https://claude.ai/artifact/Pdgpur19wQ6im1yi221DMM
 - Test de prévente avant de coder ? (seuil proposé : ≥ 5 préventes Pro/Cabinet avant le 10/01/2027)
 - Réduire le MVP à parrainages par commune + alertes + exports ?
