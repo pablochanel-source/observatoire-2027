@@ -214,6 +214,8 @@ Mesures sur les fichiers officiels 2017-2021 et les 12 195 parrainages 2022 (lec
 
 ## 12. Mobilisation des élus par parti : fait (10/12/2026)
 
+**11/12/2026 :** tableau retiré de l'écran `/[election]/parrainages` (décision de Pablo : la répartition par parti des parrains sur la page candidat suffit) ; table EndorserMobilisation et script conservés, sans affichage.
+
 - Élus habilités (gagnants, personnes) : députés 2017 (feuille « Elus » des résultats du 2nd tour) ; sénateurs 2017 (feuille des élus) et 2020 (proportionnelle : plus forte moyenne, sièges = candidats − 2, art. L. 300 ; majoritaire : sièges déduits des voix, élus au 1er tour à la majorité absolue et au quart des inscrits, art. L. 294, puis au 2nd tour ; total 172 contrôlé) ; conseillers départementaux 2021 (binômes « Elus ») ; conseillers régionaux et membres des assemblées de Corse, Guyane et Martinique en fonction au 4 mars 2022 d'après le RNE, nuance de leur liste du 1er tour des régionales 2021 (région + nom + premier prénom, une seule nuance sinon compté à part) ; municipales 2020 : maire = tête de la liste ayant le plus de sièges au dernier tour (≥ 1 000 hab. ; « LNC » = sans nuance), maires d'arrondissement et conseillers de Paris par secteur, communes < 1 000 hab. sans nuance.
 - Personnes : mandats regroupés par département + nom + premier prénom, élu compté une fois dans le mandat nuancé de l'élection la plus récente. 41 971 mandats, 40 316 personnes.
 - Parrains : rattachés à l'élu (commune pour les maires, département + nom + premier prénom sinon ; conseillers de Paris et maires d'arrondissement par la nuance de l'import) : 11 072 sur 12 195 ; non rattachés : 850 mandats non couverts, 255 élus non retrouvés, 17 élus déjà rattachés, 1 homonyme ambigu.
