@@ -63,12 +63,19 @@ Pour 2027, la même compilation mentionne la transmission « par voie électroni
 | constituency | Circonscription | **ajouté**, inclus dans la clé d'unicité (cas réel : deux maires homonymes en Dordogne) |
 | inseeCode | Circonscription + Département → COG | maires et maires délégués seulement |
 | departmentCode | Département → COG | **facultatif** ; codes INSEE des collectivités d'outre-mer quand ils existent ; vide pour « Français de l'étranger » et « Parlement européen » |
+| quotaGroup | Département → règle de l'art. 3, I | **ajouté** : code du département ou de la collectivité d'outre-mer ; sinon `FRANCAIS_ETRANGER`, `PARLEMENT_EUROPEEN`, ou le libellé exact de la source ; index (electionId, candidateId, quotaGroup) |
 | publishedAt | Date de publication | 00:00 UTC |
 | sourceUrl | URL de la publication data.gouv.fr | — |
 
 Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency)` en `NULLS NOT DISTINCT`.
 
-**Rapprochement des communes (COG INSEE 2022) :** maires 8 712 → 8 658 exacts, 2 après normalisation (accents, tirets), 51 en Polynésie française et Nouvelle-Calédonie (fichier `com_comer_2022.csv`), 1 introuvable (« Bors-de-Baignes », Charente ; probablement « Bors (Canton de Charente-Sud) » 16053, à confirmer). Aucun homonyme dans un même département. Les maires délégués donnent le nom de la **commune nouvelle**, pas de la commune déléguée.
+**EndorsementPublication** (table ajoutée le 10/12/2026) : une ligne par publication du Conseil constitutionnel (electionId, publishedAt, sourceUrl, totalCount, collectedAt), unicité (electionId, publishedAt). `totalCount` conserve le total exact de la source, personnes non retenues comprises (13 427 au 07/03/2022), alors que l'import n'en garde que 12 195.
+
+**Limite connue :** la source publie un libellé commun « Saint-Martin / Saint-Barthélémy » alors que ce sont deux collectivités distinctes (977 et 978) ; ces parrainages ont pour `quotaGroup` ce libellé exact et ne peuvent pas être répartis entre les deux collectivités.
+
+**Rapprochement des communes (COG INSEE 2022) :** maires 8 712 → 8 658 exacts, 2 après normalisation (accents, tirets), 51 en Polynésie française et Nouvelle-Calédonie (fichier `com_comer_2022.csv`), 1 introuvable (« Bors-de-Baignes », Charente, 1 ligne).
+
+**Vérification « Bors-de-Baignes » dans l'historique officiel des communes (INSEE, `mvtcommune_2022.csv` du COG 2022, 13 739 mouvements du 19/02/1943 au 01/01/2022) :** aucun libellé « Bors-de-Baignes », ni avant ni après mouvement. Le seul mouvement qui associe Bors et Baignes est le changement de nom du 01/01/2016 de la commune 16053 : « Bors (Canton de Baignes-Sainte-Radegonde) » → « Bors (Canton de Charente-Sud) ». Le COG ne permet donc pas de rattacher officiellement « Bors-de-Baignes » à un code INSEE : `inseeCode` reste vide pour cette ligne, sauf décision contraire. Aucun homonyme dans un même département. Les maires délégués donnent le nom de la **commune nouvelle**, pas de la commune déléguée.
 
 **Candidate :** la source ne fournit que « NOM Prénom ». Les 12 candidats viennent de la décision n° 2022-187 PDR (JORF n° 0056 du 8 mars 2022).
 
@@ -94,10 +101,13 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 4. Référentiel des communes : COG INSEE de l'année de chaque élection.
 5. Carte des départements en SVG généré depuis le GeoJSON officiel, sans librairie ; points par commune décidés plus tard.
 6. Sources multiples de Municipality reportées ; seuls les champs INSEE sont importés pour l'instant.
+7. Table `EndorsementPublication` (id, electionId, publishedAt, sourceUrl, totalCount, collectedAt), unicité (electionId, publishedAt).
+8. Endorsement : `quotaGroup` rempli à l'import selon l'art. 3, I de la loi n° 62-1292 ; index (electionId, candidateId, quotaGroup).
+9. « Bors-de-Baignes » : vérifier dans l'historique officiel des communes de l'INSEE, sans rien supposer (résultat au §4).
 
 ## 7. Plan en 9 étapes
 
-1. ~~Décisions et migration du schéma Endorsement~~ → fait le 10/12/2026 (migration `20261209235726_endorsement_constituency`).
+1. ~~Décisions et migration du schéma Endorsement~~ → fait le 10/12/2026 (migrations `20261209235726_endorsement_constituency` et `20261210000251_endorsement_quota_publication`).
 2. Référentiel communes : import COG 2022 (communes + collectivités d'outre-mer) dans Municipality, champs INSEE seulement.
 3. Candidats 2022 : les 12 retenus, source décision n° 2022-187 PDR.
 4. Import parrainages 2022 : script idempotent depuis la publication du 07/03/2022.
@@ -109,9 +119,6 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 
 ## 8. Points ouverts
 
-- **Stockage du total exact de la source (décision 3).** Propositions :
-  - A : nouvelle table `EndorsementPublication` (electionId, publishedAt, sourceUrl, totalCount, collectedAt), une ligne par publication du Conseil constitutionnel ; elle sert aussi la « date de dernière mise à jour » du tableau de bord. **Recommandée.** Nouvelle table = décision de Pablo.
-  - B : champs sur Election (`endorsementSourceTotal`, `endorsementSourcePublishedAt`) ; plus simple, sans historique des publications.
-- Rattachement « Saint-Martin / Saint-Barthélémy » (libellé commun) à un code : à trancher à l'import.
-- Groupes « Français de l'étranger » et « Parlement européen » sans code : clé de regroupement à définir pour les jauges.
-- Confirmation de « Bors-de-Baignes » → 16053.
+- ~~Stockage du total exact de la source~~ → table `EndorsementPublication`, décidée et créée le 10/12/2026.
+- ~~Code de « Saint-Martin / Saint-Barthélémy » et regroupement des élus sans code~~ → `quotaGroup`, décidé le 10/12/2026 (limite Saint-Martin / Saint-Barthélémy au §4).
+- « Bors-de-Baignes » : aucun rattachement officiel dans le COG (voir §4) ; `inseeCode` vide sauf décision contraire.

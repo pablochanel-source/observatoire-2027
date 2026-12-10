@@ -41,7 +41,7 @@ Conception : **mobile d'abord**, adaptée téléphone, tablette et ordinateur ; 
 
 Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/Rédaction 149 € HT · Pack Cabinet 490 € HT. Stripe Checkout sans inscription, webhook → accès + lien magique (Resend). Paywall appliqué côté serveur.
 
-## 4. Schéma de données (23 tables)
+## 4. Schéma de données (24 tables)
 
 | Table | Champs clés | Note |
 |---|---|---|
@@ -51,7 +51,8 @@ Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/R�
 | Candidate | id, **electionId**, slug, fullName, party, currentRole, bio, photoUrl, status [DECLARE, OFFICIEL] | Une ligne par candidature : une personne candidate à deux élections a deux lignes (choix volontairement simple) |
 | Poll | id, **electionId**, institute, sponsor, buyer (nullable), fieldworkStart, fieldworkEnd, sampleSize, marginOfError (nullable), round [1, 2], hypothesis, noticeUrl | `buyer` et `marginOfError` ajoutés pour les mentions légales (§6). Scores dans `PollScore` |
 | **PollScore** (nouvelle) | id, pollId, candidateId, value (Decimal 5,2) | Sans `sourceUrl`/`publishedAt`/`collectedAt` : tracé par son sondage parent |
-| Endorsement | id, **electionId** (remplace `year`), officialName, role, inseeCode, departmentCode, candidateId | |
+| Endorsement | id, **electionId** (remplace `year`), officialName, civility (nullable), role, constituency (nullable, circonscription publiée), inseeCode (nullable), departmentCode (nullable, code INSEE du département ou de la collectivité d'outre-mer), quotaGroup (groupe de rattachement, loi n° 62-1292 art. 3 I), candidateId | Unicité (electionId, officialName, role, departmentCode, constituency) en `NULLS NOT DISTINCT` ; voir `etude-parrainages.md` |
+| **EndorsementPublication** (nouvelle) | id, electionId, publishedAt, sourceUrl, totalCount, collectedAt | Une ligne par publication du Conseil constitutionnel ; `totalCount` = total exact de la source ; unicité (electionId, publishedAt) |
 | Municipality | inseeCode, postalCodes (liste), name, departmentCode, mayorName, politicalNuance | Seul territoire stocké. Les circonscriptions (législatives) seront une décision future, pas maintenant |
 | MediaAppearance | id, candidateId, mediaType [TV, RADIO, MEETING], outletName, showName, startsAt (nullable), status, replayUrl, verificationStatus | |
 | Proposal | id, candidateId, theme, title, summary, costAnnounced (nullable), status, previousVersion | |

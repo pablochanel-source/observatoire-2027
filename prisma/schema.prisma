@@ -104,13 +104,14 @@ model Election {
   publishedAt                  DateTime
   collectedAt                  DateTime       @default(now())
 
-  candidates      Candidate[]
-  polls           Poll[]
-  endorsements    Endorsement[]
-  electionResults ElectionResult[]
-  turnouts        Turnout[]
-  headlines       Headline[]
-  debates         Debate[]
+  candidates              Candidate[]
+  polls                   Poll[]
+  endorsements            Endorsement[]
+  endorsementPublications EndorsementPublication[]
+  electionResults         ElectionResult[]
+  turnouts                Turnout[]
+  headlines               Headline[]
+  debates                 Debate[]
 
   @@index([status])
   @@index([countryCode])
@@ -222,6 +223,8 @@ model Endorsement {
   inseeCode      String?
   /// Code INSEE du département ou de la collectivité d'outre-mer ; vide si aucun code officiel
   departmentCode String?
+  /// Groupe de rattachement pour les règles des 30 départements et des 50 maximum (loi n° 62-1292, art. 3, I) : code du département ou de la collectivité d'outre-mer, sinon FRANCAIS_ETRANGER, PARLEMENT_EUROPEEN ou libellé exact de la source
+  quotaGroup     String
   sourceUrl      String
   publishedAt    DateTime
   collectedAt    DateTime @default(now())
@@ -232,7 +235,22 @@ model Endorsement {
   @@unique([electionId, officialName, role, departmentCode, constituency])
   @@index([electionId, candidateId])
   @@index([electionId, departmentCode])
+  @@index([electionId, candidateId, quotaGroup])
   @@index([inseeCode])
+}
+
+/// Une ligne par publication des parrainages par le Conseil constitutionnel ; totalCount = nombre exact de parrainages publiés dans la source
+model EndorsementPublication {
+  id          String   @id @default(cuid())
+  electionId  String
+  publishedAt DateTime
+  sourceUrl   String
+  totalCount  Int
+  collectedAt DateTime @default(now())
+
+  election Election @relation(fields: [electionId], references: [id])
+
+  @@unique([electionId, publishedAt])
 }
 
 model Municipality {
