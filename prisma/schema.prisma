@@ -147,8 +147,12 @@ model Candidate {
   bio              String?
   photoUrl         String?
   birthDate        DateTime?       @db.Date
+  /// Auteur de la photo, tel qu'indiqué sur la page Wikimedia Commons du fichier
   photoCredit      String?
+  /// Licence libre vérifiée sur la page du fichier (CC BY, CC BY-SA, CC0 ou domaine public)
   photoLicense     String?
+  /// Page Wikimedia Commons du fichier
+  photoSourceUrl   String?
   /// -1 (gauche) à +1 (droite)
   spectrumPosition Decimal?        @db.Decimal(3, 2)
   spectrumSource   String?

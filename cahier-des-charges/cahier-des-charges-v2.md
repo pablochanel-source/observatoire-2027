@@ -41,6 +41,13 @@ Règles officielles expliquées : tout chiffre ou indicateur soumis à une règl
 - Affichage : frise chronologique par élection + mention sur la fiche de chaque candidat concerné.
 - Aucune donnée sans source : un événement sans lien ni date de publication n'est pas enregistré.
 
+**Écran Parrainages : choix d'affichage (décisions de Pablo du 10/12/2026)**
+- Couleur de chaque candidat : candidat → parti (une source par candidat) → famille → couleur (gauche et extrême gauche rouge, écologistes vert, centre orange, droite bleu, extrême droite bleu marine, sans parti gris), mention « Classement indicatif de l'Observatoire » à l'écran. Pas de nuance officielle à la présidentielle (les résultats du ministère de l'Intérieur n'en attribuent pas).
+- Photo avec auteur et licence affichés dessous, initiales dans un cercle sinon.
+- Élection TERMINEE : étiquette « Retenu par le Conseil constitutionnel » avec lien vers la décision ; pendant une campagne : « Qualifié à ce stade ».
+- Pas de lien vers la page d'un candidat tant qu'elle n'existe pas.
+- Trois pastilles « i » sur le bloc des 3 règles en tête de page.
+
 **Priorité 2**
 - Temps de parole et d'antenne Arcom (distinction stricte, période d'équité puis d'égalité).
 - Fiches candidats et revue de presse dédupliquée.
@@ -57,7 +64,7 @@ Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/R�
 | **Election** (nouvelle) | id, slug (`presidentielle-2027`), countryCode (ISO 3166-1 alpha-2, `FR` par défaut), type [PRESIDENTIELLE, LEGISLATIVES, EUROPEENNES, MUNICIPALES, DEPARTEMENTALES, REGIONALES], year, round1Date, round2Date (nullable), datePrecision [JOUR, MOIS] (défaut JOUR ; en MOIS, round1Date = 1er du mois annoncé, affiché « mois + année (dates à confirmer) »), endorsementDeadline (nullable), endorsementDeadlineSourceUrl (nullable, source de la date limite des parrainages), status [A_VENIR, EN_COURS, TERMINEE] | 2017 et 2022 deviennent des lignes `Election`, ce qui sert l'historique des parrainages |
 | User | id, email, emailVerified (nullable), plan, stripeCustomerId, activeUntil, alertPreferences | `emailVerified` exigé par l'adaptateur Auth.js |
 | **VerificationToken** (nouvelle) | identifier, token, expires | Jetons des liens magiques (Auth.js), sessions JWT |
-| Candidate | id, **electionId**, slug, fullName, party, currentRole, bio, photoUrl, status [DECLARE, OFFICIEL] | Une ligne par candidature : une personne candidate à deux élections a deux lignes (choix volontairement simple) |
+| Candidate | id, **electionId**, slug, fullName, party, currentRole, bio, photoUrl, photoCredit, photoLicense, photoSourceUrl, status [DECLARE, OFFICIEL] | Une ligne par candidature : une personne candidate à deux élections a deux lignes (choix volontairement simple). Photos : Wikimedia Commons uniquement, licence libre (CC BY, CC BY-SA, CC0 ou domaine public) vérifiée sur la page du fichier, aucune copie dans le dépôt (`photoUrl` = fichier sur upload.wikimedia.org, `photoSourceUrl` = page Commons) ; pas de photo plutôt qu'une licence douteuse. À l'écran : auteur (`photoCredit`) et licence (`photoLicense`) affichés sous chaque photo, avec lien vers la page Commons ; initiales dans un cercle si pas de photo |
 | Poll | id, **electionId**, institute, sponsor, buyer (nullable), fieldworkStart, fieldworkEnd, sampleSize, marginOfError (nullable), round [1, 2], hypothesis, noticeUrl | `buyer` et `marginOfError` ajoutés pour les mentions légales (§6). Scores dans `PollScore` |
 | **PollScore** (nouvelle) | id, pollId, candidateId, value (Decimal 5,2) | Sans `sourceUrl`/`publishedAt`/`collectedAt` : tracé par son sondage parent |
 | Endorsement | id, **electionId** (remplace `year`), officialName, civility (nullable), role, constituency (nullable, circonscription publiée), inseeCode (nullable), departmentCode (nullable, code INSEE du département ou de la collectivité d'outre-mer), quotaGroup (groupe de rattachement, loi n° 62-1292 art. 3 I), candidateId | Unicité (electionId, officialName, role, departmentCode, constituency) en `NULLS NOT DISTINCT` ; voir `etude-parrainages.md` |
