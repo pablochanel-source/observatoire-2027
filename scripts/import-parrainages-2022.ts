@@ -64,6 +64,8 @@ const BATCH_SIZE = 1000;
 type EndorsementInput = {
   candidateId: string;
   officialName: string;
+  lastName: string;
+  firstName: string;
   civility: string | null;
   role: string;
   constituency: string | null;
@@ -142,6 +144,8 @@ async function updateBatch(electionId: string, sourceUrl: string, batch: Endorse
   return prisma.$executeRaw`
     UPDATE "Endorsement" AS e SET
       "candidateId" = t.cand,
+      "lastName" = t.last,
+      "firstName" = t.first,
       "civility" = t.civ,
       "inseeCode" = t.insee,
       "quotaGroup" = t.qg,
@@ -154,11 +158,13 @@ async function updateBatch(electionId: string, sourceUrl: string, batch: Endorse
       ${batch.map((b) => b.departmentCode)}::text[],
       ${batch.map((b) => b.constituency)}::text[],
       ${batch.map((b) => b.candidateId)}::text[],
+      ${batch.map((b) => b.lastName)}::text[],
+      ${batch.map((b) => b.firstName)}::text[],
       ${batch.map((b) => b.civility)}::text[],
       ${batch.map((b) => b.inseeCode)}::text[],
       ${batch.map((b) => b.quotaGroup)}::text[],
       ${batch.map((b) => b.publishedAt)}::timestamp(3)[]
-    ) AS t(name, role, dep, cons, cand, civ, insee, qg, pub)
+    ) AS t(name, role, dep, cons, cand, last, first, civ, insee, qg, pub)
     WHERE e."electionId" = ${electionId}
       AND e."officialName" = t.name
       AND e."role" = t.role
@@ -251,6 +257,8 @@ async function main() {
     endorsements.push({
       candidateId: candidateIdBySlug.get(slug) as string,
       officialName: `${r["Prénom"]} ${r["Nom"]}`,
+      lastName: r["Nom"],
+      firstName: r["Prénom"],
       civility: r["Civilité"] === "" ? null : r["Civilité"],
       role: r["Mandat"],
       constituency,

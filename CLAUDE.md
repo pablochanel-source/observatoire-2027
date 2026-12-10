@@ -85,7 +85,7 @@ Plateforme web de veille en temps réel sur la présidentielle 2027 (1er tour 18
 ## 4. Règles métier strictes
 
 - **Traçabilité :** toute donnée stockée a `sourceUrl` et `publishedAt`. Deux exceptions : `PollScore` n'a pas ces champs, il est tracé par son sondage parent (`Poll`) ; `Headline` (titre généré à partir des données internes) est tracé par `sourceUrls` (liste) et `generatedAt`.
-- **Zéro donnée inventée :** horaire ou chiffrage absent de la source → `null` en base, « Non communiqué » à l'écran.
+- **Zéro donnée inventée :** horaire ou chiffrage absent de la source → `null` en base, « Non communiqué » à l'écran. Exception (décision du 10/12/2026) : une donnée **non applicable** par nature (circonscription d'un parrainage vide dans la source : sénateurs, Parlement européen, conseillers départementaux…) s'affiche « — ».
 - **Sondages :** toujours afficher institut, commanditaire, dates de terrain, échantillon, lien notice Commission des sondages.
 - **Réserve électorale (art. L. 52-2) :** `ELECTORAL_RESERVE_MODE` gèle publication et mise à jour des sondages les 17–18 avril et 1er–2 mai 2027.
 - **Paywall réel :** les données complètes ne quittent jamais le serveur sans plan actif. Filtrer et tronquer côté serveur, jamais masquer en CSS seulement.

@@ -239,6 +239,10 @@ model Endorsement {
   electionId     String
   candidateId    String
   officialName   String
+  /// Colonne « Nom » de la source, telle que publiée (tri par nom de famille)
+  lastName       String?
+  /// Colonne « Prénom » de la source, telle que publiée
+  firstName      String?
   civility       String?
   role           String
   /// Circonscription telle que publiée (commune, circonscription législative, région, EPCI, circonscription consulaire…)
