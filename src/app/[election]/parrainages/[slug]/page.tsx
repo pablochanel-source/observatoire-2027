@@ -48,7 +48,11 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
 
   const { publication, row, byParty, noNuance, nuanceSources, page, pageCount, items } = data;
   const total = row.quota.total;
-  const share = (count: number) => (total > 0 ? percentFr.format(count / total) : percentFr.format(0));
+  // Part non nulle qui s'arrondirait à 0,0 % : « < 0,1 % » (décision c du 10/12/2026).
+  const share = (count: number) => {
+    const ratio = total > 0 ? count / total : 0;
+    return ratio > 0 && ratio < 0.0005 ? `< ${percentFr.format(0.001)}` : percentFr.format(ratio);
+  };
   const width = (count: number) => `${total > 0 ? (count / total) * 100 : 0}%`;
   const basePath = `/${election.slug}/parrainages/${row.candidate.slug}`;
   const firstLine = (page - 1) * ENDORSEMENTS_PAGE_SIZE + 1;

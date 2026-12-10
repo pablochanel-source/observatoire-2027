@@ -15,8 +15,7 @@ export function EndorsementRulesList() {
             <InfoDot
               label={rule.title}
               sentence={rule.sentence}
-              sourceLabel={ENDORSEMENT_LAW_SOURCE.label}
-              sourceUrl={ENDORSEMENT_LAW_SOURCE.url}
+              source={ENDORSEMENT_LAW_SOURCE}
             />
           </li>
         ))}

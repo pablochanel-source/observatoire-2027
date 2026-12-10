@@ -108,6 +108,7 @@ model Election {
   polls                   Poll[]
   endorsements            Endorsement[]
   endorsementPublications EndorsementPublication[]
+  endorserMobilisations   EndorserMobilisation[]
   electionResults         ElectionResult[]
   turnouts                Turnout[]
   headlines               Headline[]
@@ -272,6 +273,32 @@ model Endorsement {
   @@index([electionId, departmentCode])
   @@index([electionId, candidateId, quotaGroup])
   @@index([inseeCode])
+}
+
+/// Mobilisation des élus habilités à parrainer, agrégée par parti affiché et catégorie de mandat (décision 2A du 10/12/2026,
+/// cahier-des-charges/etude-parrainages.md §12). Calculée par scripts/compute-mobilisation-parrainages-2022.ts : élus
+/// comptés par personne (un élu cumulant plusieurs mandats compte une fois, dans le mandat de l'élection la plus récente).
+model EndorserMobilisation {
+  id            String   @id @default(cuid())
+  electionId    String
+  /// Parti affiché (src/lib/endorser-nuances.ts) ; vide : élu sans nuance (commune de moins de 3 500 hab.) ou conseiller
+  /// régional non retrouvé dans les candidatures du 1er tour (selon category)
+  party         String?
+  /// Catégorie de mandat habilité (loi n° 62-1292, art. 3)
+  category      String
+  /// Élus habilités (personnes)
+  eligibleCount Int
+  /// Parrains rattachés à ces élus
+  endorserCount Int
+  /// Fichier officiel d'où vient la nuance (élus sans nuance : fichier d'où vient l'élu)
+  sourceUrl     String
+  /// Date de mise à jour de ce fichier
+  publishedAt   DateTime
+  collectedAt   DateTime @default(now())
+
+  election Election @relation(fields: [electionId], references: [id])
+
+  @@index([electionId])
 }
 
 /// Une ligne par publication des parrainages par le Conseil constitutionnel ; totalCount = nombre exact de parrainages publiés dans la source

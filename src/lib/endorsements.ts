@@ -1,5 +1,6 @@
 import prisma from "@/lib/db";
 import { departmentLabel, departmentRank } from "@/lib/departments";
+import { summarizeMobilisation, type MobilisationSummary } from "@/lib/endorser-mobilisation";
 import { NO_NUANCE_PARTS, nuanceParty, type NoNuancePart } from "@/lib/endorser-nuances";
 import { computeEndorsementQuota, type EndorsementQuota } from "@/lib/endorsement-rules";
 import {
@@ -249,4 +250,13 @@ export async function getCandidateEndorsementPage(
     }));
 
   return { publication: summary.publication, row, byParty, noNuance, nuanceSources, page, pageCount, items };
+}
+
+/** Mobilisation des élus habilités par parti (table EndorserMobilisation) ; null : non calculée pour cette élection. */
+export async function getEndorserMobilisation(electionId: string): Promise<MobilisationSummary | null> {
+  const rows = await prisma.endorserMobilisation.findMany({
+    where: { electionId },
+    select: { party: true, category: true, eligibleCount: true, endorserCount: true, sourceUrl: true, publishedAt: true },
+  });
+  return summarizeMobilisation(rows);
 }
