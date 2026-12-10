@@ -107,6 +107,7 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 8. Endorsement : `quotaGroup` rempli à l'import selon l'art. 3, I de la loi n° 62-1292 ; index (electionId, candidateId, quotaGroup).
 9. « Bors-de-Baignes » : vérifier dans l'historique officiel des communes de l'INSEE, sans rien supposer (résultat au §4).
 11. Étape 7, données (10/12/2026) : (1B) libellés des départements dans un seul fichier, `src/lib/departments.ts`, source INSEE COG 2022 (`departement_2022.csv` : 101, `comer_2022.csv` : 8), plus « Français de l'étranger », « Parlement européen », « Saint-Martin / Saint-Barthélémy » ; (2B) colonnes `lastName` et `firstName` dans Endorsement depuis « Nom » et « Prénom » ; (3B) circonscription vide affichée « — » (non applicable, exception notée dans CLAUDE.md §4) ; (4A) ordre des départements : codes INSEE (01…19, 2A, 2B, 21…95, 971…989), puis Français de l'étranger, Parlement européen, Saint-Martin / Saint-Barthélémy, défini dans `src/lib/departments.ts`.
+12. Nuance des élus parrainants (10/12/2026, voir §9) : (1A) camembert sur toutes les présentations, part grise « Sans nuance officielle » visible, découpée en « commune de moins de 3 500 hab. » et « non trouvé ou sans source » ; (2A) regroupement par famille politique (classement indicatif de l'Observatoire) ; (3A) par élu : nuance + élection d'origine, « Sans nuance officielle » sinon ; (4A) colonnes nuance, élection d'origine et source sur Endorsement ; (5A) arrêt sur ambiguïté d'homonyme + table d'exceptions explicite ; (6A) Lyon, Français de l'étranger, Parlement européen sans nuance ; (7A) licences vérifiées avant import.
 10. Étape 7, page de parrainages d'un candidat (10/12/2026) : adresse `/[election]/parrainages/[slug]` (404 si slug inconnu pour l'élection) ; par élu : nom et prénom, mandat, circonscription ou commune, département, date de publication ; tri par département puis nom ; pages de 50 (`?page=`, côté serveur, valeur invalide = page 1) ; répartition par mandat regroupée au masculin (table explicite dans un seul fichier), barres en gris `--faint` ; en-tête = carte de l'écran Parrainages ; carte des communes et couleur de mairie reportées (étape 8) ; tout visible tant que l'authentification n'existe pas ; aucun filtre ; export CSV reporté avec le paywall ; lien « Voir ses N parrainages » sous les jauges de chaque carte de l'écran Parrainages.
 
 ## 7. Plan en 9 étapes
@@ -155,3 +156,38 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 - ~~Code de « Saint-Martin / Saint-Barthélémy » et regroupement des élus sans code~~ → `quotaGroup`, décidé le 10/12/2026 (limite Saint-Martin / Saint-Barthélémy au §4).
 - « Bors-de-Baignes » : aucun rattachement officiel dans le COG (voir §4) ; `inseeCode` vide sauf décision contraire.
 - ~~Nouvelle-Calédonie : 3 libellés différents du COG~~ → décidé le 10/12/2026 (option B) : table de correspondance explicite dans `scripts/import-parrainages-2022.ts` (`MUNICIPALITY_EXCEPTIONS`), codes vérifiés dans `com_comer_2022.csv` : « Mont-Dore (Le) » → 98817 (« Le Mont-Dore »), « Île-des-Pins (L') » → 98809 (« L'Île-des-Pins »), « Boulouparis » → 98802 (« Bouloupari »). Sur toute la source, ces 3 libellés et « Bors-de-Baignes » étaient les seuls maires non rattachés par libellé exact ou normalisé ; §4 corrigé le 10/12/2026. Seul « Bors-de-Baignes » reste sans inseeCode.
+
+## 9. Nuance politique des élus parrainants (étude du 10/12/2026, sans code ni base)
+
+**Sources (ministère de l'Intérieur, data.gouv.fr)** et rattachement par nom + prénom + commune (maires) ou département (autres mandats) :
+
+| Source | Champ | Licence sur data.gouv.fr |
+|---|---|---|
+| Municipales 2020, candidatures T1 et T2 | « Nuance Liste » (communes de 3 500 hab. et plus et chefs-lieux d'arrondissement seulement, mention du fichier) | non précisée |
+| Législatives 2017, candidats T1 | « Nuance candidat », « Nuance Supp. » | Licence ouverte (fr-lo) |
+| Sénatoriales 2017, candidats + résultats | nuance de liste (résultats, par n° de dépôt) et nuance des candidats au scrutin majoritaire | Licence ouverte (fr-lo) |
+| Sénatoriales 2020, candidatures | « Nuance de liste », « Nuance candidat » | non précisée |
+| Départementales 2021, candidatures T1 | « Nuance Binôme » | non précisée |
+| Régionales 2021, candidatures T1 (avec Corse, Martinique, Guyane) | « Nuance Liste » | non précisée |
+| Européennes 2019 | aucune nuance | Licence ouverte |
+| RNE (novembre 2026) et maires sortants au 27/02/2026 | aucune nuance | Licence ouverte 2.0 |
+
+**Licence « non précisée » :** aucune mention de licence dans les descriptions ni les ressources de ces jeux (API data.gouv.fr, 10/12/2026) ; le site du ministère répond HTTP 403 aux outils. Guide CADA-CNIL de la publication en ligne et de la réutilisation des données publiques (p. 20-22) : « Il n'y a pas d'obligation pour les administrations de fixer une licence pour leurs données publiques mises à disposition gratuitement » ; réutilisation libre par principe (CRPA, art. L. 321-1 et suivants), sous réserve que les informations « ne soient pas altérées, que leur sens ne soit pas dénaturé et que leurs sources et la date de leur dernière mise à jour soient mentionnées », et du respect des règles sur les données à caractère personnel. Ce n'est donc pas la Licence ouverte par défaut, mais le régime du CRPA.
+
+**Couverture des parrainages 2022 :** 4 946 / 12 195 (40,6 %) ; maires 1 292 / 7 708 (16,8 %), dont 5 098 en communes de moins de 1 000 hab. et 1 258 de 1 000 à 3 499 hab. sans nuance ; conseillers départementaux 99,8 %, régionaux 91,8 %, députés 95,1 %, sénateurs 88,0 %, conseillers de Paris 100 % ; par candidat de 4,4 % (Lassalle) à 65,6 % (Hidalgo).
+
+**2027 (municipales 2026) :** la réforme a généralisé le scrutin de liste (listes déposées dans les 34 836 communes), mais la circulaire du ministre de l'Intérieur du 2 février 2026 retient le seuil de 3 500 habitants et les chefs-lieux d'arrondissement (réponse ministérielle à la question écrite n° 08112, JO Sénat du 25/06/2026 ; Conseil d'État, 27/02/2026, n° 512694, recours rejetés ; six blocs : extrême gauche, gauche, divers, centre, droite, extrême droite). Fichiers 2026 (Licence ouverte 2.0) : 3 282 communes avec au moins une liste nuancée ; sur les communes des 8 091 maires et maires délégués parrains de 2022, la liste gagnante de 2026 est nuancée dans 1 444 cas (17,8 %), contre 17,7 % rattachés en 2022 : pas de gain. La question au Sénat cite un mémento du ministère selon lequel « une nuance individuelle est attribuée à tous les maires, quelle que soit la taille de la commune » ; aucun fichier publié de cette nuance n'a été trouvé sur data.gouv.fr (ni dans les résultats 2026, colonne `CODE_NUANCE_DE_LISTE` vide pour les petites communes, ni dans le RNE).
+
+**Table de correspondance proposée (grilles 2017-2021 → familles ; préfixes `L` des listes et `BC-` des binômes retirés ; libellés à confirmer dans les circulaires, Légifrance inaccessible aux outils) :**
+
+| Code | Famille proposée | Parrainages 2022 rattachés |
+|---|---|---|
+| EXG | EXTREME_GAUCHE | 0 |
+| COM, SOC, RDG, DVG, UG | GAUCHE | COM 49, SOC 337, RDG 1, DVG 561, UG 519 |
+| FI | GAUCHE (décision du 10/12/2026 pour 2022) | 18 |
+| ECO, VEC | ECOLOGISTE | ECO 91, VEC 8 |
+| REM, MP, MDM, UC, DVC | CENTRE | REM 302, MP 3, MDM 38, UC 70, DVC 229 |
+| LR, DVD, UD, DLF, DSV | DROITE | LR 539, DVD 663, UD 415, DLF 1, DSV 0 |
+| FN, RN, EXD, UXD | EXTREME_DROITE | FN 8, RN 257, EXD 6, UXD 0 |
+
+**Codes ambigus, non tranchés :** DIV « divers » (159 : SANS_ETIQUETTE ou part grise ?) ; UGE union gauche-écologistes (286 : GAUCHE ou ECOLOGISTE ?) ; UCD union centre-droite (242 : CENTRE ou DROITE ?) ; UCG union centre-gauche (7 : CENTRE ou GAUCHE ?) ; UDI (47 : CENTRE ou DROITE ?) ; REG régionalistes (18) ; GJ gilets jaunes (0) ; NC (1, municipales 2020, libellé à confirmer). Pour 2027 : grille 2026 (26 codes de liste, libellés publiés dans le fichier des candidatures) avec LFI dans le bloc extrême gauche (point ouvert « familles 2027 »).
