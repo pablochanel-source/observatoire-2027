@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useSelectedLayoutSegment } from "next/navigation";
 
 type Module = {
   label: string;
@@ -10,7 +13,7 @@ type Module = {
 const MODULES: Module[] = [
   { label: "Accueil", segment: "" },
   { label: "Sondages", segment: null },
-  { label: "Parrainages", segment: null },
+  { label: "Parrainages", segment: "parrainages" },
   { label: "Ma commune", segment: null },
   { label: "Agenda", segment: null },
   { label: "Temps de parole", segment: null },
@@ -18,7 +21,9 @@ const MODULES: Module[] = [
   { label: "Candidats", segment: null },
 ];
 
-export function ModuleNav({ electionSlug, current }: { electionSlug: string; current: string }) {
+export function ModuleNav({ electionSlug }: { electionSlug: string }) {
+  // Segment de la page affichée sous /[election]/ ; null sur la page d'accueil de l'élection.
+  const current = useSelectedLayoutSegment() ?? "";
   return (
     <nav aria-label="Modules" className="-mb-[3px] mt-2.5 flex gap-0.5 overflow-x-auto">
       {MODULES.map((module) =>

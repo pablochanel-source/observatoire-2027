@@ -30,7 +30,7 @@ export default async function ElectionLayout({
             </p>
             <p className="text-[15px] font-semibold">{electionName(election)}</p>
           </div>
-          <ModuleNav electionSlug={election.slug} current="" />
+          <ModuleNav electionSlug={election.slug} />
         </div>
       </header>
       <main className="px-[max(4vw,16px)] py-[clamp(20px,3vw,40px)]">

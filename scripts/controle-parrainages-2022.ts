@@ -10,6 +10,7 @@ import "dotenv/config";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { CANDIDATE_SLUGS, SOURCE, downloadText, loadSourceRows } from "./lib/parrainages-2022-source";
+import { ENDORSEMENT_RULES as RULES, computeEndorsementQuota } from "../src/lib/endorsement-rules";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -22,13 +23,6 @@ const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString }) 
 const ELECTION_SLUG = "presidentielle-2022";
 
 const DECISION_URL = "https://www.conseil-constitutionnel.fr/decision/2022/2022187PDR.htm";
-
-/** Loi n° 62-1292 du 6 novembre 1962, art. 3, I (etude-parrainages.md §3). */
-const RULES = {
-  minEndorsements: 500,
-  minGroups: 30,
-  maxRetainedPerGroup: 50, // un dixième des 500 présentations requises
-} as const;
 
 /** Noms de l'article 1er de la décision (« Mme Nathalie ARTHAUD, », …, « M. Nicolas DUPONT-AIGNAN. »), sans civilité. */
 async function loadDecisionNames(): Promise<string[]> {
@@ -109,14 +103,11 @@ async function main() {
   const qualifiedIds = new Set<string>();
   for (const candidate of candidates) {
     const candidateGroups = groups.filter((g) => g.candidateId === candidate.id);
-    const total = candidateGroups.reduce((sum, g) => sum + g._count._all, 0);
-    const retained = candidateGroups.reduce((sum, g) => sum + Math.min(g._count._all, RULES.maxRetainedPerGroup), 0);
+    const { total, retained, qualified } = computeEndorsementQuota(candidateGroups.map((g) => g._count._all));
     const largest = candidateGroups.reduce<{ group: string; count: number }>(
       (max, g) => (g._count._all > max.count ? { group: g.quotaGroup, count: g._count._all } : max),
       { group: "", count: 0 },
     );
-    const qualified =
-      total >= RULES.minEndorsements && candidateGroups.length >= RULES.minGroups && retained >= RULES.minEndorsements;
     if (qualified) qualifiedIds.add(candidate.id);
     console.log(
       `   ${qualified ? "OK " : "NON"} ${candidate.slug} : ${total} présentations, ${candidateGroups.length} groupes, ${retained} retenues après plafond, groupe le plus fourni ${largest.group} (${largest.count})`,
