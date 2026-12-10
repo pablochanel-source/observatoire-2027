@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EndorsementCard } from "@/components/endorsement-card";
 import { FamilyFilter } from "@/components/family-filter";
-import { InfoDot } from "@/components/info-dot";
-import { CandidateStatus, ElectionStatus } from "@/generated/prisma/client";
+import { EndorsementRulesList } from "@/components/endorsement-rules-list";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
-import { ENDORSEMENT_LAW_SOURCE, ENDORSEMENT_RULE_INFOS } from "@/lib/endorsement-rules";
-import { getEndorsementSummary, type CandidateEndorsements } from "@/lib/endorsements";
+import { endorsementStatus, getEndorsementSummary } from "@/lib/endorsements";
 import {
   FAMILY_FILTER_PARAM,
   POLITICAL_FAMILY_NOTICE,
@@ -26,20 +24,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { election: slug } = await params;
   const election = await getElectionBySlug(slug);
   return { title: election ? `Parrainages · ${electionName(election)} · Observatoire Électoral` : undefined };
-}
-
-/**
- * Élection terminée : « Retenu par le Conseil constitutionnel » pour un candidat de la liste officielle (statut OFFICIEL),
- * avec lien vers la décision (Candidate.sourceUrl). Pendant une campagne : « Qualifié à ce stade » si les trois conditions
- * sont remplies (cahier §2, décision de Pablo du 10/12/2026).
- */
-function statusLabel(electionStatus: ElectionStatus, row: CandidateEndorsements) {
-  if (electionStatus === ElectionStatus.TERMINEE) {
-    return row.candidate.status === CandidateStatus.OFFICIEL
-      ? { label: "Retenu par le Conseil constitutionnel", href: row.candidate.sourceUrl }
-      : null;
-  }
-  return row.quota.qualified ? { label: "Qualifié à ce stade", href: null } : null;
 }
 
 export default async function EndorsementsPage({ params, searchParams }: Props) {
@@ -78,24 +62,7 @@ export default async function EndorsementsPage({ params, searchParams }: Props) 
         <p className="mb-6 text-sm text-mute">Aucune publication du Conseil constitutionnel enregistrée pour cette élection.</p>
       )}
 
-      <section aria-labelledby="rules-title" className="mb-8">
-        <h2 id="rules-title" className="sr-only">
-          Les trois règles des parrainages
-        </h2>
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-3">
-          {ENDORSEMENT_RULE_INFOS.map((rule) => (
-            <li key={rule.id} className="relative flex items-center justify-between gap-2 rounded-xl bg-soft px-4 py-3">
-              <span className="font-display text-[17px] font-bold leading-tight">{rule.title}</span>
-              <InfoDot
-                label={rule.title}
-                sentence={rule.sentence}
-                sourceLabel={ENDORSEMENT_LAW_SOURCE.label}
-                sourceUrl={ENDORSEMENT_LAW_SOURCE.url}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
+      <EndorsementRulesList />
 
       {hasData ? (
         <section aria-labelledby="candidates-title">
@@ -117,8 +84,9 @@ export default async function EndorsementsPage({ params, searchParams }: Props) 
               <EndorsementCard
                 key={row.candidate.id}
                 row={row}
-                status={statusLabel(election.status, row)}
+                status={endorsementStatus(election.status, row)}
                 familyNoticeId={FAMILY_NOTICE_ID}
+                detailsHref={`/${election.slug}/parrainages/${row.candidate.slug}`}
               />
             ))}
           </ul>

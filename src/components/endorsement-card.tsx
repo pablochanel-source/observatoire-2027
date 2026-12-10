@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CandidatePhotoBlock } from "@/components/candidate-photo";
 import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
 import type { CandidateEndorsements } from "@/lib/endorsements";
@@ -29,9 +30,11 @@ type Props = {
   status: { label: string; href: string | null } | null;
   /** id de l'élément qui porte la mention « Classement indicatif de l'Observatoire » */
   familyNoticeId: string;
+  /** Page de parrainages du candidat : lien « Voir ses N parrainages » sous les jauges ; null sur cette page elle-même */
+  detailsHref: string | null;
 };
 
-export function EndorsementCard({ row, status, familyNoticeId }: Props) {
+export function EndorsementCard({ row, status, familyNoticeId, detailsHref }: Props) {
   const { candidate, quota } = row;
   const family = candidate.politicalFamily;
   const color = family ? familyColor(family) : "var(--mute)";
@@ -92,6 +95,16 @@ export function EndorsementCard({ row, status, familyNoticeId }: Props) {
           .
         </p>
       </div>
+
+      {detailsHref && quota.total > 0 ? (
+        <p className="text-sm font-semibold">
+          <Link href={detailsHref} className="text-blue underline underline-offset-2">
+            {quota.total > 1
+              ? `Voir ses ${numberFr.format(quota.total)} parrainages`
+              : "Voir son parrainage"}
+          </Link>
+        </p>
+      ) : null}
     </li>
   );
 }
