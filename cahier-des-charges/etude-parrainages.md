@@ -132,7 +132,10 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
    | DUPONT-AIGNAN Nicolas | 600 | nicolas-dupont-aignan |
 
    Total : 12 195 lignes. Toute autre valeur (52 personnes, 1 232 lignes) est ignorée et seulement comptée dans `EndorsementPublication.totalCount`. Garde-fou : l'import s'arrête si l'une des 12 chaînes attendues est absente du fichier (changement de format ou de graphie).
-4. Import parrainages 2022 : script idempotent depuis la publication du 07/03/2022.
+4. ~~Import parrainages 2022 : script idempotent depuis la publication du 07/03/2022~~ → fait le 10/12/2026 : `scripts/import-parrainages-2022.ts` (`npx tsx scripts/import-parrainages-2022.ts`), relancé deux fois (12 195 insérés, puis 0 inséré et 12 195 mis à jour).
+   - Endorsement : 12 195 lignes (totaux par candidat identiques à la table de l'étape 3) ; `departmentCode` par libellé exact du COG 2022 (`departement_2022.csv`, `comer_2022.csv`), « Wallis et Futuna » → 986 ; vide pour « Français de l'étranger », « Parlement européen » et « Saint-Martin / Saint-Barthélémy » ; `quotaGroup` selon §4.
+   - `inseeCode` (maires et maires délégués) : libellé exact dans le département, sinon libellé normalisé (accents, casse, tirets, apostrophes) unique, sinon vide. Sur les 12 candidats : 2 après normalisation (« Montgaillard en Albret », « FAUX »), 4 sans rattachement : « Bors-de-Baignes » (Charente) et 3 en Nouvelle-Calédonie dont le libellé diffère du COG (« Mont-Dore (Le) », « Île-des-Pins (L') », « Boulouparis ») : point ouvert §8.
+   - EndorsementPublication : 07/03/2022, `totalCount` 13 427.
 5. Contrôles : totaux par candidat contre le fichier, qualification à 500 contre la décision du Conseil constitutionnel.
 6. Écran Parrainages : jauges 500 signatures, 30 départements ou collectivités, plafond 50, calcul côté serveur selon les règles de rattachement du §3 ; chaque jauge porte une pastille « i » (règle en une phrase + lien vers la loi n° 62-1292), première construction de cette pastille, texte des règles stocké en un seul endroit du code.
 7. Page de parrainages d'un candidat : liste et répartition par mandat.
@@ -144,3 +147,4 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 - ~~Stockage du total exact de la source~~ → table `EndorsementPublication`, décidée et créée le 10/12/2026.
 - ~~Code de « Saint-Martin / Saint-Barthélémy » et regroupement des élus sans code~~ → `quotaGroup`, décidé le 10/12/2026 (limite Saint-Martin / Saint-Barthélémy au §4).
 - « Bors-de-Baignes » : aucun rattachement officiel dans le COG (voir §4) ; `inseeCode` vide sauf décision contraire.
+- Nouvelle-Calédonie : « Mont-Dore (Le) » (COG « Le Mont-Dore », 98817), « Île-des-Pins (L') » (COG « L'Île-des-Pins », 98809), « Boulouparis » (COG « Bouloupari », 98802) non rattachés, `inseeCode` vide ; à trancher. Corrige le §4 (« 51 en Polynésie française et Nouvelle-Calédonie, 1 introuvable »).
