@@ -53,7 +53,10 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
     const ratio = total > 0 ? count / total : 0;
     return ratio > 0 && ratio < 0.0005 ? `< ${percentFr.format(0.001)}` : percentFr.format(ratio);
   };
-  const width = (count: number) => `${total > 0 ? (count / total) * 100 : 0}%`;
+  // Barres de parti relatives au plus grand parti du candidat ; barre grise relative au total (décision du 10/12/2026).
+  // Une barre non nulle garde 2 px visibles.
+  const largestParty = Math.max(0, ...byParty.map((row) => row.count));
+  const width = (count: number, scale: number) => (count > 0 && scale > 0 ? `max(2px, ${(count / scale) * 100}%)` : "0%");
   const basePath = `/${election.slug}/parrainages/${row.candidate.slug}`;
   const firstLine = (page - 1) * ENDORSEMENTS_PAGE_SIZE + 1;
   const lastLine = firstLine + items.length - 1;
@@ -117,36 +120,38 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                     </span>
                   </p>
                   <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-soft">
-                    <div className="h-full rounded-full" style={{ width: width(count), background: familyColor(family) }} />
+                    <div className="h-full rounded-full" style={{ width: width(count, largestParty), background: familyColor(family) }} />
                   </div>
                 </li>
               ))}
-              <li>
-                <p className="flex items-baseline justify-between gap-3 text-sm">
-                  <span>{NO_NUANCE_LABEL}</span>
-                  <span className="shrink-0 tabular-nums">
-                    <strong>{numberFr.format(noNuance.count)}</strong>{" "}
-                    <span className="text-mute">· {share(noNuance.count)}</span>
-                  </span>
-                </p>
-                <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-soft">
-                  <div className="h-full rounded-full" style={{ width: width(noNuance.count), background: "var(--faint)" }} />
-                </div>
-                <ul className="mt-1.5 flex flex-col gap-0.5 border-l-2 border-line pl-3 text-[13px] text-mute">
-                  {noNuance.parts.map(({ part, count }) => (
-                    <li key={part} className="flex items-baseline justify-between gap-3">
-                      <span>{NO_NUANCE_PARTS[part]}</span>
-                      <span className="shrink-0 tabular-nums">
-                        {numberFr.format(count)} · {share(count)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
             </ul>
           ) : (
             <p className="text-sm text-mute">Aucune présentation enregistrée pour ce candidat.</p>
           )}
+          {total > 0 ? (
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="flex items-baseline justify-between gap-3 text-sm">
+                <span>{NO_NUANCE_LABEL}</span>
+                <span className="shrink-0 tabular-nums">
+                  <strong>{numberFr.format(noNuance.count)}</strong>{" "}
+                  <span className="text-mute">· {share(noNuance.count)}</span>
+                </span>
+              </p>
+              <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-soft">
+                <div className="h-full rounded-full" style={{ width: width(noNuance.count, total), background: "var(--faint)" }} />
+              </div>
+              <ul className="mt-1.5 flex flex-col gap-0.5 border-l-2 border-line pl-3 text-[13px] text-mute">
+                {noNuance.parts.map(({ part, count }) => (
+                  <li key={part} className="flex items-baseline justify-between gap-3">
+                    <span>{NO_NUANCE_PARTS[part]}</span>
+                    <span className="shrink-0 tabular-nums">
+                      {numberFr.format(count)} · {share(count)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {nuanceSources.length > 0 ? (
             <div className="mt-4 text-[13px] text-mute">
               <p>Sources (candidatures officielles, ministère de l&apos;Intérieur, data.gouv.fr) :</p>
