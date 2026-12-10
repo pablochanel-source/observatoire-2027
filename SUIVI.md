@@ -80,25 +80,37 @@
 | 2026-12-10 | COG 2022 : publishedAt conservés (29/06/2022 communes, 17/05/2022 COMER) ; ajout des communes 975, 977, 978 de com_comer_2022.csv → Municipality 35 040 lignes | Décision de Pablo |
 | 2026-12-10 | Règle d'interface : pastille « i » accessible (survol, toucher, clavier) sur tout chiffre soumis à une règle officielle, règle en une phrase + lien vers le texte officiel, texte stocké en un seul endroit du code, sourcé ; écrite dans CLAUDE.md §3 et cahier §1 ; construite avec l'écran Parrainages | Décision de Pablo |
 | 2026-12-10 | Parrainages étape 3 : seed des 12 candidats officiels 2022 depuis la décision n° 2022-187 PDR (fullName sans civilité, status OFFICIEL, publishedAt 2022-03-08 00:00 UTC, autres champs vides), upsert (electionId, slug) ; rattachement des noms de la source par table de correspondance exacte (etude-parrainages.md §7) | Consigne de Pablo |
+| 2026-12-10 | Fin de session : sauvegarde complète (journal, « Où on en est exactement », prompt de relance) ; prochaine tâche : étape 4 du plan parrainages (import des parrainages 2022) | Consigne de Pablo |
 
 ## 2. Où on en est exactement
-- **Tâche en cours :** module Parrainages, étapes 1 à 3/9 faites (voir `cahier-des-charges/etude-parrainages.md` §7) ; prochaine : étape 4, import des parrainages 2022.
-- **Fait :** Next.js 15.5.29 + Prisma 7.10.1 (adaptateur Neon) + next-auth 5.0.0-beta.32 configurés ; règle mobile d'abord / PWA dans CLAUDE.md §3 et le cahier §0/§1 ; base Neon connectée en local (`.env`, pooler et directe) ; migrations `20261209231032_init` `20261209232242_election_date_precision` et `20261209233133_election_country_code` appliquées ; seed des 3 présidentielles (2017, 2022, 2027) en base. Structure de l'app : redirection `/`, layout `[election]`, tableau de bord minimal, bloc Voter.
-- **Reste :** renseigner `DATABASE_URL` / `DIRECT_URL` sur Vercel ; seed des autres tables (non commencé) ; mise en œuvre PWA (non commencée).
-- **Fichiers touchés :** prisma/seed.ts, cahier-des-charges/etude-parrainages.md, SUIVI.md.
-- **Dernier état vérifié (2026-12-10) :** connexions pooler et directe OK ; 23 tables présentes (hors `_prisma_migrations`) ; 4 index `NULLS NOT DISTINCT` et CHECK `spectrumPosition` présents en base ; `migrate status` à jour ; `migrate diff` base ↔ schéma : aucune différence (après la 2e migration) ; `prisma generate` et lint OK ; `tsc --noEmit` OK ; `prisma db seed` lancé 2 fois → table Election : 3 lignes, 3 slugs distincts, `countryCode` FR ; index `Election_countryCode_idx` présent. Tableau de bord : tsc, lint et build OK ; `/` → 307 vers `/presidentielle-2027` ; slug inconnu → 404 ; captures 375 (sombre), 768 et 1280 px (clair) sans défilement horizontal de page. Bloc Voter (2026-12-10) : 3 liens et mention présidentielle sur 2027, bloc absent sur 2017 et 2022 ; captures 375 (clair), 768 (sombre), 1280 px (clair, 2027 et 2022), largeur de page 375 = viewport. Migration Endorsement (2026-12-10) : `migrate status` à jour, `migrate diff` sans différence, index unique en `indnullsnotdistinct`, colonnes civility/constituency/departmentCode nullables ; validate, format, generate, tsc, lint OK. Migration quotaGroup/EndorsementPublication : 24 tables en base, 5 index `NULLS NOT DISTINCT`, `migrate diff` sans différence, generate, tsc, lint OK. Import COG 2022 (avec 975, 977, 978) : 2 passages, Municipality = 35 040 lignes, 35 040 codes distincts, conforme aux fichiers source ; tsc et lint OK. Seed candidats 2022 : 2 passages, 12 candidats, 12 couples (electionId, slug) distincts, champs hors périmètre vides.
+- **Tâche en cours :** aucune. Session close le 2026-12-10 après l'étape 3/9 du plan parrainages. **Prochaine tâche : étape 4, import des parrainages 2022** (`cahier-des-charges/etude-parrainages.md` §7).
+- **Fait :**
+  - Stack : Next.js 15.5.29 (App Router, TS strict, Tailwind 4, Turbopack), Prisma 7.10.1 + `@prisma/adapter-neon` 7.10.1, next-auth 5.0.0-beta.32, dotenv 18.0.10, tsx 4.23.15 ; Node 22.x ; `postinstall: prisma generate`.
+  - Base Neon PostgreSQL 18 connectée en local (`.env` : `DATABASE_URL` pooler, `DIRECT_URL` directe). 24 tables. Migrations appliquées : `20261209231032_init` (+ `NULLS NOT DISTINCT` ×4 et CHECK `spectrumPosition` ajoutés à la main), `20261209232242_election_date_precision`, `20261209233133_election_country_code`, `20261209235726_endorsement_constituency` (+ `NULLS NOT DISTINCT` à la main), `20261210000251_endorsement_quota_publication`.
+  - Données : seed (`prisma/seed.ts`, `npx prisma db seed`) = 3 présidentielles (2017, 2022, 2027) + 12 candidats officiels 2022 ; Municipality = COG INSEE 2022 (`scripts/import-cog-2022.ts`, 35 040 communes, champs INSEE seulement).
+  - App : `/` → redirection serveur vers l'élection courante ; `/[election]` : en-tête, menu des modules (non construits = sans lien), 404 si slug inconnu ; tableau de bord minimal (J−x côté serveur, fuseau Europe/Paris, `datePrecision`, source) ; bloc Voter (3 liens officiels, masqué si TERMINEE, mention vote Internet si PRESIDENTIELLE).
+  - Documentation : CLAUDE.md §3 (24 tables, PostgreSQL 18, parrainages 2027 non fixés, pastille « i »), cahier v2 (§0, §1, §4, §9 V2 européenne), `cahier-des-charges/etude-parrainages.md` (source, format, loi n° 62-1292 art. 3 I, correspondance, plan en 9 étapes).
+- **Reste :**
+  - Parrainages : étapes 4 à 9 (import 2022, contrôles, écran avec pastilles « i », page candidat, carte SVG, branchement 2027).
+  - `DATABASE_URL` / `DIRECT_URL` sur Vercel (à faire par Pablo) ; aucun déploiement à ce jour.
+  - PWA (non commencée) ; modèle économique (non tranché) ; `npm audit` avant mise en production.
+  - Décision en attente : `Candidate.fullName` sans civilité (état actuel, « Nathalie ARTHAUD ») ou avec (« Mme Nathalie ARTHAUD »).
+- **Fichiers touchés (session du 09 au 10/12/2026) :** prisma/schema.prisma, prisma/migrations/*, prisma/seed.ts, prisma.config.ts, scripts/import-cog-2022.ts, src/lib/db.ts, src/lib/election.ts, src/app/layout.tsx, src/app/page.tsx, src/app/globals.css, src/app/[election]/layout.tsx, src/app/[election]/page.tsx, src/components/module-nav.tsx, src/components/voter-links.tsx, package.json, package-lock.json, CLAUDE.md, cahier-des-charges/cahier-des-charges-v2.md, cahier-des-charges/etude-parrainages.md, SUIVI.md.
+- **Dernier état vérifié (2026-12-10) :**
+  - Fonctionne : `migrate status` à jour et `migrate diff` base ↔ schéma sans différence ; 24 tables, 5 index `NULLS NOT DISTINCT`, CHECK `spectrumPosition` ; seed relancé deux fois sans doublon (Election 3, Candidate 12) ; Municipality 35 040 lignes / 35 040 codes ; tsc, lint et build OK ; `/` → 307 vers `/presidentielle-2027`, slug inconnu → 404 ; pages vérifiées en 375, 768 et 1280 px.
+  - Ne fonctionne pas / non fait : aucun déploiement Vercel (variables absentes) ; `npm install` échoue sans `DIRECT_URL` ; `prisma migrate dev` refuse l'environnement non interactif quand il affiche un avertissement (contournement : `migrate diff --script` puis `migrate deploy`) ; Légifrance, info.gouv.fr et interieur.gouv.fr répondent HTTP 403 aux outils (sources lues via copies officielles, Conseil constitutionnel, data.gouv.fr).
 
 ## 3. Prochaines tâches
-1. ~~Arborescence + schema.prisma~~ → schema.prisma écrit le 2026-12-09 ; création de l'arborescence Next.js à décider.
-2. ~~Trancher Supabase ou Neon~~ → Neon, décidé le 2026-12-09 ; PostgreSQL 18 conservé le 2026-12-10.
+1. **Étape 4 du plan parrainages : import des parrainages 2022** (`cahier-des-charges/etude-parrainages.md` §7, rattachement des candidats §7 étape 3, `quotaGroup` §3 et §4, `EndorsementPublication` §4).
+2. Étapes 5 à 9 du même plan, une par tâche.
 3. Trancher le modèle économique (impacte le paywall, pas le schéma).
 4. **À surveiller :** dès la publication au Journal officiel du décret de convocation pour la présidentielle 2027 (au plus tard début février 2027), vérifier les dates de `presidentielle-2027` (18/04 et 02/05/2027) contre le décret, remplacer `sourceUrl` et `publishedAt` par ceux du décret, puis renseigner `endorsementDeadline` depuis la décision du Conseil constitutionnel publiée au JO.
 
-- ~~À faire lors de la première migration SQL~~ → fait le 2026-12-10 dans `20261209231032_init` (`NULLS NOT DISTINCT` sur ElectionResult, Turnout, Debate, DebatePollResult ; CHECK `spectrumPosition` entre -1 et +1). Ces ajouts manuels ne sont pas dans `schema.prisma` : à reporter à la main si une future migration recrée ces index.
-
+- Ajouts manuels de migration (`NULLS NOT DISTINCT`, CHECK `spectrumPosition`) absents de `schema.prisma` : à reporter à la main si une future migration recrée ces index.
 - **Avant toute mise en production :** contrôle `npm audit` obligatoire (vulnérabilités connues au 2026-12-09 : postcss via next 15.5.29 ; effect via @prisma/config / prisma 7.10.1).
 
 ## 4. Points ouverts
+- `Candidate.fullName` : sans civilité (état actuel) ou avec ?
 - Parrainages : « Bors-de-Baignes » sans rattachement officiel (inseeCode vide sauf décision) ; limite « Saint-Martin / Saint-Barthélémy » (libellé commun de la source). Détail : `cahier-des-charges/etude-parrainages.md` §4 et §8.
 - PWA : technique des notifications push non choisie (service worker, abonnements, stockage des abonnements : aucune table prévue au schéma), place du push parmi les canaux d'alerte (cahier §2 : email puis Slack/webhook).
 - Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).
@@ -113,8 +125,8 @@
 
 ## 5. Prompt de relance (toujours dans un bloc de code, copiable d'un clic)
 ```
-Projet : Observatoire Électoral 2027. Avant toute chose, lis CLAUDE.md puis SUIVI.md en entier et applique leurs règles.
-Où on en est : [résumé de la section 2].
-Prochaine étape : [première ligne de la section 3].
-Annonce le skill adapté. Ne me pose aucune question : si un choix manque, arrête-toi et signale-le. Termine par le rapport de la règle 12 dans un bloc de code.
+Projet : Observatoire Électoral 2027, dépôt pablochanel-source/observatoire-2027 (local : ~/Downloads/observatoire-2027). Avant toute chose : git pull, puis lis CLAUDE.md et SUIVI.md en entier et applique leurs règles (règle 12 : aucune question, arrêt et signalement si un choix manque ; rapport final dans un bloc de code). Lis aussi cahier-des-charges/etude-parrainages.md en entier.
+Où on en est : Next.js 15 + Prisma 7 (adaptateur Neon) + base Neon PostgreSQL 18 à 24 tables, 5 migrations appliquées ; seed = présidentielles 2017/2022/2027 + 12 candidats officiels 2022 ; Municipality = COG INSEE 2022 (35 040 communes) ; app : redirection /, layout /[election], tableau de bord minimal, bloc Voter. Plan parrainages : étapes 1 à 3 sur 9 faites.
+Prochaine étape : tâche unique, étape 4 du plan de etude-parrainages.md : script d'import relançable sans doublon des parrainages 2022 depuis la publication data.gouv.fr du Conseil constitutionnel du 07/03/2022, avec rattachement des candidats par la table de correspondance exacte (§7 étape 3), inseeCode via le COG 2022, departmentCode et quotaGroup selon la loi n° 62-1292 art. 3 I (§3 et §4), et EndorsementPublication. Si un choix n'est pas tranché dans etude-parrainages.md, arrête-toi et signale-le.
+Ne jamais afficher les valeurs de .env. Annonce le skill adapté. Note dans SUIVI.md, un seul commit, push. Termine par le rapport de fin d'exécution.
 ```
