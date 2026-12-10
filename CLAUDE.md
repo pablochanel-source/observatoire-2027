@@ -51,6 +51,11 @@ Hors périmètre non traité : [ce qui a été vu mais volontairement pas fait] 
     3. **Décisions en attente** : chacune avec 2 à 3 options et une recommandation. Attendre le choix de Pablo.
     4. **Seulement après les choix de Pablo** : le prompt suivant pour Claude Code, dans un bloc de code.
 14. **Ne jamais lancer `npm run build` ni `next start` directement : toujours `npm run verify`, pour ne pas casser le serveur de Pablo.** `npm run dev` (port 3000) utilise `.next` ; `npm run verify` fait le build et le start dans `.next-verify` (variable `NEXT_DIST_DIR`, lue dans `next.config.ts`), sur le port 3123.
+15. **Le serveur de dev de Pablo (port 3000) doit toujours tourner avec le code à jour.** Après toute commande qui régénère le client Prisma (`migrate deploy`, `generate`) ou modifie `next.config.ts` ou `package.json` : arrêter le processus qui écoute sur le port 3000, supprimer `.next`, puis relancer `npm run dev` en arrière-plan, détaché de la session (`nohup`, journal dans `dev-server.log`, ignoré par git), et vérifier que http://localhost:3000 répond 200 avant de terminer. Indiquer dans le rapport que le serveur a été relancé. Commande :
+    ```bash
+    kill $(lsof -ti tcp:3000 -sTCP:LISTEN) && rm -rf .next && nohup npm run dev > dev-server.log 2>&1 &
+    ```
+16. **Règle temporaire (jusqu'à nouvel ordre de Pablo) : vérifications et captures en 1280 px seulement (ordinateur) ; le mobile sera revu plus tard** (point ouvert dans `SUIVI.md` §4). Elle suspend la vérification en 375 et 768 px du §3.
 
 ## 2. Suivi du contexte et plan de sauvegarde (RÈGLE ABSOLUE, aucune dérogation)
 
