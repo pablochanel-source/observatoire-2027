@@ -6,6 +6,7 @@
 import "dotenv/config";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { CANDIDATE_SLUGS, SOURCE, downloadText, loadSourceRows, type Row } from "./lib/parrainages-2022-source";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -16,39 +17,6 @@ if (!connectionString) {
 const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString }) });
 
 const ELECTION_SLUG = "presidentielle-2022";
-
-// Jeu de données data.gouv.fr du Conseil constitutionnel, publication du 07/03/2022 (cumulative).
-const SOURCE = {
-  url: "https://static.data.gouv.fr/resources/parrainages-des-candidats-a-lelection-presidentielle-francaise-de-2022/20220307-183308/parrainagestotal.csv",
-  publishedAt: new Date("2022-03-07T00:00:00Z"),
-} as const;
-
-const EXPECTED_HEADER = [
-  "Civilité",
-  "Nom",
-  "Prénom",
-  "Mandat",
-  "Circonscription",
-  "Département",
-  "Candidat",
-  "Date de publication",
-];
-
-/** Correspondance exacte colonne `Candidat` → slug (etude-parrainages.md §7 étape 3). */
-const CANDIDATE_SLUGS: Record<string, string> = {
-  "ARTHAUD Nathalie": "nathalie-arthaud",
-  "ROUSSEL Fabien": "fabien-roussel",
-  "MACRON Emmanuel": "emmanuel-macron",
-  "LASSALLE Jean": "jean-lassalle",
-  "LE PEN Marine": "marine-le-pen",
-  "ZEMMOUR Éric": "eric-zemmour",
-  "MÉLENCHON Jean-Luc": "jean-luc-melenchon",
-  "HIDALGO Anne": "anne-hidalgo",
-  "JADOT Yannick": "yannick-jadot",
-  "PÉCRESSE Valérie": "valerie-pecresse",
-  "POUTOU Philippe": "philippe-poutou",
-  "DUPONT-AIGNAN Nicolas": "nicolas-dupont-aignan",
-};
 
 /** Libellés de rattachement sans code INSEE, comptés chacun comme un groupe (loi n° 62-1292, art. 3, I). */
 const QUOTA_GROUPS_WITHOUT_CODE: Record<string, string> = {
@@ -93,8 +61,6 @@ const MUNICIPALITY_EXCEPTIONS: Record<string, string> = {
 
 const BATCH_SIZE = 1000;
 
-type Row = Record<string, string>;
-
 type EndorsementInput = {
   candidateId: string;
   officialName: string;
@@ -106,48 +72,6 @@ type EndorsementInput = {
   quotaGroup: string;
   publishedAt: Date;
 };
-
-/** CSV `;` avec champs éventuellement entre guillemets (guillemets doublés à l'intérieur), fins de ligne LF ou CRLF. */
-function parseSemicolonCsv(text: string): string[][] {
-  const records: string[][] = [];
-  let record: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (ch === '"') {
-        quoted = false;
-      } else {
-        field += ch;
-      }
-    } else if (ch === '"') {
-      quoted = true;
-    } else if (ch === ";") {
-      record.push(field);
-      field = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
-      record.push(field);
-      records.push(record);
-      record = [];
-      field = "";
-    } else {
-      field += ch;
-    }
-  }
-  if (quoted) {
-    throw new Error("Guillemet non fermé en fin de fichier : format à revérifier.");
-  }
-  if (field.length > 0 || record.length > 0) {
-    record.push(field);
-    records.push(record);
-  }
-  return records.filter((r) => !(r.length === 1 && r[0] === ""));
-}
 
 /** CSV INSEE : séparateur virgule, sans guillemets (vérifié). */
 function parseInseeCsv(text: string): Row[] {
@@ -163,14 +87,6 @@ function parseInseeCsv(text: string): Row[] {
     }
     return Object.fromEntries(header.map((name, i) => [name, cells[i]]));
   });
-}
-
-async function downloadText(url: string): Promise<string> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Téléchargement impossible (${response.status}) : ${url}`);
-  }
-  return response.text();
 }
 
 /** Normalisation pour le rapprochement des communes : accents, casse, tirets, apostrophes et espaces (etude-parrainages.md §4). */
@@ -266,22 +182,11 @@ async function main() {
     throw new Error(`Candidats absents de la base : ${missingSlugs.join(", ")}.`);
   }
 
-  const [records, departmentCodes, municipalities] = await Promise.all([
-    downloadText(SOURCE.url).then(parseSemicolonCsv),
+  const [rows, departmentCodes, municipalities] = await Promise.all([
+    loadSourceRows(),
     loadDepartmentCodes(),
     loadMunicipalityIndex(),
   ]);
-
-  const header = records[0];
-  if (header.join(";") !== EXPECTED_HEADER.join(";")) {
-    throw new Error(`En-tête inattendu : ${header.join(";")}`);
-  }
-  const rows: Row[] = records.slice(1).map((cells, i) => {
-    if (cells.length !== header.length) {
-      throw new Error(`Ligne ${i + 2} : ${cells.length} colonnes au lieu de ${header.length}.`);
-    }
-    return Object.fromEntries(header.map((name, j) => [name, cells[j]]));
-  });
 
   // Garde-fou : chacune des 12 chaînes attendues doit être présente (etude-parrainages.md §7 étape 3).
   const presentCandidates = new Set(rows.map((r) => r["Candidat"]));
