@@ -9,13 +9,17 @@ export const POLITICAL_FAMILY_NOTICE = "Classement indicatif de l'Observatoire";
  * (législatives 2022, circulaire INTA2214249C du 13/05/2022, annexe 1), qui ne regroupe pas les nuances en blocs ;
  * le rattachement de chaque nuance à une famille est donc un classement de l'Observatoire, affiché avec POLITICAL_FAMILY_NOTICE.
  * Une nuance absente de cette table (ou une nuance vide) donne SANS_ETIQUETTE.
+ *
+ * Décision de Pablo du 10/12/2026 : cette table vaut pour 2022 (LFI reste GAUCHE, grille des législatives 2022).
+ * Pour 2027, la famille de chaque parti sera revue à partir de la grille officielle des nuances la plus récente
+ * (municipales 2026 : LFI dans le bloc extrême gauche). Point ouvert « familles 2027 » dans SUIVI.md §4.
  */
 export const NUANCE_TO_FAMILY: Readonly<Record<string, PoliticalFamily>> = {
   // « Divers extrême gauche » : Lutte ouvrière, NPA… (Arthaud, Poutou)
   DXG: PoliticalFamily.EXTREME_GAUCHE,
   // « Parti communiste français » (Roussel)
   COM: PoliticalFamily.GAUCHE,
-  // « La France Insoumise » (Mélenchon)
+  // « La France Insoumise » (Mélenchon) ; GAUCHE pour 2022, à revoir pour 2027 (voir en-tête)
   FI: PoliticalFamily.GAUCHE,
   // « Parti socialiste » (Hidalgo)
   SOC: PoliticalFamily.GAUCHE,
