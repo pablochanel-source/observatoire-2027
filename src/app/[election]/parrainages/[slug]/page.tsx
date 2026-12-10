@@ -9,7 +9,8 @@ import {
   endorsementStatus,
   getCandidateEndorsementPage,
 } from "@/lib/endorsements";
-import { POLITICAL_FAMILY_NOTICE } from "@/lib/political-families";
+import { NO_NUANCE_LABEL, NO_NUANCE_PARTS } from "@/lib/endorser-nuances";
+import { POLITICAL_FAMILY_NOTICE, familyColor } from "@/lib/political-families";
 
 type Props = {
   params: Promise<{ election: string; slug: string }>;
@@ -19,6 +20,7 @@ type Props = {
 const FAMILY_NOTICE_ID = "family-notice";
 
 const numberFr = new Intl.NumberFormat("fr-FR");
+const percentFr = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { election: electionSlug, slug } = await params;
@@ -44,8 +46,10 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
     notFound();
   }
 
-  const { publication, row, byRole, page, pageCount, items } = data;
+  const { publication, row, byParty, noNuance, nuanceSources, page, pageCount, items } = data;
   const total = row.quota.total;
+  const share = (count: number) => (total > 0 ? percentFr.format(count / total) : percentFr.format(0));
+  const width = (count: number) => `${total > 0 ? (count / total) * 100 : 0}%`;
   const basePath = `/${election.slug}/parrainages/${row.candidate.slug}`;
   const firstLine = (page - 1) * ENDORSEMENTS_PAGE_SIZE + 1;
   const lastLine = firstLine + items.length - 1;
@@ -90,30 +94,72 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
           </p>
         </div>
 
-        <section aria-labelledby="by-role-title" className="rounded-xl border border-line p-4">
-          <h2 id="by-role-title" className="mb-3 font-display text-[19px] font-bold">
-            Par mandat
+        <section aria-labelledby="by-party-title" className="rounded-xl border border-line p-4">
+          <h2 id="by-party-title" className="mb-1 font-display text-[19px] font-bold">
+            Par parti des parrains
           </h2>
-          {byRole.length > 0 ? (
+          <p className="mb-3 text-sm text-mute">
+            Nuance attribuée par le ministère de l&apos;Intérieur lors de l&apos;élection d&apos;origine de chaque élu (2017 à
+            2021). Regroupement par parti et couleurs : {POLITICAL_FAMILY_NOTICE}.
+          </p>
+          {total > 0 ? (
             <ul className="flex flex-col gap-2.5">
-              {byRole.map(({ role, count }) => (
-                <li key={role}>
+              {byParty.map(({ party, family, count }) => (
+                <li key={party}>
                   <p className="flex items-baseline justify-between gap-3 text-sm">
-                    <span>{role}</span>
-                    <strong className="shrink-0 tabular-nums">{numberFr.format(count)}</strong>
+                    <span>{party}</span>
+                    <span className="shrink-0 tabular-nums">
+                      <strong>{numberFr.format(count)}</strong> <span className="text-mute">· {share(count)}</span>
+                    </span>
                   </p>
                   <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-soft">
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${(count / total) * 100}%`, background: "var(--faint)" }}
-                    />
+                    <div className="h-full rounded-full" style={{ width: width(count), background: familyColor(family) }} />
                   </div>
                 </li>
               ))}
+              <li>
+                <p className="flex items-baseline justify-between gap-3 text-sm">
+                  <span>{NO_NUANCE_LABEL}</span>
+                  <span className="shrink-0 tabular-nums">
+                    <strong>{numberFr.format(noNuance.count)}</strong>{" "}
+                    <span className="text-mute">· {share(noNuance.count)}</span>
+                  </span>
+                </p>
+                <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-soft">
+                  <div className="h-full rounded-full" style={{ width: width(noNuance.count), background: "var(--faint)" }} />
+                </div>
+                <ul className="mt-1.5 flex flex-col gap-0.5 border-l-2 border-line pl-3 text-[13px] text-mute">
+                  {noNuance.parts.map(({ part, count }) => (
+                    <li key={part} className="flex items-baseline justify-between gap-3">
+                      <span>{NO_NUANCE_PARTS[part]}</span>
+                      <span className="shrink-0 tabular-nums">
+                        {numberFr.format(count)} · {share(count)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
             </ul>
           ) : (
             <p className="text-sm text-mute">Aucune présentation enregistrée pour ce candidat.</p>
           )}
+          {nuanceSources.length > 0 ? (
+            <div className="mt-4 text-[13px] text-mute">
+              <p>Sources (candidatures officielles, ministère de l&apos;Intérieur, data.gouv.fr) :</p>
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {nuanceSources.map((source) => (
+                  <li key={source.url}>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+                      {source.election}
+                      <span className="sr-only"> (nouvel onglet)</span>
+                    </a>
+                    , fichier <span className="break-all">{new URL(source.url).pathname.split("/").at(-1)}</span> mis à jour le{" "}
+                    {formatPublishedAt(source.publishedAt)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
       </div>
 
@@ -132,6 +178,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                 <tr className="border-b border-line text-left text-[13px] text-mute">
                   <th scope="col" className="py-2 pr-3 font-semibold">Nom et prénom</th>
                   <th scope="col" className="py-2 pr-3 font-semibold">Mandat</th>
+                  <th scope="col" className="py-2 pr-3 font-semibold">Nuance</th>
                   <th scope="col" className="py-2 pr-3 font-semibold">Circonscription ou commune</th>
                   <th scope="col" className="py-2 pr-3 font-semibold">Département</th>
                   <th scope="col" className="py-2 font-semibold">Publié le</th>
@@ -142,6 +189,10 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                   <tr key={e.id} className="border-b border-line align-top max-md:grid max-md:gap-0.5 max-md:py-3">
                     <td className="font-semibold md:py-2 md:pr-3">{e.officialName}</td>
                     <td className="md:py-2 md:pr-3">{e.role}</td>
+                    <td className="md:py-2 md:pr-3">
+                      <span className="text-mute md:hidden">Nuance : </span>
+                      {e.nuance ? `${e.nuance.party}, ${e.nuance.election}` : NO_NUANCE_LABEL}
+                    </td>
                     <td className="md:py-2 md:pr-3">
                       <span className="text-mute md:hidden">Circonscription : </span>
                       {e.constituency ?? (

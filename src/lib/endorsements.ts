@@ -1,12 +1,13 @@
 import prisma from "@/lib/db";
 import { departmentLabel, departmentRank } from "@/lib/departments";
-import { roleGroup } from "@/lib/endorsement-roles";
+import { NO_NUANCE_PARTS, nuanceParty, type NoNuancePart } from "@/lib/endorser-nuances";
 import { computeEndorsementQuota, type EndorsementQuota } from "@/lib/endorsement-rules";
 import {
   CandidateStatus,
   ElectionStatus,
   type Candidate,
   type EndorsementPublication,
+  type PoliticalFamily,
 } from "@/generated/prisma/client";
 
 export type CandidateEndorsements = {
@@ -116,13 +117,27 @@ export type EndorsementListItem = {
   constituency: string | null;
   departmentLabel: string;
   publishedAt: Date;
+  /** Parti de la nuance officielle et élection d'origine ; null : « Sans nuance officielle » */
+  nuance: { party: string; election: string } | null;
 };
+
+/** Barre par parti des parrains (nuance officielle → parti → famille pour la couleur, src/lib/endorser-nuances.ts). */
+export type PartyBar = { party: string; family: PoliticalFamily; count: number };
+
+/** Barre grise « Sans nuance officielle », toujours affichée en dernier, avec ses 3 sous-parties (décisions du 10/12/2026). */
+export type NoNuanceBar = { count: number; parts: { part: NoNuancePart; count: number }[] };
+
+/** Fichier officiel d'où viennent des nuances (élection d'origine, adresse, date de mise à jour). */
+export type NuanceSource = { election: string; url: string; publishedAt: Date };
 
 export type CandidateEndorsementPage = {
   publication: EndorsementPublication | null;
   row: CandidateEndorsements;
-  /** Répartition par mandat regroupé au masculin, par nombre décroissant puis par libellé */
-  byRole: { role: string; count: number }[];
+  /** Barres par parti, par nombre décroissant puis par libellé */
+  byParty: PartyBar[];
+  noNuance: NoNuanceBar;
+  /** Fichiers officiels utilisés pour ce candidat, du plus ancien au plus récent */
+  nuanceSources: NuanceSource[];
   page: number;
   pageCount: number;
   items: EndorsementListItem[];
@@ -143,7 +158,7 @@ function compareNullableFr(a: string | null, b: string | null): number {
 }
 
 /**
- * Parrainages d'un candidat, calculés côté serveur : carte (jauges), répartition par mandat et page de 50 lignes
+ * Parrainages d'un candidat, calculés côté serveur : carte (jauges), barres par parti des parrains et page de 50 lignes
  * triées par département (ordre de src/lib/departments.ts) puis nom et prénom. null si le slug est inconnu pour l'élection.
  */
 export async function getCandidateEndorsementPage(
@@ -166,17 +181,48 @@ export async function getCandidateEndorsementPage(
       constituency: true,
       quotaGroup: true,
       publishedAt: true,
+      nuance: true,
+      nuanceElection: true,
+      nuanceSourceUrl: true,
+      nuancePublishedAt: true,
     },
   });
 
-  const countByRole = new Map<string, number>();
+  const partyBars = new Map<string, PartyBar>();
+  const partCounts = new Map<NoNuancePart, number>();
+  const sources = new Map<string, NuanceSource>();
+  const nuanceById = new Map<string, EndorsementListItem["nuance"]>();
   for (const e of endorsements) {
-    const group = roleGroup(e.role);
-    countByRole.set(group, (countByRole.get(group) ?? 0) + 1);
+    if (e.nuanceSourceUrl !== null && e.nuanceElection !== null && e.nuancePublishedAt !== null) {
+      sources.set(e.nuanceSourceUrl, { election: e.nuanceElection, url: e.nuanceSourceUrl, publishedAt: e.nuancePublishedAt });
+    }
+    let part: NoNuancePart | null = null;
+    if (e.nuance === null) {
+      part = e.nuanceSourceUrl === null ? "NOT_FOUND" : "SMALL_COMMUNE";
+      nuanceById.set(e.id, null);
+    } else {
+      if (e.nuanceElection === null) {
+        throw new Error(`Nuance sans élection d'origine (parrainage ${e.id}) : relancer scripts/import-nuances-parrainages-2022.ts.`);
+      }
+      const { party, family } = nuanceParty(e.nuance);
+      nuanceById.set(e.id, { party, election: e.nuanceElection });
+      if (family === null) {
+        part = "DIVERS";
+      } else {
+        const bar = partyBars.get(party) ?? { party, family, count: 0 };
+        if (bar.family !== family) throw new Error(`Parti « ${party} » rattaché à deux familles dans src/lib/endorser-nuances.ts.`);
+        bar.count += 1;
+        partyBars.set(party, bar);
+      }
+    }
+    if (part !== null) partCounts.set(part, (partCounts.get(part) ?? 0) + 1);
   }
-  const byRole = [...countByRole]
-    .map(([role, count]) => ({ role, count }))
-    .sort((a, b) => b.count - a.count || a.role.localeCompare(b.role, "fr"));
+  const byParty = [...partyBars.values()].sort((a, b) => b.count - a.count || a.party.localeCompare(b.party, "fr"));
+  const parts = (Object.keys(NO_NUANCE_PARTS) as NoNuancePart[]).map((part) => ({ part, count: partCounts.get(part) ?? 0 }));
+  const noNuance = { count: parts.reduce((sum, p) => sum + p.count, 0), parts };
+  const nuanceSources = [...sources.values()].sort(
+    (a, b) => a.publishedAt.getTime() - b.publishedAt.getTime() || a.election.localeCompare(b.election, "fr"),
+  );
 
   const sorted = endorsements
     .map((e) => ({ ...e, rank: departmentRank(e.quotaGroup) }))
@@ -199,7 +245,8 @@ export async function getCandidateEndorsementPage(
       constituency: e.constituency,
       departmentLabel: departmentLabel(e.quotaGroup),
       publishedAt: e.publishedAt,
+      nuance: nuanceById.get(e.id) ?? null,
     }));
 
-  return { publication: summary.publication, row, byRole, page, pageCount, items };
+  return { publication: summary.publication, row, byParty, noNuance, nuanceSources, page, pageCount, items };
 }

@@ -235,26 +235,34 @@ model PollScore {
 }
 
 model Endorsement {
-  id             String   @id @default(cuid())
-  electionId     String
-  candidateId    String
-  officialName   String
+  id                String    @id @default(cuid())
+  electionId        String
+  candidateId       String
+  officialName      String
   /// Colonne « Nom » de la source, telle que publiée (tri par nom de famille)
-  lastName       String?
+  lastName          String?
   /// Colonne « Prénom » de la source, telle que publiée
-  firstName      String?
-  civility       String?
-  role           String
+  firstName         String?
+  civility          String?
+  role              String
   /// Circonscription telle que publiée (commune, circonscription législative, région, EPCI, circonscription consulaire…)
-  constituency   String?
-  inseeCode      String?
+  constituency      String?
+  inseeCode         String?
   /// Code INSEE du département ou de la collectivité d'outre-mer ; vide si aucun code officiel
-  departmentCode String?
+  departmentCode    String?
   /// Groupe de rattachement pour les règles des 30 départements et des 50 maximum (loi n° 62-1292, art. 3, I) : code du département ou de la collectivité d'outre-mer, sinon FRANCAIS_ETRANGER, PARLEMENT_EUROPEEN ou libellé exact de la source
-  quotaGroup     String
-  sourceUrl      String
-  publishedAt    DateTime
-  collectedAt    DateTime @default(now())
+  quotaGroup        String
+  sourceUrl         String
+  publishedAt       DateTime
+  collectedAt       DateTime  @default(now())
+  /// Nuance politique de l'élu : code tel que publié par le ministère de l'Intérieur dans les candidatures officielles 2017-2021 (ex. LDVD, BC-UG, REM), rattaché par scripts/import-nuances-parrainages-2022.ts ; vide si aucune nuance
+  nuance            String?
+  /// Élection d'origine de la nuance (ex. « municipales 2020, 2nd tour »)
+  nuanceElection    String?
+  /// Fichier officiel (data.gouv.fr) d'où vient la nuance. Nuance vide avec source renseignée : commune présente dans les candidatures des municipales 2020 sans aucune liste nuancée (moins de 3 500 hab., règle du ministère). Les trois vides : élu non trouvé ou mandat sans source
+  nuanceSourceUrl   String?
+  /// Date de mise à jour du fichier officiel (data.gouv.fr)
+  nuancePublishedAt DateTime?
 
   election  Election  @relation(fields: [electionId], references: [id])
   candidate Candidate @relation(fields: [candidateId], references: [id])
