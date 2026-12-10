@@ -9,6 +9,7 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
+    "verify": "NEXT_DIST_DIR=.next-verify next build --turbopack && NEXT_DIST_DIR=.next-verify next start -p 3123",
     "lint": "eslint",
     "postinstall": "prisma generate"
   },

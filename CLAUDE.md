@@ -50,6 +50,7 @@ Hors périmètre non traité : [ce qui a été vu mais volontairement pas fait] 
     2. **Contrôle** : écarts éventuels entre le rapport et la consigne ou les règles (fichier en trop, vérification manquante, décision prise sans accord).
     3. **Décisions en attente** : chacune avec 2 à 3 options et une recommandation. Attendre le choix de Pablo.
     4. **Seulement après les choix de Pablo** : le prompt suivant pour Claude Code, dans un bloc de code.
+14. **Ne jamais lancer `npm run build` ni `next start` directement : toujours `npm run verify`, pour ne pas casser le serveur de Pablo.** `npm run dev` (port 3000) utilise `.next` ; `npm run verify` fait le build et le start dans `.next-verify` (variable `NEXT_DIST_DIR`, lue dans `next.config.ts`), sur le port 3123.
 
 ## 2. Suivi du contexte et plan de sauvegarde (RÈGLE ABSOLUE, aucune dérogation)
 
