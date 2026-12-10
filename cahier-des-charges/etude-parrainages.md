@@ -108,7 +108,10 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 ## 7. Plan en 9 étapes
 
 1. ~~Décisions et migration du schéma Endorsement~~ → fait le 10/12/2026 (migrations `20261209235726_endorsement_constituency` et `20261210000251_endorsement_quota_publication`).
-2. Référentiel communes : import COG 2022 (communes + collectivités d'outre-mer) dans Municipality, champs INSEE seulement.
+2. ~~Référentiel communes : import COG 2022 dans Municipality, champs INSEE seulement~~ → fait le 10/12/2026 : script `scripts/import-cog-2022.ts` (`npx tsx scripts/import-cog-2022.ts`), upsert sur `inseeCode`, relancé deux fois.
+   - Sources : `commune_2022.csv` (lignes `TYPECOM = COM` uniquement : 34 955 ; communes déléguées, associées et arrondissements municipaux exclus) et `com_comer_2022.csv` (Polynésie française 987 : 48, Nouvelle-Calédonie 988 : 33), https://www.insee.fr/fr/statistiques/fichier/6051727/.
+   - Champs remplis : `inseeCode`, `name` (LIBELLE), `departmentCode` (DEP, ou code COMER), `sourceUrl` (URL du fichier), `publishedAt` (communes : 29/06/2022, dernière mise à jour du fichier Communes indiquée sur la page INSEE ; COMER : 17/05/2022, date « Dernière mise à jour » de la page). `postalCodes` vide ; aucun autre champ.
+   - Résultat en base : 35 036 communes = 34 955 + 81, 35 036 codes distincts.
 3. Candidats 2022 : les 12 retenus, source décision n° 2022-187 PDR.
 4. Import parrainages 2022 : script idempotent depuis la publication du 07/03/2022.
 5. Contrôles : totaux par candidat contre le fichier, qualification à 500 contre la décision du Conseil constitutionnel.
