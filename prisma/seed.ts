@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import {
+  CandidateStatus,
   DatePrecision,
   ElectionStatus,
   ElectionType,
@@ -72,6 +73,30 @@ const elections: Prisma.ElectionCreateInput[] = [
   },
 ];
 
+// Candidats officiels 2022 : décision du Conseil constitutionnel n° 2022-187 PDR du 7 mars 2022,
+// article 1er (liste dans l'ordre du tirage au sort), JORF n° 0056 du 8 mars 2022, texte n° 1.
+// fullName = nom tel qu'écrit dans la décision, sans la civilité (« M. », « Mme »).
+const CANDIDATES_2022_SOURCE = {
+  electionSlug: "presidentielle-2022",
+  sourceUrl: "https://www.conseil-constitutionnel.fr/decision/2022/2022187PDR.htm",
+  publishedAt: new Date("2022-03-08T00:00:00Z"),
+} as const;
+
+const candidates2022: { slug: string; fullName: string }[] = [
+  { slug: "nathalie-arthaud", fullName: "Nathalie ARTHAUD" },
+  { slug: "fabien-roussel", fullName: "Fabien ROUSSEL" },
+  { slug: "emmanuel-macron", fullName: "Emmanuel MACRON" },
+  { slug: "jean-lassalle", fullName: "Jean LASSALLE" },
+  { slug: "marine-le-pen", fullName: "Marine LE PEN" },
+  { slug: "eric-zemmour", fullName: "Éric ZEMMOUR" },
+  { slug: "jean-luc-melenchon", fullName: "Jean-Luc MÉLENCHON" },
+  { slug: "anne-hidalgo", fullName: "Anne HIDALGO" },
+  { slug: "yannick-jadot", fullName: "Yannick JADOT" },
+  { slug: "valerie-pecresse", fullName: "Valérie PÉCRESSE" },
+  { slug: "philippe-poutou", fullName: "Philippe POUTOU" },
+  { slug: "nicolas-dupont-aignan", fullName: "Nicolas DUPONT-AIGNAN" },
+];
+
 async function main() {
   for (const election of elections) {
     await prisma.election.upsert({
@@ -81,6 +106,25 @@ async function main() {
     });
     console.log(`Élection ${election.slug} : upsert effectué.`);
   }
+
+  const election2022 = await prisma.election.findUniqueOrThrow({
+    where: { slug: CANDIDATES_2022_SOURCE.electionSlug },
+  });
+
+  for (const candidate of candidates2022) {
+    const data = {
+      fullName: candidate.fullName,
+      status: CandidateStatus.OFFICIEL,
+      sourceUrl: CANDIDATES_2022_SOURCE.sourceUrl,
+      publishedAt: CANDIDATES_2022_SOURCE.publishedAt,
+    };
+    await prisma.candidate.upsert({
+      where: { electionId_slug: { electionId: election2022.id, slug: candidate.slug } },
+      update: data,
+      create: { ...data, slug: candidate.slug, electionId: election2022.id },
+    });
+  }
+  console.log(`Candidats ${CANDIDATES_2022_SOURCE.electionSlug} : ${candidates2022.length} upserts effectués.`);
 }
 
 main()

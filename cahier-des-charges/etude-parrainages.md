@@ -112,7 +112,26 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
    - Sources : `commune_2022.csv` (lignes `TYPECOM = COM` uniquement : 34 955 ; communes déléguées, associées et arrondissements municipaux exclus) et `com_comer_2022.csv` (lignes de nature COM : Saint-Pierre-et-Miquelon 975 : 2, Saint-Barthélemy 977 : 1, Saint-Martin 978 : 1, Polynésie française 987 : 48, Nouvelle-Calédonie 988 : 33 ; ajout de 975, 977, 978 le 10/12/2026), https://www.insee.fr/fr/statistiques/fichier/6051727/.
    - Champs remplis : `inseeCode`, `name` (LIBELLE), `departmentCode` (DEP, ou code COMER), `sourceUrl` (URL du fichier), `publishedAt` (communes : 29/06/2022, dernière mise à jour du fichier Communes indiquée sur la page INSEE ; COMER : 17/05/2022, date « Dernière mise à jour » de la page). `postalCodes` vide ; aucun autre champ.
    - Résultat en base : 35 040 communes = 34 955 + 85, 35 040 codes distincts (deux passages).
-3. Candidats 2022 : les 12 retenus, source décision n° 2022-187 PDR.
+3. ~~Candidats 2022 : les 12 retenus, source décision n° 2022-187 PDR~~ → fait le 10/12/2026 dans `prisma/seed.ts` : upsert sur (electionId, slug), `status` OFFICIEL, `fullName` tel qu'écrit dans l'article 1er de la décision sans la civilité, `sourceUrl` https://www.conseil-constitutionnel.fr/decision/2022/2022187PDR.htm, `publishedAt` 2022-03-08T00:00:00Z (JORF n° 0056 du 8 mars 2022) ; aucun autre champ rempli. Seed lancé deux fois : 12 candidats, aucun doublon.
+
+   **Rattachement prévu pour l'étape 4 (colonne `Candidat` du fichier des parrainages → slug) :** table de correspondance explicite, comparaison exacte de la chaîne de la source, sans rapprochement approximatif. Les 12 chaînes ci-dessous ont été vérifiées présentes à l'identique dans la publication du 07/03/2022 :
+
+   | Colonne `Candidat` (source) | Lignes | slug |
+   |---|---|---|
+   | ARTHAUD Nathalie | 576 | nathalie-arthaud |
+   | ROUSSEL Fabien | 626 | fabien-roussel |
+   | MACRON Emmanuel | 2 098 | emmanuel-macron |
+   | LASSALLE Jean | 642 | jean-lassalle |
+   | LE PEN Marine | 622 | marine-le-pen |
+   | ZEMMOUR Éric | 741 | eric-zemmour |
+   | MÉLENCHON Jean-Luc | 906 | jean-luc-melenchon |
+   | HIDALGO Anne | 1 440 | anne-hidalgo |
+   | JADOT Yannick | 712 | yannick-jadot |
+   | PÉCRESSE Valérie | 2 636 | valerie-pecresse |
+   | POUTOU Philippe | 596 | philippe-poutou |
+   | DUPONT-AIGNAN Nicolas | 600 | nicolas-dupont-aignan |
+
+   Total : 12 195 lignes. Toute autre valeur (52 personnes, 1 232 lignes) est ignorée et seulement comptée dans `EndorsementPublication.totalCount`. Garde-fou : l'import s'arrête si l'une des 12 chaînes attendues est absente du fichier (changement de format ou de graphie).
 4. Import parrainages 2022 : script idempotent depuis la publication du 07/03/2022.
 5. Contrôles : totaux par candidat contre le fichier, qualification à 500 contre la décision du Conseil constitutionnel.
 6. Écran Parrainages : jauges 500 signatures, 30 départements ou collectivités, plafond 50, calcul côté serveur selon les règles de rattachement du §3 ; chaque jauge porte une pastille « i » (règle en une phrase + lien vers la loi n° 62-1292), première construction de cette pastille, texte des règles stocké en un seul endroit du code.
