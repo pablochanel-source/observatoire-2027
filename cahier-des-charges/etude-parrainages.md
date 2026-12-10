@@ -109,13 +109,13 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 
 1. ~~Décisions et migration du schéma Endorsement~~ → fait le 10/12/2026 (migrations `20261209235726_endorsement_constituency` et `20261210000251_endorsement_quota_publication`).
 2. ~~Référentiel communes : import COG 2022 dans Municipality, champs INSEE seulement~~ → fait le 10/12/2026 : script `scripts/import-cog-2022.ts` (`npx tsx scripts/import-cog-2022.ts`), upsert sur `inseeCode`, relancé deux fois.
-   - Sources : `commune_2022.csv` (lignes `TYPECOM = COM` uniquement : 34 955 ; communes déléguées, associées et arrondissements municipaux exclus) et `com_comer_2022.csv` (Polynésie française 987 : 48, Nouvelle-Calédonie 988 : 33), https://www.insee.fr/fr/statistiques/fichier/6051727/.
+   - Sources : `commune_2022.csv` (lignes `TYPECOM = COM` uniquement : 34 955 ; communes déléguées, associées et arrondissements municipaux exclus) et `com_comer_2022.csv` (lignes de nature COM : Saint-Pierre-et-Miquelon 975 : 2, Saint-Barthélemy 977 : 1, Saint-Martin 978 : 1, Polynésie française 987 : 48, Nouvelle-Calédonie 988 : 33 ; ajout de 975, 977, 978 le 10/12/2026), https://www.insee.fr/fr/statistiques/fichier/6051727/.
    - Champs remplis : `inseeCode`, `name` (LIBELLE), `departmentCode` (DEP, ou code COMER), `sourceUrl` (URL du fichier), `publishedAt` (communes : 29/06/2022, dernière mise à jour du fichier Communes indiquée sur la page INSEE ; COMER : 17/05/2022, date « Dernière mise à jour » de la page). `postalCodes` vide ; aucun autre champ.
-   - Résultat en base : 35 036 communes = 34 955 + 81, 35 036 codes distincts.
+   - Résultat en base : 35 040 communes = 34 955 + 85, 35 040 codes distincts (deux passages).
 3. Candidats 2022 : les 12 retenus, source décision n° 2022-187 PDR.
 4. Import parrainages 2022 : script idempotent depuis la publication du 07/03/2022.
 5. Contrôles : totaux par candidat contre le fichier, qualification à 500 contre la décision du Conseil constitutionnel.
-6. Écran Parrainages : jauges 500 signatures, 30 départements ou collectivités, plafond 50, calcul côté serveur selon les règles de rattachement du §3.
+6. Écran Parrainages : jauges 500 signatures, 30 départements ou collectivités, plafond 50, calcul côté serveur selon les règles de rattachement du §3 ; chaque jauge porte une pastille « i » (règle en une phrase + lien vers la loi n° 62-1292), première construction de cette pastille, texte des règles stocké en un seul endroit du code.
 7. Page de parrainages d'un candidat : liste et répartition par mandat.
 8. Carte des départements (SVG depuis GeoJSON officiel) ; points par commune plus tard.
 9. Branchement 2027 : collecte automatique (Vercel Cron) dès la publication du jeu de données 2027 ; format à revérifier.

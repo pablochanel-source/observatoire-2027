@@ -21,6 +21,8 @@ Contrainte de calendrier : le module parrainages doit être en ligne à l'ouvert
 
 Conception : **mobile d'abord**, adaptée téléphone, tablette et ordinateur ; l'app est **installable comme application web (PWA)** : manifeste, icônes, notifications push pour les alertes. Pas d'application native. Chaque page est vérifiée en **375 px, 768 px et 1280 px** de large.
 
+Règles officielles expliquées : tout chiffre ou indicateur soumis à une règle officielle (parrainages 500 / 30 départements / 50 maximum, temps de parole, réserve électorale, mentions des sondages…) affiche une **pastille « i »** accessible (survol sur ordinateur, toucher sur mobile, clavier) qui explique la règle en une phrase simple, avec le lien vers le texte officiel. Le texte de chaque règle est stocké en un seul endroit du code, sourcé. La pastille sera construite avec l'écran Parrainages.
+
 ## 2. Modules
 
 **Priorité 1**

@@ -28,8 +28,11 @@ const SOURCES = {
   },
 } as const;
 
-/** Collectivités d'outre-mer retenues dans com_comer_2022.csv : Polynésie française, Nouvelle-Calédonie. */
-const COMER_CODES = new Set(["987", "988"]);
+/**
+ * Collectivités d'outre-mer retenues dans com_comer_2022.csv (lignes de nature COM) :
+ * Saint-Pierre-et-Miquelon, Saint-Barthélemy, Saint-Martin, Polynésie française, Nouvelle-Calédonie.
+ */
+const COMER_CODES = new Set(["975", "977", "978", "987", "988"]);
 
 const BATCH_SIZE = 1000;
 
@@ -118,7 +121,7 @@ async function main() {
   }
 
   console.log(
-    `COG 2022 : ${communes.length} communes (TYPECOM = COM) + ${comer.length} communes de collectivités d'outre-mer (987, 988) ; ${written} lignes écrites.`,
+    `COG 2022 : ${communes.length} communes (TYPECOM = COM) + ${comer.length} communes de collectivités d'outre-mer (975, 977, 978, 987, 988) ; ${written} lignes écrites.`,
   );
 }
 
