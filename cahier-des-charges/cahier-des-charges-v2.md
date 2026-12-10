@@ -43,10 +43,12 @@ Règles officielles expliquées : tout chiffre ou indicateur soumis à une règl
 
 **Écran Parrainages : choix d'affichage (décisions de Pablo du 10/12/2026)**
 - Couleur de chaque candidat : candidat → parti (une source par candidat) → nuance officielle de la grille des législatives 2022 → famille → couleur (extrême gauche rouge foncé, gauche rouge, écologistes vert, centre orange, droite bleu, extrême droite bleu marine, sans étiquette gris). La correspondance nuance → famille est un choix éditorial (la grille ne définit aucun bloc) : toute couleur ou famille affichée porte la mention « Classement indicatif de l'Observatoire ». Table nuance → famille, couleurs (contraste ≥ 4,5:1 sur fond clair et sombre) et mention : un seul fichier, `src/lib/political-families.ts`. Pas de nuance officielle à la présidentielle (les résultats du ministère de l'Intérieur n'en attribuent pas).
-- Photo (miniature officielle Wikimedia à une taille standard) avec auteur et licence affichés dessous, initiales dans un cercle sinon ou si la photo ne charge pas.
+- Photo (miniature officielle Wikimedia à une taille standard, chargée directement par le navigateur) avec auteur et licence affichés dessous ; initiales dans un cercle s'il n'y a pas de photo ou si elle ne charge pas, et alors aucun crédit.
 - Élection TERMINEE : étiquette « Retenu par le Conseil constitutionnel » avec lien vers la décision ; pendant une campagne : « Qualifié à ce stade ».
 - Pas de lien vers la page d'un candidat tant qu'elle n'existe pas.
 - Trois pastilles « i » sur le bloc des 3 règles en tête de page.
+- Mention « Classement indicatif de l'Observatoire » affichée une seule fois au-dessus des cartes ; plafond de 50 présenté en texte.
+- Tri des candidats, sélecteur à deux choix en haut de la liste : « Par parrainages » (défaut, présentations retenues décroissantes) et « Par famille politique » (extrême gauche, gauche, écologistes, centre, droite, extrême droite, sans étiquette, puis présentations retenues décroissantes dans une famille). Choix dans l'adresse (`?tri=famille`), lu côté serveur, partageable ; valeur inconnue = tri par défaut ; ordre des familles défini dans `src/lib/political-families.ts` ; accessible au clavier, état actif annoncé.
 
 **Priorité 2**
 - Temps de parole et d'antenne Arcom (distinction stricte, période d'équité puis d'égalité).

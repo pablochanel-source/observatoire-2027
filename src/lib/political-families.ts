@@ -66,3 +66,22 @@ export function familyColor(family: PoliticalFamily): string {
   const style = FAMILY_STYLES[family];
   return `light-dark(${style.light}, ${style.dark})`;
 }
+
+/**
+ * Ordre d'affichage des familles (tri « Par famille politique » de l'écran Parrainages, décision de Pablo du 10/12/2026),
+ * de l'extrême gauche à l'extrême droite, puis sans étiquette.
+ */
+export const FAMILY_ORDER: readonly PoliticalFamily[] = [
+  PoliticalFamily.EXTREME_GAUCHE,
+  PoliticalFamily.GAUCHE,
+  PoliticalFamily.ECOLOGISTE,
+  PoliticalFamily.CENTRE,
+  PoliticalFamily.DROITE,
+  PoliticalFamily.EXTREME_DROITE,
+  PoliticalFamily.SANS_ETIQUETTE,
+];
+
+/** Rang d'une famille dans FAMILY_ORDER ; une famille vide passe après toutes les autres. */
+export function familyRank(family: PoliticalFamily | null): number {
+  return family === null ? FAMILY_ORDER.length : FAMILY_ORDER.indexOf(family);
+}

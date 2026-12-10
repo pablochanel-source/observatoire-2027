@@ -1,4 +1,4 @@
-import { CandidatePhoto } from "@/components/candidate-photo";
+import { CandidatePhotoBlock } from "@/components/candidate-photo";
 import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
 import type { CandidateEndorsements } from "@/lib/endorsements";
 import { FAMILY_STYLES, familyColor } from "@/lib/political-families";
@@ -38,8 +38,14 @@ export function EndorsementCard({ row, status, familyNoticeId }: Props) {
 
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-line border-l-4 p-4" style={{ borderLeftColor: color }}>
-      <div className="flex items-center gap-3">
-        <CandidatePhoto fullName={candidate.fullName} photoUrl={candidate.photoUrl} color={color} />
+      <CandidatePhotoBlock
+        fullName={candidate.fullName}
+        photoUrl={candidate.photoUrl}
+        photoCredit={candidate.photoCredit}
+        photoLicense={candidate.photoLicense}
+        photoSourceUrl={candidate.photoSourceUrl}
+        color={color}
+      >
         <div className="min-w-0">
           <h3 className="font-display text-[19px] font-bold leading-tight">{candidate.fullName}</h3>
           {candidate.party ? <p className="text-sm text-mute">{candidate.party}</p> : null}
@@ -50,19 +56,7 @@ export function EndorsementCard({ row, status, familyNoticeId }: Props) {
             </p>
           ) : null}
         </div>
-      </div>
-
-      {candidate.photoUrl && candidate.photoSourceUrl ? (
-        <p className="-mt-1 text-xs text-mute">
-          Photo : {candidate.photoCredit ?? "auteur non communiqué"}, {candidate.photoLicense ?? "licence non communiquée"}{" "}
-          (
-          <a href={candidate.photoSourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
-            Wikimedia Commons
-            <span className="sr-only"> (nouvel onglet)</span>
-          </a>
-          )
-        </p>
-      ) : null}
+      </CandidatePhotoBlock>
 
       {status ? (
         <p className="text-sm font-semibold">
