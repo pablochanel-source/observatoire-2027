@@ -86,6 +86,8 @@
 | 2026-12-10 | Nouvelle-Calédonie, option B : table de correspondance explicite dans `scripts/import-parrainages-2022.ts` (« Mont-Dore (Le) » → 98817, « Île-des-Pins (L') » → 98809, « Boulouparis » → 98802), codes vérifiés dans le COG 2022 ; « Bors-de-Baignes » reste sans inseeCode | Décision de Pablo |
 | 2026-12-10 | Nouveau module « Alliances et ralliements » (soutiens, fusions, accords, retraits, désistements ; date, acteurs partis ou candidats, type, statut annoncé / confirmé / démenti, source obligatoire lien + date de publication ; frise par élection + mention sur la fiche candidat ; aucune donnée sans source) : cahier §0, §2, §4 (modèle AllianceEvent + AllianceActor proposé, à valider, non appliqué) et CLAUDE.md §3 ; documentation seulement | Décision de Pablo |
 | 2026-12-10 | etude-parrainages.md §4 : maires de Polynésie française et Nouvelle-Calédonie recomptés dans la source (rôle « Maire » : 38 + 13 = 51, chiffre exact ; 48 par libellé exact, 3 par table de correspondance ; + 63 maires délégués en Polynésie) | Consigne de Pablo |
+| 2026-12-10 | Alliances et ralliements : modèle A validé (AllianceEvent + AllianceActor, partis en texte) ; `AllianceActor.role` enum `AllianceRole` [EMETTEUR, BENEFICIAIRE] ; une ligne `AllianceEvent` par statut sourcé (démenti = nouvelle ligne avec sa source) + `previousEventId` facultatif ; module construit juste après le module Parrainages, schéma appliqué à ce moment-là ; cahier §0, §2, §4 et CLAUDE.md §3 mis à jour | Décision de Pablo |
+| 2026-12-10 | CLAUDE.md règle 11 : un seul commit par tâche, vérifier chaque modification de fichier avant de committer, enchaîner les commandes avec `&&` et jamais avec `;` | Décision de Pablo (2 commits lors de la tâche précédente) |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** aucune. Étape 4/9 du plan parrainages faite le 2026-12-10. **Prochaine tâche : étape 5, contrôles** (`cahier-des-charges/etude-parrainages.md` §7).
@@ -107,6 +109,7 @@
 ## 3. Prochaines tâches
 1. **Étape 5 du plan parrainages : contrôles** (totaux par candidat contre le fichier, qualification à 500 contre la décision du Conseil constitutionnel ; `cahier-des-charges/etude-parrainages.md` §7).
 2. Étapes 6 à 9 du même plan, une par tâche.
+2 bis. Juste après le module Parrainages : module « Alliances et ralliements » (application au schéma du modèle validé, cahier §4 : AllianceEvent, AllianceActor, enums AllianceType, AllianceStatus, AllianceRole).
 3. Trancher le modèle économique (impacte le paywall, pas le schéma).
 4. **À surveiller :** dès la publication au Journal officiel du décret de convocation pour la présidentielle 2027 (au plus tard début février 2027), vérifier les dates de `presidentielle-2027` (18/04 et 02/05/2027) contre le décret, remplacer `sourceUrl` et `publishedAt` par ceux du décret, puis renseigner `endorsementDeadline` depuis la décision du Conseil constitutionnel publiée au JO.
 
@@ -114,7 +117,6 @@
 - **Avant toute mise en production :** contrôle `npm audit` obligatoire (vulnérabilités connues au 2026-12-09 : postcss via next 15.5.29 ; effect via @prisma/config / prisma 7.10.1).
 
 ## 4. Points ouverts
-- Module « Alliances et ralliements » : modèle de données à valider (cahier §4 : tables AllianceEvent et AllianceActor, sens de l'événement, historique des statuts, table des partis ou texte) ; priorité du module non fixée.
 - Parrainages : « Bors-de-Baignes » sans rattachement officiel (inseeCode vide sauf décision) ; limite « Saint-Martin / Saint-Barthélémy » (libellé commun de la source). Détail : `cahier-des-charges/etude-parrainages.md` §4 et §8.
 - PWA : technique des notifications push non choisie (service worker, abonnements, stockage des abonnements : aucune table prévue au schéma), place du push parmi les canaux d'alerte (cahier §2 : email puis Slack/webhook).
 - Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).

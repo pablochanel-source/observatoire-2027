@@ -10,7 +10,7 @@
 | 2 | **Pas de lien de vote en ligne** (le vote par Internet n'existe pas en France, sauf Français de l'étranger aux législatives). Remplacé par des **liens officiels** : vérifier son inscription, trouver son bureau, procuration en ligne. | Validé par Pablo (09/12/2026) |
 | 3 | Schéma : **24 tables** au lieu de 8 : `Election` (point 1), `VerificationToken` (lien magique Auth.js), `PollScore` (scores des sondages), `AssetDeclaration` (patrimoine des candidats), les 11 tables issues de la maquette v2 (`evolutions-v2.md` §3) et `EndorsementPublication` (publications des parrainages, `etude-parrainages.md`). | Validé par Pablo (09/12/2026 ; EndorsementPublication le 10/12/2026) |
 | 4 | **Mobile d'abord + PWA** : adaptée téléphone, tablette et ordinateur, installable (manifeste, icônes, notifications push pour les alertes), pas d'app native ; chaque page vérifiée en 375, 768 et 1280 px. | Validé par Pablo (09/12/2026) |
-| 5 | **Module « Alliances et ralliements »** : soutiens, fusions, accords, retraits de candidature, désistements entre les deux tours ; frise chronologique par élection + mention sur la fiche des candidats concernés (§2) | Validé par Pablo (10/12/2026) ; modèle de données **à valider** (§4) |
+| 5 | **Module « Alliances et ralliements »** : soutiens, fusions, accords, retraits de candidature, désistements entre les deux tours ; frise chronologique par élection + mention sur la fiche des candidats concernés (§2) | Validé par Pablo (10/12/2026) ; modèle de données validé le 10/12/2026 (§4), appliqué au schéma juste après le module Parrainages |
 | — | Modèle économique (hard paywall / gratuit + Pro / B2B pur) | **Ouvert**, voir SUIVI.md |
 | — | Chatbot, débats et meetings comme modules à part entière | **Ouvert**, non intégré tant que Pablo n'a pas tranché |
 
@@ -35,7 +35,7 @@ Règles officielles expliquées : tout chiffre ou indicateur soumis à une règl
 - Comparateur de programmes « Face-à-Face ».
 - **Bloc « Voter » (nouveau)** : liens officiels uniquement, aucune démarche simulée (voir §5).
 
-**Module « Alliances et ralliements » (ajouté le 10/12/2026, priorité non fixée)**
+**Module « Alliances et ralliements » (ajouté le 10/12/2026, construit juste après le module Parrainages)**
 - Suivi des soutiens, fusions et accords entre partis ou candidats, des retraits de candidature et des désistements entre les deux tours.
 - Chaque événement : date, acteurs concernés (partis ou candidats), type (soutien, fusion, accord, retrait, désistement), statut (annoncé, confirmé, démenti), source obligatoire (lien + date de publication).
 - Affichage : frise chronologique par élection + mention sur la fiche de chaque candidat concerné.
@@ -68,14 +68,14 @@ Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/R�
 | ArcomMetric | id, candidateId, outletName, periodStart, periodEnd, speakingTimeSec, airtimeSec | |
 | **AssetDeclaration** (nouvelle) | id, candidateId, origin [JOURNAL_OFFICIEL, HATVP], documentUrl, declaredAt, realEstate, financialAssets, otherAssets, liabilities, netWorth, verificationStatus (défaut NON_VERIFIE) | Chiffres clés extraits du document, en euros, nullable : vides si absents du document, aucune valeur estimée |
 
-**Proposition à valider (non appliquée au schéma) : module « Alliances et ralliements ».** Aucune table existante ne convient : `Headline` contient des titres générés, pas des événements sourcés ; `Candidate.party` n'est qu'un texte, il n'existe pas de table des partis. Proposition : 2 nouvelles tables et 2 nouveaux enums (schéma porté à 26 tables).
+**Module « Alliances et ralliements » : modèle validé par Pablo le 10/12/2026 (modèle A), pas encore appliqué au schéma** (il le sera au moment de construire le module, juste après le module Parrainages). Aucune table existante ne convient : `Headline` contient des titres générés, pas des événements sourcés ; `Candidate.party` n'est qu'un texte, il n'existe pas de table des partis. 2 nouvelles tables et 3 nouveaux enums (schéma porté à 26 tables une fois appliqué).
 
 | Table | Champs clés | Note |
 |---|---|---|
-| **AllianceEvent** (à valider) | id, electionId, type `AllianceType` [SOUTIEN, FUSION, ACCORD, RETRAIT, DESISTEMENT], status `AllianceStatus` [ANNONCE, CONFIRME, DEMENTI], eventDate (Date), summary (texte court, nullable), sourceUrl, publishedAt, collectedAt | `eventDate` = date de l'événement, `publishedAt` = date de publication de la source ; `sourceUrl` et `publishedAt` obligatoires. Nouvel enum de statut : `DebateStatus` n'a pas DEMENTI |
-| **AllianceActor** (à valider) | id, eventId, candidateId (nullable), partyName (nullable) | Un acteur par ligne ; exactement un des deux champs rempli (contrainte CHECK dans la migration). La mention sur la fiche candidat passe par `candidateId` ; un parti est saisi en texte faute de table des partis |
+| **AllianceEvent** | id, electionId, type `AllianceType` [SOUTIEN, FUSION, ACCORD, RETRAIT, DESISTEMENT], status `AllianceStatus` [ANNONCE, CONFIRME, DEMENTI], eventDate (Date), summary (texte court, nullable), previousEventId (nullable, relie à l'événement précédent), sourceUrl, publishedAt, collectedAt | `eventDate` = date de l'événement, `publishedAt` = date de publication de la source ; `sourceUrl` et `publishedAt` obligatoires. Historique : une ligne par statut sourcé, jamais de mise à jour du statut d'une ligne existante ; un démenti ou une confirmation = nouvelle ligne avec sa propre source, reliée à la précédente par `previousEventId`. Nouvel enum de statut : `DebateStatus` n'a pas DEMENTI |
+| **AllianceActor** | id, eventId, role `AllianceRole` [EMETTEUR, BENEFICIAIRE], candidateId (nullable), partyName (nullable) | Un acteur par ligne ; exactement un de `candidateId` et `partyName` rempli (contrainte CHECK dans la migration). `role` donne le sens : qui soutient qui, désistement en faveur de qui. La mention sur la fiche candidat passe par `candidateId` ; un parti est saisi en texte (pas de table des partis) |
 
-Points à trancher avec ce modèle : sens de l'événement (qui soutient qui, désistement en faveur de qui : champ `role` sur `AllianceActor`, par exemple EMETTEUR / BENEFICIAIRE, ou non) ; historique des changements de statut (une ligne par événement mise à jour, ou une ligne par statut sourcé) ; table des partis (créer une table `Party` ou garder le texte).
+Décisions du 10/12/2026 : modèle A (AllianceEvent + AllianceActor, partis en texte) ; `AllianceActor.role` [EMETTEUR, BENEFICIAIRE] ; une ligne `AllianceEvent` par statut sourcé avec `previousEventId` ; module construit juste après le module Parrainages, schéma appliqué à ce moment-là.
 
 Les 11 tables Headline, Debate, DebateParticipant, DebatePollResult, Conviction, CampaignFinance, ElectionResult, Turnout, MunicipalFinance, MayorTerm, MunicipalOfficial et les champs ajoutés à Candidate, Municipality, MediaAppearance et ArcomMetric sont décrits dans `evolutions-v2.md` §3 ; le schéma fait foi (`prisma/schema.prisma`).
 
