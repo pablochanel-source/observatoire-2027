@@ -10,6 +10,14 @@
   --soft: light-dark(#eef0f4, #23262f);
   /* Jauge secondaire (30 départements) : plus discrète que toute jauge des 500, contraste >= 3:1 sur --soft et --bg (WCAG 1.4.11) */
   --faint: light-dark(#7c8190, #7a7f8d);
+  /* Carte des parrainages : 0 puis 5 classes d'une seule teinte (bleu), claires → foncées en clair, sombres → claires en
+     sombre ; rampe ordinale validée (skill dataviz, validate_palette.js --ordinal) contre #ffffff et #121318 */
+  --map-0: light-dark(#e3e5ea, #2a2d36);
+  --map-1: light-dark(#84b9f3, #1757ac);
+  --map-2: light-dark(#519ced, #2370cd);
+  --map-3: light-dark(#257de0, #338ced);
+  --map-4: light-dark(#1b64be, #6aabf1);
+  --map-5: light-dark(#0e3d7e, #b6d5f8);
   --red: #d6202f;
   --blue: light-dark(#1f3fbf, #8197ff);
 }
@@ -32,7 +40,11 @@ body {
   overflow-x: clip;
 }
 
-:focus-visible {
-  outline: 3px solid var(--blue);
-  outline-offset: 2px;
+/* Dans la couche base : un utilitaire Tailwind (focus-visible:outline-none) peut la remplacer là où un autre indicateur
+   de focus est dessiné (tracés de la carte des parrainages). */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+  }
 }

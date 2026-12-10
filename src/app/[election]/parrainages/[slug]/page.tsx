@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DepartmentMap } from "@/components/department-map";
 import { EndorsementCard } from "@/components/endorsement-card";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
 import { FULL_AXIS, ShareBar, shareAxis } from "@/components/share-axis";
@@ -47,7 +48,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
     notFound();
   }
 
-  const { publication, row, byParty, noNuance, nuanceSources, page, pageCount, items } = data;
+  const { publication, row, byParty, noNuance, nuanceSources, countsByGroup, page, pageCount, items } = data;
   const total = row.quota.total;
   // Part non nulle qui s'arrondirait à 0,0 % : « < 0,1 % » (décision c du 10/12/2026).
   const share = (count: number) => {
@@ -168,6 +169,8 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
           ) : null}
         </section>
       </div>
+
+      <DepartmentMap countsByGroup={countsByGroup} candidateName={row.candidate.fullName} />
 
       <section aria-labelledby="list-title">
         <h2 id="list-title" className="mb-1 font-display text-[22px] font-bold">

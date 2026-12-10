@@ -138,6 +138,8 @@ export type CandidateEndorsementPage = {
   noNuance: NoNuanceBar;
   /** Fichiers officiels utilisés pour ce candidat, du plus ancien au plus récent */
   nuanceSources: NuanceSource[];
+  /** Présentations par groupe quotaGroup (département, collectivité ou groupe sans code), pour la carte */
+  countsByGroup: Map<string, number>;
   page: number;
   pageCount: number;
   items: EndorsementListItem[];
@@ -187,6 +189,9 @@ export async function getCandidateEndorsementPage(
       nuancePublishedAt: true,
     },
   });
+
+  const countsByGroup = new Map<string, number>();
+  for (const e of endorsements) countsByGroup.set(e.quotaGroup, (countsByGroup.get(e.quotaGroup) ?? 0) + 1);
 
   const partyBars = new Map<string, PartyBar>();
   const partCounts = new Map<NoNuancePart, number>();
@@ -248,5 +253,5 @@ export async function getCandidateEndorsementPage(
       nuance: nuanceById.get(e.id) ?? null,
     }));
 
-  return { publication: summary.publication, row, byParty, noNuance, nuanceSources, page, pageCount, items };
+  return { publication: summary.publication, row, byParty, noNuance, nuanceSources, countsByGroup, page, pageCount, items };
 }
