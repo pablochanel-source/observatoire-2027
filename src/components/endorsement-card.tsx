@@ -1,17 +1,9 @@
-import Image from "next/image";
+import { CandidatePhoto } from "@/components/candidate-photo";
 import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
 import type { CandidateEndorsements } from "@/lib/endorsements";
 import { FAMILY_STYLES, familyColor } from "@/lib/political-families";
 
 const numberFr = new Intl.NumberFormat("fr-FR");
-
-/** Initiales du prénom et du nom (« Nicolas DUPONT-AIGNAN » → « ND »). */
-function initials(fullName: string): string {
-  const words = fullName.trim().split(/\s+/);
-  const first = words[0]?.charAt(0) ?? "";
-  const last = words.length > 1 ? words[words.length - 1].charAt(0) : "";
-  return `${first}${last}`.toLocaleUpperCase("fr-FR");
-}
 
 function Gauge({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {
   const ratio = Math.min(value / goal, 1);
@@ -47,24 +39,7 @@ export function EndorsementCard({ row, status, familyNoticeId }: Props) {
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-line border-l-4 p-4" style={{ borderLeftColor: color }}>
       <div className="flex items-center gap-3">
-        {candidate.photoUrl ? (
-          <Image
-            src={candidate.photoUrl}
-            alt={`Photo de ${candidate.fullName}`}
-            width={64}
-            height={64}
-            sizes="64px"
-            className="size-16 flex-none rounded-full bg-soft object-cover object-[50%_20%]"
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className="flex size-16 flex-none items-center justify-center rounded-full font-display text-xl font-bold text-bg"
-            style={{ background: color }}
-          >
-            {initials(candidate.fullName)}
-          </span>
-        )}
+        <CandidatePhoto fullName={candidate.fullName} photoUrl={candidate.photoUrl} color={color} />
         <div className="min-w-0">
           <h3 className="font-display text-[19px] font-bold leading-tight">{candidate.fullName}</h3>
           {candidate.party ? <p className="text-sm text-mute">{candidate.party}</p> : null}

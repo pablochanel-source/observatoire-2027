@@ -84,7 +84,11 @@ const CANDIDATES_2022_SOURCE = {
 } as const;
 
 type CandidatePhoto = {
-  /** Fichier original sur upload.wikimedia.org (aucune copie dans le dépôt) */
+  /**
+   * Miniature officielle Wikimedia à une taille standard (https://w.wiki/GHai), aucune copie chez nous :
+   * 250 px de large, plus petite taille standard ≥ 192 px (photo affichée à 64 px CSS, écrans jusqu'à ×3).
+   * Wikimedia refuse les fichiers originaux et les tailles non standard demandés depuis un autre site.
+   */
   url: string;
   /** Auteur tel qu'indiqué sur la page Commons */
   credit: string;
@@ -116,7 +120,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Nathalie ARTHAUD",
     party: { name: "Lutte ouvrière", sourceUrl: "https://web.archive.org/web/20220320055235/https://www.lutte-ouvriere.org/", nuance: "DXG" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/6/6b/Nathalie_Arthaud_%28LO%29_19-05-2024.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Nathalie_Arthaud_%28LO%29_19-05-2024.jpg/250px-Nathalie_Arthaud_%28LO%29_19-05-2024.jpg",
       credit: "Kokluts",
       license: "CC BY-SA 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Nathalie_Arthaud_(LO)_19-05-2024.jpg",
@@ -127,7 +131,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Fabien ROUSSEL",
     party: { name: "Parti communiste français", sourceUrl: "https://web.archive.org/web/20210516115934/https://www.pcf.fr/le_pcf_propose_la_candidature_de_fabien_roussel_l_lection_pr_sidentielle_de_2022", nuance: "COM" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/a/ae/Roussel_Fabien_1.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Roussel_Fabien_1.jpg/250px-Roussel_Fabien_1.jpg",
       credit: "Zouhair NAKARA",
       license: "CC BY-SA 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Roussel_Fabien_1.jpg",
@@ -138,7 +142,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Emmanuel MACRON",
     party: { name: "La République en marche", sourceUrl: "https://web.archive.org/web/20220411174925/https://en-marche.fr/articles/actualites/lettre-macron-francais", nuance: "ENS" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/3/3c/Emmanuel_Macron_2025_%28cropped%29.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Emmanuel_Macron_2025_%28cropped%29.jpg/250px-Emmanuel_Macron_2025_%28cropped%29.jpg",
       credit: "Nebojša Tejić",
       license: "Public domain",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Emmanuel_Macron_2025_(cropped).jpg",
@@ -149,7 +153,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Jean LASSALLE",
     party: { name: "Résistons !", sourceUrl: null, nuance: null },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/1/1f/Jean_Lassalle_03_%28cropped%29.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Jean_Lassalle_03_%28cropped%29.jpg/250px-Jean_Lassalle_03_%28cropped%29.jpg",
       credit: "Antoine Lamielle",
       license: "CC BY-SA 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Jean_Lassalle_03_(cropped).jpg",
@@ -160,7 +164,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Marine LE PEN",
     party: { name: "Rassemblement national", sourceUrl: "https://web.archive.org/web/20220122075423/https://rassemblementnational.fr/agenda/declaration-du-louvre-lancement-de-campagne-presidentielle-de-marine-le-pen/", nuance: "RN" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/8/81/Marine_Le_Pen_2025_%28cropped%29.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Marine_Le_Pen_2025_%28cropped%29.jpg/250px-Marine_Le_Pen_2025_%28cropped%29.jpg",
       credit: "Vox España",
       license: "CC0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Marine_Le_Pen_2025_(cropped).jpg",
@@ -171,7 +175,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Éric ZEMMOUR",
     party: { name: "Reconquête !", sourceUrl: "https://web.archive.org/web/20211205152454/https://www.parti-reconquete.fr/", nuance: "REC" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/8/8c/Portrait_d%27%C3%89ric_Zemmour%2C_avril_2022.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Portrait_d%27%C3%89ric_Zemmour%2C_avril_2022.jpg/250px-Portrait_d%27%C3%89ric_Zemmour%2C_avril_2022.jpg",
       credit: "Anh De France",
       license: "CC0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Portrait_d%27%C3%89ric_Zemmour,_avril_2022.jpg",
@@ -182,7 +186,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Jean-Luc MÉLENCHON",
     party: { name: "La France insoumise", sourceUrl: "https://web.archive.org/web/20220315114136/https://lafranceinsoumise.fr/", nuance: "FI" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/3/3e/Jean_Luc_M%C3%A9lenchon_en_mai_2026-_55261894422_%28cropped%29.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Jean_Luc_M%C3%A9lenchon_en_mai_2026-_55261894422_%28cropped%29.jpg/250px-Jean_Luc_M%C3%A9lenchon_en_mai_2026-_55261894422_%28cropped%29.jpg",
       credit: "jlm2017.fr",
       license: "CC BY 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Jean_Luc_M%C3%A9lenchon_en_mai_2026-_55261894422_(cropped).jpg",
@@ -193,7 +197,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Anne HIDALGO",
     party: { name: "Parti socialiste", sourceUrl: "https://web.archive.org/web/20220113152419/https://www.parti-socialiste.fr/le_programme_anne_hidalgo", nuance: "SOC" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/1/1f/%28Anne_Hidalgo%29_2020._Jacques_Paquier._P%C3%A9cresse_-_Ollier_-_Hidalgo_%28cropped%29.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/%28Anne_Hidalgo%29_2020._Jacques_Paquier._P%C3%A9cresse_-_Ollier_-_Hidalgo_%28cropped%29.jpg/250px-%28Anne_Hidalgo%29_2020._Jacques_Paquier._P%C3%A9cresse_-_Ollier_-_Hidalgo_%28cropped%29.jpg",
       credit: "Jacques Paquier",
       license: "CC BY 2.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:(Anne_Hidalgo)_2020._Jacques_Paquier._P%C3%A9cresse_-_Ollier_-_Hidalgo_(cropped).jpg",
@@ -204,7 +208,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Yannick JADOT",
     party: { name: "Europe Écologie Les Verts", sourceUrl: "https://web.archive.org/web/20220313171003/https://www.eelv.fr/", nuance: "ECO" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/d/d0/Yannick_Jadot%2C_2014_%28cropped%29.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Yannick_Jadot%2C_2014_%28cropped%29.jpg/250px-Yannick_Jadot%2C_2014_%28cropped%29.jpg",
       credit: "greensefa",
       license: "CC BY 2.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Yannick_Jadot,_2014_(cropped).jpg",
@@ -215,7 +219,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Valérie PÉCRESSE",
     party: { name: "Les Républicains", sourceUrl: null, nuance: "LR" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/1/17/Val%C3%A9rie_P%C3%A9cresse_at_a_2024_Paralympic_Games_media_conference_in_2024_3_%28cropped%29.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/17/Val%C3%A9rie_P%C3%A9cresse_at_a_2024_Paralympic_Games_media_conference_in_2024_3_%28cropped%29.jpg/250px-Val%C3%A9rie_P%C3%A9cresse_at_a_2024_Paralympic_Games_media_conference_in_2024_3_%28cropped%29.jpg",
       credit: "Gail Leenstra",
       license: "CC BY-SA 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Val%C3%A9rie_P%C3%A9cresse_at_a_2024_Paralympic_Games_media_conference_in_2024_3_(cropped).jpg",
@@ -226,7 +230,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Philippe POUTOU",
     party: { name: "Nouveau Parti anticapitaliste", sourceUrl: "https://web.archive.org/web/20210927154924/http://www.npa2009.org/", nuance: "DXG" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/1/14/Philippe_Poutou_2020_%28cropped%29.png",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Philippe_Poutou_2020_%28cropped%29.png/250px-Philippe_Poutou_2020_%28cropped%29.png",
       credit: "Patrice CALATAYU from Bordeaux, France",
       license: "CC BY-SA 2.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Philippe_Poutou_2020_(cropped).png",
@@ -237,7 +241,7 @@ const candidates2022: { slug: string; fullName: string; party: CandidateParty; p
     fullName: "Nicolas DUPONT-AIGNAN",
     party: { name: "Debout la France", sourceUrl: "https://web.archive.org/web/20220410185557/https://www.debout-la-france.fr/actualite/discours-nda-candidat-la-presidentielle-de-2022", nuance: "DSV" },
     photo: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/1/13/Nicolas_Dupont-Aignan%2C_homme_politique_fran%C3%A7ais.jpg",
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Nicolas_Dupont-Aignan%2C_homme_politique_fran%C3%A7ais.jpg/250px-Nicolas_Dupont-Aignan%2C_homme_politique_fran%C3%A7ais.jpg",
       credit: "Debout la France",
       license: "CC BY-SA 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Nicolas_Dupont-Aignan,_homme_politique_fran%C3%A7ais.jpg",
