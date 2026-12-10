@@ -93,6 +93,7 @@
 | 2026-12-10 | Pas de nuance officielle des candidats à la présidentielle (fichier des résultats 2022 du ministère de l'Intérieur sans colonne nuance ; circulaires de nuances seulement pour les autres élections) | Constat (tâche arrêtée) |
 | 2026-12-10 | Couleur des candidats, option C : candidat → parti (une source par candidat) → famille → couleur (gauche et extrême gauche rouge, écologistes vert, centre orange, droite bleu, extrême droite bleu marine, sans parti gris), mention « Classement indicatif de l'Observatoire » ; tâche suivante | Décision de Pablo |
 | 2026-12-10 | Photos des candidats : Wikimedia Commons uniquement, licence libre vérifiée, auteur et licence affichés sous chaque photo, initiales si pas de photo ; Candidate.`photoSourceUrl` ajouté (migration `20261210154001_candidate_photo_source`) ; 12 photos 2022 dans le seed (image principale Wikidata P18, licences CC BY / CC BY-SA / CC0 / domaine public vérifiées, revue Flickr validée sur l'original des recadrages) ; seed lancé deux fois | Décision de Pablo |
+| 2026-12-10 | Photos des candidats : image principale Wikidata (P18) conservée, remplacement au cas par cas si besoin | Décision de Pablo |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** aucune. Étape 5/9 du plan parrainages faite le 2026-12-10. **Prochaine tâche : étape 6, écran Parrainages** (`cahier-des-charges/etude-parrainages.md` §7).
@@ -123,6 +124,7 @@
 - **Avant toute mise en production :** contrôle `npm audit` obligatoire (vulnérabilités connues au 2026-12-09 : postcss via next 15.5.29 ; effect via @prisma/config / prisma 7.10.1).
 
 ## 4. Points ouverts
+- Couleurs des candidats 2022 (tâche arrêtée le 10/12/2026) : (1) source du parti par candidat : les déclarations officielles CNCCEP 2022 ne nomment un parti que pour Dupont-Aignan (Debout la France) et Mélenchon (Union populaire), et seulement dans la biographie ; (2) rattachements parti → famille discutables : Mélenchon / LFI (gauche ou extrême gauche), Dupont-Aignan / DLF (droite ou extrême droite), Lassalle / Résistons ! (sans étiquette, centre ou autre), Macron / LREM (centre ou droite), Le Pen / RN et Zemmour / Reconquête (extrême droite, classement contesté par ces partis).
 - Parrainages : « Bors-de-Baignes » sans rattachement officiel (inseeCode vide sauf décision) ; limite « Saint-Martin / Saint-Barthélémy » (libellé commun de la source). Détail : `cahier-des-charges/etude-parrainages.md` §4 et §8.
 - PWA : technique des notifications push non choisie (service worker, abonnements, stockage des abonnements : aucune table prévue au schéma), place du push parmi les canaux d'alerte (cahier §2 : email puis Slack/webhook).
 - Évolutions de la maquette v2 à trancher : voir `cahier-des-charges/evolutions-v2.md` §4 (condamnations : avis d'avocat avant ouverture ; financement 2027 publié après l'élection ; position gauche-droite éditoriale ; titre IA et Claude Haiku ; sondages flash).
