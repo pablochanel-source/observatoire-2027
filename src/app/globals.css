@@ -8,6 +8,8 @@
   --mute: light-dark(#5b6070, #a2a7b5);
   --line: light-dark(#e3e5ea, #2a2d36);
   --soft: light-dark(#eef0f4, #23262f);
+  /* Gris plus clair que --mute (jauge secondaire) ; contraste >= 3:1 sur --soft et --bg (WCAG 1.4.11) */
+  --faint: light-dark(#7c8190, #cdd0d9);
   --red: #d6202f;
   --blue: light-dark(#1f3fbf, #8197ff);
 }

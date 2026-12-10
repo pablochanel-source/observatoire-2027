@@ -82,7 +82,7 @@ export function EndorsementCard({ row, status, familyNoticeId }: Props) {
           label="Départements ou collectivités"
           value={quota.groups}
           goal={ENDORSEMENT_RULES.minGroups}
-          color="var(--mute)"
+          color="var(--faint)"
         />
         <p className="text-sm text-mute">
           {numberFr.format(quota.total)} présentations publiées ;{" "}
