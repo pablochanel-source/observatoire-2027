@@ -137,29 +137,48 @@ model VerificationToken {
   @@id([identifier, token])
 }
 
+/// Famille politique : classement indicatif de l'Observatoire (choix éditorial, src/lib/political-families.ts)
+enum PoliticalFamily {
+  EXTREME_GAUCHE
+  GAUCHE
+  ECOLOGISTE
+  CENTRE
+  DROITE
+  EXTREME_DROITE
+  SANS_ETIQUETTE
+}
+
 model Candidate {
-  id               String          @id @default(cuid())
-  electionId       String
-  slug             String
-  fullName         String
-  party            String?
-  currentRole      String?
-  bio              String?
-  photoUrl         String?
-  birthDate        DateTime?       @db.Date
+  id                       String           @id @default(cuid())
+  electionId               String
+  slug                     String
+  fullName                 String
+  /// Parti qui a présenté ou soutenu la candidature
+  party                    String?
+  /// Site officiel du parti ou communiqué d'investiture (archive web.archive.org si la page a disparu)
+  partySourceUrl           String?
+  /// Nuance officielle du ministère de l'Intérieur (grille des législatives 2022 pour les candidats 2022) ; vide si le parti n'y figure pas
+  politicalNuance          String?
+  politicalNuanceSourceUrl String?
+  /// Classement indicatif de l'Observatoire, déduit de la nuance (src/lib/political-families.ts)
+  politicalFamily          PoliticalFamily?
+  currentRole              String?
+  bio                      String?
+  photoUrl                 String?
+  birthDate                DateTime?        @db.Date
   /// Auteur de la photo, tel qu'indiqué sur la page Wikimedia Commons du fichier
-  photoCredit      String?
+  photoCredit              String?
   /// Licence libre vérifiée sur la page du fichier (CC BY, CC BY-SA, CC0 ou domaine public)
-  photoLicense     String?
+  photoLicense             String?
   /// Page Wikimedia Commons du fichier
-  photoSourceUrl   String?
+  photoSourceUrl           String?
   /// -1 (gauche) à +1 (droite)
-  spectrumPosition Decimal?        @db.Decimal(3, 2)
-  spectrumSource   String?
-  status           CandidateStatus
-  sourceUrl        String
-  publishedAt      DateTime
-  collectedAt      DateTime        @default(now())
+  spectrumPosition         Decimal?         @db.Decimal(3, 2)
+  spectrumSource           String?
+  status                   CandidateStatus
+  sourceUrl                String
+  publishedAt              DateTime
+  collectedAt              DateTime         @default(now())
 
   election             Election            @relation(fields: [electionId], references: [id])
   pollScores           PollScore[]

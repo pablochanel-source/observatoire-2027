@@ -8,6 +8,7 @@ import {
   PrismaClient,
   type Prisma,
 } from "../src/generated/prisma/client";
+import { familyFromNuance } from "../src/lib/political-families";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -95,10 +96,25 @@ type CandidatePhoto = {
 
 // Photos : image principale Wikidata (P18, rang « préféré » sinon la première), licence vérifiée une par une
 // sur la page Commons le 10/12/2026 ; pour un recadrage, revue de licence Flickr (FlickreviewR) validée sur l'original.
-const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | null }[] = [
+type CandidateParty = {
+  /** Parti qui a présenté ou soutenu la candidature */
+  name: string;
+  /** Site officiel du parti ou communiqué, archive web.archive.org ; null si aucune page archivée lisible ne le confirme */
+  sourceUrl: string | null;
+  /** Nuance de la grille officielle des législatives 2022 (annexe 1) ; null si le parti n'y figure pas */
+  nuance: string | null;
+};
+
+// Grille officielle des nuances des législatives 2022 : circulaire du ministère de l'Intérieur NOR INTA2214249C du 13/05/2022,
+// annexe 1 (nuance attribuée à chaque parti). Copie PDF signée hébergée par le cabinet Landot : les pages Légifrance
+// (circulaire/id/45330 à 45335) ne sont pas lisibles par les outils, ni dans leur archive web (rendu JavaScript).
+const NUANCE_GRID_2022_URL = "https://blog.landot-avocats.net/wp-content/uploads/2022/05/circulaire-nuancage-legis-2022-v2.pdf";
+
+const candidates2022: { slug: string; fullName: string; party: CandidateParty; photo: CandidatePhoto | null }[] = [
   {
     slug: "nathalie-arthaud",
     fullName: "Nathalie ARTHAUD",
+    party: { name: "Lutte ouvrière", sourceUrl: "https://web.archive.org/web/20220320055235/https://www.lutte-ouvriere.org/", nuance: "DXG" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/6/6b/Nathalie_Arthaud_%28LO%29_19-05-2024.jpg",
       credit: "Kokluts",
@@ -109,6 +125,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "fabien-roussel",
     fullName: "Fabien ROUSSEL",
+    party: { name: "Parti communiste français", sourceUrl: "https://web.archive.org/web/20210516115934/https://www.pcf.fr/le_pcf_propose_la_candidature_de_fabien_roussel_l_lection_pr_sidentielle_de_2022", nuance: "COM" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/a/ae/Roussel_Fabien_1.jpg",
       credit: "Zouhair NAKARA",
@@ -119,6 +136,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "emmanuel-macron",
     fullName: "Emmanuel MACRON",
+    party: { name: "La République en marche", sourceUrl: "https://web.archive.org/web/20220411174925/https://en-marche.fr/articles/actualites/lettre-macron-francais", nuance: "ENS" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/3/3c/Emmanuel_Macron_2025_%28cropped%29.jpg",
       credit: "Nebojša Tejić",
@@ -129,6 +147,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "jean-lassalle",
     fullName: "Jean LASSALLE",
+    party: { name: "Résistons !", sourceUrl: null, nuance: null },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/1/1f/Jean_Lassalle_03_%28cropped%29.jpg",
       credit: "Antoine Lamielle",
@@ -139,6 +158,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "marine-le-pen",
     fullName: "Marine LE PEN",
+    party: { name: "Rassemblement national", sourceUrl: "https://web.archive.org/web/20220122075423/https://rassemblementnational.fr/agenda/declaration-du-louvre-lancement-de-campagne-presidentielle-de-marine-le-pen/", nuance: "RN" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/8/81/Marine_Le_Pen_2025_%28cropped%29.jpg",
       credit: "Vox España",
@@ -149,6 +169,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "eric-zemmour",
     fullName: "Éric ZEMMOUR",
+    party: { name: "Reconquête !", sourceUrl: "https://web.archive.org/web/20211205152454/https://www.parti-reconquete.fr/", nuance: "REC" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/8/8c/Portrait_d%27%C3%89ric_Zemmour%2C_avril_2022.jpg",
       credit: "Anh De France",
@@ -159,6 +180,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "jean-luc-melenchon",
     fullName: "Jean-Luc MÉLENCHON",
+    party: { name: "La France insoumise", sourceUrl: "https://web.archive.org/web/20220315114136/https://lafranceinsoumise.fr/", nuance: "FI" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/3/3e/Jean_Luc_M%C3%A9lenchon_en_mai_2026-_55261894422_%28cropped%29.jpg",
       credit: "jlm2017.fr",
@@ -169,6 +191,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "anne-hidalgo",
     fullName: "Anne HIDALGO",
+    party: { name: "Parti socialiste", sourceUrl: "https://web.archive.org/web/20220113152419/https://www.parti-socialiste.fr/le_programme_anne_hidalgo", nuance: "SOC" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/1/1f/%28Anne_Hidalgo%29_2020._Jacques_Paquier._P%C3%A9cresse_-_Ollier_-_Hidalgo_%28cropped%29.jpg",
       credit: "Jacques Paquier",
@@ -179,6 +202,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "yannick-jadot",
     fullName: "Yannick JADOT",
+    party: { name: "Europe Écologie Les Verts", sourceUrl: "https://web.archive.org/web/20220313171003/https://www.eelv.fr/", nuance: "ECO" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/d/d0/Yannick_Jadot%2C_2014_%28cropped%29.jpg",
       credit: "greensefa",
@@ -189,6 +213,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "valerie-pecresse",
     fullName: "Valérie PÉCRESSE",
+    party: { name: "Les Républicains", sourceUrl: null, nuance: "LR" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/1/17/Val%C3%A9rie_P%C3%A9cresse_at_a_2024_Paralympic_Games_media_conference_in_2024_3_%28cropped%29.jpg",
       credit: "Gail Leenstra",
@@ -199,6 +224,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "philippe-poutou",
     fullName: "Philippe POUTOU",
+    party: { name: "Nouveau Parti anticapitaliste", sourceUrl: "https://web.archive.org/web/20210927154924/http://www.npa2009.org/", nuance: "DXG" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/1/14/Philippe_Poutou_2020_%28cropped%29.png",
       credit: "Patrice CALATAYU from Bordeaux, France",
@@ -209,6 +235,7 @@ const candidates2022: { slug: string; fullName: string; photo: CandidatePhoto | 
   {
     slug: "nicolas-dupont-aignan",
     fullName: "Nicolas DUPONT-AIGNAN",
+    party: { name: "Debout la France", sourceUrl: "https://web.archive.org/web/20220410185557/https://www.debout-la-france.fr/actualite/discours-nda-candidat-la-presidentielle-de-2022", nuance: "DSV" },
     photo: {
       url: "https://upload.wikimedia.org/wikipedia/commons/1/13/Nicolas_Dupont-Aignan%2C_homme_politique_fran%C3%A7ais.jpg",
       credit: "Debout la France",
@@ -235,6 +262,11 @@ async function main() {
   for (const candidate of candidates2022) {
     const data = {
       fullName: candidate.fullName,
+      party: candidate.party.name,
+      partySourceUrl: candidate.party.sourceUrl,
+      politicalNuance: candidate.party.nuance,
+      politicalNuanceSourceUrl: candidate.party.nuance === null ? null : NUANCE_GRID_2022_URL,
+      politicalFamily: familyFromNuance(candidate.party.nuance),
       photoUrl: candidate.photo?.url ?? null,
       photoCredit: candidate.photo?.credit ?? null,
       photoLicense: candidate.photo?.license ?? null,
