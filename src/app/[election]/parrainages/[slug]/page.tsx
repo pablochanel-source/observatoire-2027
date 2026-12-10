@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EndorsementCard } from "@/components/endorsement-card";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
-import { FULL_AXIS, ShareAxisLabels, ShareBar, shareAxis } from "@/components/share-axis";
+import { FULL_AXIS, ShareBar, shareAxis } from "@/components/share-axis";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
 import {
   ENDORSEMENTS_PAGE_SIZE,
@@ -54,8 +54,8 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
     const ratio = total > 0 ? count / total : 0;
     return ratio > 0 && ratio < 0.0005 ? `< ${percentFr.format(0.001)}` : percentFr.format(ratio);
   };
-  // Barres de parti : axe de 0 au premier palier rond au-dessus de la plus grande part ; barre grise : axe de 0 à 100 %
-  // (décision du 10/12/2026, src/components/share-axis.tsx).
+  // Barres de parti : axe de 0 au premier palier rond au-dessus de la plus grande part ; barre grise : axe de 0 à 100 % ;
+  // aucune graduation affichée (décisions du 10/12/2026 et du 11/12/2026, src/components/share-axis.tsx).
   const ratio = (count: number) => (total > 0 ? count / total : 0);
   const partyAxis = shareAxis(Math.max(0, ...byParty.map((p) => ratio(p.count))));
   const basePath = `/${election.slug}/parrainages/${row.candidate.slug}`;
@@ -111,28 +111,24 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
             2021). Regroupement par parti et couleurs : {POLITICAL_FAMILY_NOTICE}.
           </p>
           {total > 0 ? (
-            <>
-              <ShareAxisLabels scale={partyAxis} />
-              <ul className="flex flex-col gap-2.5">
-                {byParty.map(({ party, family, count }) => (
-                  <li key={party}>
-                    <p className="flex items-baseline justify-between gap-3 text-sm">
-                      <span>{party}</span>
-                      <span className="shrink-0 tabular-nums">
-                        <strong>{numberFr.format(count)}</strong> <span className="text-mute">· {share(count)}</span>
-                      </span>
-                    </p>
-                    <ShareBar share={ratio(count)} scale={partyAxis} color={familyColor(family)} />
-                  </li>
-                ))}
-              </ul>
-            </>
+            <ul className="flex flex-col gap-2.5">
+              {byParty.map(({ party, family, count }) => (
+                <li key={party}>
+                  <p className="flex items-baseline justify-between gap-3 text-sm">
+                    <span>{party}</span>
+                    <span className="shrink-0 tabular-nums">
+                      <strong>{numberFr.format(count)}</strong> <span className="text-mute">· {share(count)}</span>
+                    </span>
+                  </p>
+                  <ShareBar share={ratio(count)} axisMax={partyAxis} color={familyColor(family)} />
+                </li>
+              ))}
+            </ul>
           ) : (
             <p className="text-sm text-mute">Aucune présentation enregistrée pour ce candidat.</p>
           )}
           {total > 0 ? (
             <div className="mt-5 border-t border-line pt-4">
-              <ShareAxisLabels scale={FULL_AXIS} />
               <p className="flex items-baseline justify-between gap-3 text-sm">
                 <span>{NO_NUANCE_LABEL}</span>
                 <span className="shrink-0 tabular-nums">
@@ -140,7 +136,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                   <span className="text-mute">· {share(noNuance.count)}</span>
                 </span>
               </p>
-              <ShareBar share={ratio(noNuance.count)} scale={FULL_AXIS} color="var(--faint)" />
+              <ShareBar share={ratio(noNuance.count)} axisMax={FULL_AXIS} color="var(--faint)" />
               <ul className="mt-1.5 flex flex-col gap-0.5 border-l-2 border-line pl-3 text-[13px] text-mute">
                 {noNuance.parts.map(({ part, count }) => (
                   <li key={part} className="flex items-baseline justify-between gap-3">

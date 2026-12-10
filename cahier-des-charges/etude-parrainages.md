@@ -90,7 +90,7 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 | Candidats 2022 | Décision CC n° 2022-187 PDR | Vérifiée |
 | Communes 2022 | INSEE, COG 2022 (`cog_ensemble_2022_csv.zip`, fichiers `commune_2022.csv`, `departement_2022.csv`, `comer_2022.csv`, `com_comer_2022.csv`) | Téléchargé, testé |
 | Coordonnées | API Géo (geo.api.gouv.fr, `centre`) ou IGN Admin Express | API testée (communes actuelles) |
-| GeoJSON des départements (carte) | Source officielle à choisir (IGN Admin Express) | Non vérifiée |
+| GeoJSON des départements (carte) | IGN ADMIN EXPRESS COG CARTO, dernière édition, service WFS data.geopf.fr (Licence ouverte 2.0) | Vérifiée le 10/12/2026 : 101 départements, sans les collectivités d'outre-mer |
 | Codes postaux | Base officielle des codes postaux (La Poste, data.gouv.fr) | Non vérifiée |
 | Population | INSEE, populations légales | Non vérifiée |
 | Maire et nuance | RNE ; nuances 2020 : ministère de l'Intérieur | Non vérifiée |
@@ -150,7 +150,7 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
    - Décision n° 2022-187 PDR : les 12 noms de l'article 1er (lus sur la page du Conseil constitutionnel) = les 12 `Candidate.fullName` en base, tous qualifiés ; la décision ne publie aucun total de présentations.
 6. ~~Écran Parrainages : jauges 500 signatures, 30 départements ou collectivités, plafond 50, calcul côté serveur selon les règles de rattachement du §3 ; chaque jauge porte une pastille « i » (règle en une phrase + lien vers la loi n° 62-1292), première construction de cette pastille, texte des règles stocké en un seul endroit du code.~~ → fait le 10/12/2026 : `/[election]/parrainages` ; règles, phrases et calcul (`computeEndorsementQuota`, partagé avec le script de contrôle) dans `src/lib/endorsement-rules.ts` ; pastilles « i » sur le bloc des 3 règles en tête de page (`src/components/info-dot.tsx`).
 7. ~~Page de parrainages d'un candidat : liste et répartition par mandat~~ → fait le 10/12/2026 (choix : §6, décisions 10 et 11) : `/[election]/parrainages/[slug]` (404 si slug inconnu pour l'élection) ; données : migration `20261210211932_endorsement_person_name` (lastName, firstName, facultatifs), import relancé deux fois, `src/lib/departments.ts` (libellés INSEE COG 2022 et ordre d'affichage) ; regroupement des mandats `src/lib/endorsement-roles.ts` (28 libellés → 17 groupes) ; calcul côté serveur `getCandidateEndorsementPage` (`src/lib/endorsements.ts`). Contrôle : somme de la répartition par mandat = total pour les 12 candidats ; `controle-parrainages-2022.ts` sans écart.
-8. Carte des départements (SVG depuis GeoJSON officiel) ; points par commune plus tard.
+8. Carte des départements (SVG depuis GeoJSON officiel) ; points par commune plus tard. Choix du 11/12/2026 : fond IGN ADMIN EXPRESS COG CARTO, dernière édition (Licence ouverte 2.0, date de l'édition citée) ; simplification Douglas-Peucker dans un script du projet, sans librairie, SVG d'environ 100 à 200 Ko ; Lambert-93 pour la métropole, encarts d'outre-mer en coordonnées géographiques corrigées de la latitude ; script relançable qui écrit les tracés dans un fichier TypeScript du dépôt (source et date incluses), aucun appel réseau à l'affichage ; 975, 977/978, 986, 987, 988 (absents du fond) listés en texte avec Français de l'étranger et Parlement européen ; 5 classes fixes 1-9, 10-19, 20-34, 35-49, 50 et plus, 0 en gris clair.
 9. Branchement 2027 : collecte automatique (Vercel Cron) dès la publication du jeu de données 2027 ; format à revérifier.
 
 ## 8. Points ouverts
