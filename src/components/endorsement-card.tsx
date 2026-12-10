@@ -37,14 +37,13 @@ export function EndorsementCard({ row, status, familyNoticeId }: Props) {
   const color = family ? familyColor(family) : "var(--mute)";
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-line border-l-4 p-4" style={{ borderLeftColor: color }}>
+    <li className="flex flex-col gap-3 rounded-xl border border-line p-4">
       <CandidatePhotoBlock
         fullName={candidate.fullName}
         photoUrl={candidate.photoUrl}
         photoCredit={candidate.photoCredit}
         photoLicense={candidate.photoLicense}
         photoSourceUrl={candidate.photoSourceUrl}
-        color={color}
       >
         <div className="min-w-0">
           <h3 className="font-display text-[19px] font-bold leading-tight">{candidate.fullName}</h3>
@@ -52,7 +51,7 @@ export function EndorsementCard({ row, status, familyNoticeId }: Props) {
           {family ? (
             <p className="mt-0.5 flex items-center gap-1.5 text-sm font-medium" aria-describedby={familyNoticeId}>
               <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: color }} />
-              <span style={{ color }}>{FAMILY_STYLES[family].label}</span>
+              <span className="text-mute">{FAMILY_STYLES[family].label}</span>
             </p>
           ) : null}
         </div>
@@ -83,7 +82,7 @@ export function EndorsementCard({ row, status, familyNoticeId }: Props) {
           label="Départements ou collectivités"
           value={quota.groups}
           goal={ENDORSEMENT_RULES.minGroups}
-          color={color}
+          color="var(--mute)"
         />
         <p className="text-sm text-mute">
           {numberFr.format(quota.total)} présentations publiées ;{" "}

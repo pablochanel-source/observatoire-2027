@@ -1,20 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EndorsementCard } from "@/components/endorsement-card";
+import { FamilyFilter } from "@/components/family-filter";
 import { InfoDot } from "@/components/info-dot";
 import { CandidateStatus, ElectionStatus } from "@/generated/prisma/client";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
 import { ENDORSEMENT_LAW_SOURCE, ENDORSEMENT_RULE_INFOS } from "@/lib/endorsement-rules";
+import { getEndorsementSummary, type CandidateEndorsements } from "@/lib/endorsements";
 import {
-  ENDORSEMENT_SORT_FAMILY_VALUE,
-  ENDORSEMENT_SORT_PARAM,
-  getEndorsementSummary,
-  parseEndorsementSort,
-  type CandidateEndorsements,
-  type EndorsementSort,
-} from "@/lib/endorsements";
-import { POLITICAL_FAMILY_NOTICE } from "@/lib/political-families";
+  FAMILY_FILTER_PARAM,
+  POLITICAL_FAMILY_NOTICE,
+  parseFamilyFilter,
+} from "@/lib/political-families";
 
 type Props = {
   params: Promise<{ election: string }>;
@@ -45,48 +42,23 @@ function statusLabel(electionStatus: ElectionStatus, row: CandidateEndorsements)
   return row.quota.qualified ? { label: "Qualifié à ce stade", href: null } : null;
 }
 
-const SORT_OPTIONS: { sort: EndorsementSort; label: string; query: string }[] = [
-  { sort: "PARRAINAGES", label: "Par parrainages", query: "" },
-  { sort: "FAMILLE", label: "Par famille politique", query: `?${ENDORSEMENT_SORT_PARAM}=${ENDORSEMENT_SORT_FAMILY_VALUE}` },
-];
-
-/** Sélecteur de tri : liens (tri dans l'adresse, partageable), l'option active est annoncée par aria-current. */
-function SortSelector({ basePath, current }: { basePath: string; current: EndorsementSort }) {
-  return (
-    <nav aria-label="Trier les candidats" className="mb-4">
-      <ul className="inline-flex flex-wrap gap-1 rounded-xl bg-soft p-1">
-        {SORT_OPTIONS.map((option) => {
-          const active = option.sort === current;
-          return (
-            <li key={option.sort}>
-              <Link
-                href={`${basePath}${option.query}`}
-                scroll={false}
-                aria-current={active ? "true" : undefined}
-                className={`block rounded-lg px-3 py-2 text-sm font-medium no-underline transition-colors duration-150 ${
-                  active ? "bg-bg text-ink shadow-sm" : "text-mute hover:text-ink"
-                }`}
-              >
-                {option.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
-
 export default async function EndorsementsPage({ params, searchParams }: Props) {
   const { election: slug } = await params;
-  const sort = parseEndorsementSort((await searchParams)[ENDORSEMENT_SORT_PARAM]);
+  const familyFilter = parseFamilyFilter((await searchParams)[FAMILY_FILTER_PARAM]);
   const election = await getElectionBySlug(slug);
 
   if (!election) {
     notFound();
   }
 
-  const summary = await getEndorsementSummary(election.id, sort);
+  const summary = await getEndorsementSummary(election.id);
+  // Filtre appliqué à la liste seulement : les totaux d'en-tête restent ceux de la publication complète.
+  const shown =
+    familyFilter.length === 0
+      ? summary.candidates
+      : summary.candidates.filter(
+          (row) => row.candidate.politicalFamily !== null && familyFilter.includes(row.candidate.politicalFamily),
+        );
   const hasData = summary.publication !== null || summary.candidatesTotal > 0;
 
   return (
@@ -96,7 +68,7 @@ export default async function EndorsementsPage({ params, searchParams }: Props) 
         <p className="mb-6 text-sm text-mute">
           Publication du Conseil constitutionnel du {formatPublishedAt(summary.publication.publishedAt)} :{" "}
           {numberFr.format(summary.publication.totalCount)} présentations publiées, dont{" "}
-          {numberFr.format(summary.candidatesTotal)} pour les {summary.candidates.length} candidats ci-dessous. Source :{" "}
+          {numberFr.format(summary.candidatesTotal)} pour les {summary.candidates.length} candidats. Source :{" "}
           <a href={summary.publication.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
             {new URL(summary.publication.sourceUrl).hostname}
             <span className="sr-only"> (nouvel onglet)</span>
@@ -133,9 +105,15 @@ export default async function EndorsementsPage({ params, searchParams }: Props) 
           <p id={FAMILY_NOTICE_ID} className="mb-4 text-sm text-mute">
             Couleurs et familles politiques : {POLITICAL_FAMILY_NOTICE}.
           </p>
-          <SortSelector basePath={`/${election.slug}/parrainages`} current={sort} />
+          <FamilyFilter basePath={`/${election.slug}/parrainages`} selected={familyFilter} />
+          {/* Zone toujours présente pour que les lecteurs d'écran annoncent le nombre affiché quand le filtre change. */}
+          <p role="status" className="mb-4 text-sm text-mute empty:hidden">
+            {familyFilter.length > 0
+              ? `${shown.length} candidat${shown.length > 1 ? "s" : ""} affiché${shown.length > 1 ? "s" : ""} sur ${summary.candidates.length}`
+              : null}
+          </p>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-4">
-            {summary.candidates.map((row) => (
+            {shown.map((row) => (
               <EndorsementCard
                 key={row.candidate.id}
                 row={row}

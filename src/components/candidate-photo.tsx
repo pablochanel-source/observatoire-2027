@@ -19,8 +19,6 @@ type Props = {
   photoLicense: string | null;
   /** Page Wikimedia Commons du fichier */
   photoSourceUrl: string | null;
-  /** Couleur du cercle des initiales */
-  color: string;
   /** Bloc affiché à droite de la photo (nom, parti, famille) */
   children: React.ReactNode;
 };
@@ -29,7 +27,7 @@ type Props = {
  * Photo ronde de 64 px avec son crédit (auteur, licence, lien Commons) dessous ; s'il n'y a pas de photo ou si elle ne
  * charge pas : initiales dans un cercle et aucun crédit (cahier §2 et §4).
  */
-export function CandidatePhotoBlock({ fullName, photoUrl, photoCredit, photoLicense, photoSourceUrl, color, children }: Props) {
+export function CandidatePhotoBlock({ fullName, photoUrl, photoCredit, photoLicense, photoSourceUrl, children }: Props) {
   const [failed, setFailed] = useState(false);
   const showPhoto = photoUrl !== null && !failed;
 
@@ -51,8 +49,7 @@ export function CandidatePhotoBlock({ fullName, photoUrl, photoCredit, photoLice
         ) : (
           <span
             aria-hidden="true"
-            className="flex size-16 flex-none items-center justify-center rounded-full font-display text-xl font-bold text-bg"
-            style={{ background: color }}
+            className="flex size-16 flex-none items-center justify-center rounded-full bg-soft font-display text-xl font-bold text-mute"
           >
             {initials(fullName)}
           </span>

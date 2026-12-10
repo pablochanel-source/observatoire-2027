@@ -1,22 +1,6 @@
 import prisma from "@/lib/db";
 import { computeEndorsementQuota, type EndorsementQuota } from "@/lib/endorsement-rules";
-import { familyRank } from "@/lib/political-families";
 import type { Candidate, EndorsementPublication } from "@/generated/prisma/client";
-
-/**
- * Tri des candidats de l'écran Parrainages, lu dans l'adresse (?tri=famille) :
- * PARRAINAGES (défaut) = présentations retenues décroissantes ;
- * FAMILLE = ordre de FAMILY_ORDER, puis présentations retenues décroissantes dans une famille.
- */
-export type EndorsementSort = "PARRAINAGES" | "FAMILLE";
-
-/** Paramètre d'adresse et sa valeur pour le tri par famille ; toute autre valeur donne le tri par défaut. */
-export const ENDORSEMENT_SORT_PARAM = "tri";
-export const ENDORSEMENT_SORT_FAMILY_VALUE = "famille";
-
-export function parseEndorsementSort(value: string | string[] | undefined): EndorsementSort {
-  return value === ENDORSEMENT_SORT_FAMILY_VALUE ? "FAMILLE" : "PARRAINAGES";
-}
 
 export type CandidateEndorsements = {
   candidate: Pick<
@@ -41,12 +25,12 @@ export type EndorsementSummary = {
   publication: EndorsementPublication | null;
   /** Somme des présentations des candidats affichés */
   candidatesTotal: number;
-  /** Candidats triés selon EndorsementSort ; à égalité, par nom */
+  /** Tous les candidats, triés par présentations retenues décroissantes, puis par nom */
   candidates: CandidateEndorsements[];
 };
 
 /** Jauges de chaque candidat, calculées côté serveur par groupe quotaGroup (loi n° 62-1292, art. 3, I). */
-export async function getEndorsementSummary(electionId: string, sort: EndorsementSort): Promise<EndorsementSummary> {
+export async function getEndorsementSummary(electionId: string): Promise<EndorsementSummary> {
   const [publication, candidates, groups] = await Promise.all([
     prisma.endorsementPublication.findFirst({
       where: { electionId },
@@ -86,7 +70,6 @@ export async function getEndorsementSummary(electionId: string, sort: Endorsemen
     .map((candidate) => ({ candidate, quota: computeEndorsementQuota(countsByCandidate.get(candidate.id) ?? []) }))
     .sort(
       (a, b) =>
-        (sort === "FAMILLE" ? familyRank(a.candidate.politicalFamily) - familyRank(b.candidate.politicalFamily) : 0) ||
         b.quota.retained - a.quota.retained ||
         a.candidate.fullName.localeCompare(b.candidate.fullName, "fr"),
     );

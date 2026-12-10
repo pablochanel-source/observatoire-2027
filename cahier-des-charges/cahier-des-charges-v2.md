@@ -48,7 +48,9 @@ Règles officielles expliquées : tout chiffre ou indicateur soumis à une règl
 - Pas de lien vers la page d'un candidat tant qu'elle n'existe pas.
 - Trois pastilles « i » sur le bloc des 3 règles en tête de page.
 - Mention « Classement indicatif de l'Observatoire » affichée une seule fois au-dessus des cartes ; plafond de 50 présenté en texte.
-- Tri des candidats, sélecteur à deux choix en haut de la liste : « Par parrainages » (défaut, présentations retenues décroissantes) et « Par famille politique » (extrême gauche, gauche, écologistes, centre, droite, extrême droite, sans étiquette, puis présentations retenues décroissantes dans une famille). Choix dans l'adresse (`?tri=famille`), lu côté serveur, partageable ; valeur inconnue = tri par défaut ; ordre des familles défini dans `src/lib/political-families.ts` ; accessible au clavier, état actif annoncé.
+- Tri unique des candidats : présentations retenues décroissantes.
+- Filtre par famille politique : rangée de boutons « Tous », « Extrême gauche », « Gauche », « Écologistes », « Centre », « Droite », « Extrême droite », « Sans étiquette » ; sélection multiple ; « Tous » = aucun filtre. Choix dans l'adresse (`?famille=gauche,ecologiste`), lu côté serveur, partageable, valeurs inconnues ignorées ; boutons accessibles au clavier, état actif annoncé (`aria-pressed`) ; libellés et ordre dans `src/lib/political-families.ts`. Les jauges et les totaux d'en-tête restent ceux de la publication complète ; mention « X candidats affichés sur 12 » quand un filtre est actif.
+- Couleurs discrètes : cartes neutres, sans bordure ni fond colorés ; la couleur de famille apparaît seulement sur une petite pastille à côté du nom (avec le libellé de la famille en texte) et sur la jauge des 500.
 
 **Priorité 2**
 - Temps de parole et d'antenne Arcom (distinction stricte, période d'équité puis d'égalité).

@@ -39,6 +39,10 @@ export function familyFromNuance(nuance: string | null): PoliticalFamily {
 
 type FamilyStyle = {
   label: string;
+  /** Libellé du bouton de filtre de l'écran Parrainages */
+  filterLabel: string;
+  /** Valeur dans l'adresse (?famille=gauche,ecologiste) */
+  slug: string;
   /** Couleur sur fond clair (#ffffff) : contraste ≥ 4,5:1 */
   light: string;
   /** Couleur sur fond sombre (#121318) : contraste ≥ 4,5:1 */
@@ -52,13 +56,13 @@ type FamilyStyle = {
  * droite 7,17 / 7,58 ; extrême droite 14,20 / 10,54 ; sans étiquette 6,27 / 7,71.
  */
 export const FAMILY_STYLES: Readonly<Record<PoliticalFamily, FamilyStyle>> = {
-  [PoliticalFamily.EXTREME_GAUCHE]: { label: "Extrême gauche", light: "#9b1c1c", dark: "#ff9a8f" },
-  [PoliticalFamily.GAUCHE]: { label: "Gauche", light: "#d0202f", dark: "#ff6f6f" },
-  [PoliticalFamily.ECOLOGISTE]: { label: "Écologiste", light: "#1a7a3c", dark: "#4fd08f" },
-  [PoliticalFamily.CENTRE]: { label: "Centre", light: "#b45309", dark: "#f6a13a" },
-  [PoliticalFamily.DROITE]: { label: "Droite", light: "#1f4fbf", dark: "#7fa3ff" },
-  [PoliticalFamily.EXTREME_DROITE]: { label: "Extrême droite", light: "#13285a", dark: "#b4c3ea" },
-  [PoliticalFamily.SANS_ETIQUETTE]: { label: "Sans étiquette", light: "#5b6070", dark: "#a2a7b5" },
+  [PoliticalFamily.EXTREME_GAUCHE]: { label: "Extrême gauche", filterLabel: "Extrême gauche", slug: "extreme-gauche", light: "#9b1c1c", dark: "#ff9a8f" },
+  [PoliticalFamily.GAUCHE]: { label: "Gauche", filterLabel: "Gauche", slug: "gauche", light: "#d0202f", dark: "#ff6f6f" },
+  [PoliticalFamily.ECOLOGISTE]: { label: "Écologiste", filterLabel: "Écologistes", slug: "ecologiste", light: "#1a7a3c", dark: "#4fd08f" },
+  [PoliticalFamily.CENTRE]: { label: "Centre", filterLabel: "Centre", slug: "centre", light: "#b45309", dark: "#f6a13a" },
+  [PoliticalFamily.DROITE]: { label: "Droite", filterLabel: "Droite", slug: "droite", light: "#1f4fbf", dark: "#7fa3ff" },
+  [PoliticalFamily.EXTREME_DROITE]: { label: "Extrême droite", filterLabel: "Extrême droite", slug: "extreme-droite", light: "#13285a", dark: "#b4c3ea" },
+  [PoliticalFamily.SANS_ETIQUETTE]: { label: "Sans étiquette", filterLabel: "Sans étiquette", slug: "sans-etiquette", light: "#5b6070", dark: "#a2a7b5" },
 };
 
 /** Valeur CSS de la couleur d'une famille, qui suit le thème clair ou sombre (color-scheme défini dans globals.css). */
@@ -68,7 +72,7 @@ export function familyColor(family: PoliticalFamily): string {
 }
 
 /**
- * Ordre d'affichage des familles (tri « Par famille politique » de l'écran Parrainages, décision de Pablo du 10/12/2026),
+ * Ordre d'affichage des familles (boutons du filtre de l'écran Parrainages, décision de Pablo du 10/12/2026),
  * de l'extrême gauche à l'extrême droite, puis sans étiquette.
  */
 export const FAMILY_ORDER: readonly PoliticalFamily[] = [
@@ -81,7 +85,21 @@ export const FAMILY_ORDER: readonly PoliticalFamily[] = [
   PoliticalFamily.SANS_ETIQUETTE,
 ];
 
-/** Rang d'une famille dans FAMILY_ORDER ; une famille vide passe après toutes les autres. */
-export function familyRank(family: PoliticalFamily | null): number {
-  return family === null ? FAMILY_ORDER.length : FAMILY_ORDER.indexOf(family);
+/** Paramètre d'adresse du filtre par famille de l'écran Parrainages. */
+export const FAMILY_FILTER_PARAM = "famille";
+
+/**
+ * Lit le filtre dans l'adresse (?famille=gauche,ecologiste) : valeurs séparées par des virgules, inconnues ignorées,
+ * résultat dans l'ordre de FAMILY_ORDER ; liste vide = aucun filtre (« Tous »).
+ */
+export function parseFamilyFilter(value: string | string[] | undefined): PoliticalFamily[] {
+  const slugs = new Set((Array.isArray(value) ? value.join(",") : (value ?? "")).split(",").map((v) => v.trim()));
+  return FAMILY_ORDER.filter((family) => slugs.has(FAMILY_STYLES[family].slug));
+}
+
+/** Valeur d'adresse d'une sélection de familles (ordre de FAMILY_ORDER). */
+export function familyFilterValue(families: readonly PoliticalFamily[]): string {
+  return FAMILY_ORDER.filter((family) => families.includes(family))
+    .map((family) => FAMILY_STYLES[family].slug)
+    .join(",");
 }
