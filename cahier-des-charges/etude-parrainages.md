@@ -104,6 +104,7 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
 7. Table `EndorsementPublication` (id, electionId, publishedAt, sourceUrl, totalCount, collectedAt), unicité (electionId, publishedAt).
 8. Endorsement : `quotaGroup` rempli à l'import selon l'art. 3, I de la loi n° 62-1292 ; index (electionId, candidateId, quotaGroup).
 9. « Bors-de-Baignes » : vérifier dans l'historique officiel des communes de l'INSEE, sans rien supposer (résultat au §4).
+10. Étape 7, page de parrainages d'un candidat (10/12/2026) : adresse `/[election]/parrainages/[slug]` (404 si slug inconnu pour l'élection) ; par élu : nom et prénom, mandat, circonscription ou commune, département, date de publication ; tri par département puis nom ; pages de 50 (`?page=`, côté serveur, valeur invalide = page 1) ; répartition par mandat regroupée au masculin (table explicite dans un seul fichier), barres en gris `--faint` ; en-tête = carte de l'écran Parrainages ; carte des communes et couleur de mairie reportées (étape 8) ; tout visible tant que l'authentification n'existe pas ; aucun filtre ; export CSV reporté avec le paywall ; lien « Voir ses N parrainages » sous les jauges de chaque carte de l'écran Parrainages.
 
 ## 7. Plan en 9 étapes
 
@@ -141,7 +142,7 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
    - Qualification (loi n° 62-1292, art. 3, I ; règle de calcul : présentations retenues = somme par `quotaGroup` de min(nombre, 50), cahier §2 « plafond 50 retenues ») : les 12 remplissent les 3 conditions (≥ 500 retenues, de 75 à 107 groupes ≥ 30). Le plafond limite les présentations retenues, pas les présentations reçues : 4 candidats dépassent 50 présentations reçues dans un groupe (Macron 987 : 110, Pécresse 77 : 105, Hidalgo 31 : 96, Jadot 69 : 70), sans effet sur la qualification (retenues après plafond : 2 009, 2 441, 1 339, 692).
    - Décision n° 2022-187 PDR : les 12 noms de l'article 1er (lus sur la page du Conseil constitutionnel) = les 12 `Candidate.fullName` en base, tous qualifiés ; la décision ne publie aucun total de présentations.
 6. ~~Écran Parrainages : jauges 500 signatures, 30 départements ou collectivités, plafond 50, calcul côté serveur selon les règles de rattachement du §3 ; chaque jauge porte une pastille « i » (règle en une phrase + lien vers la loi n° 62-1292), première construction de cette pastille, texte des règles stocké en un seul endroit du code.~~ → fait le 10/12/2026 : `/[election]/parrainages` ; règles, phrases et calcul (`computeEndorsementQuota`, partagé avec le script de contrôle) dans `src/lib/endorsement-rules.ts` ; pastilles « i » sur le bloc des 3 règles en tête de page (`src/components/info-dot.tsx`).
-7. Page de parrainages d'un candidat : liste et répartition par mandat.
+7. Page de parrainages d'un candidat : liste et répartition par mandat. Choix validés (§6, décision 10) ; arrêtée avant le code le 10/12/2026 : libellé du département, tri par nom de famille, circonscription vide et ordre des départements à trancher.
 8. Carte des départements (SVG depuis GeoJSON officiel) ; points par commune plus tard.
 9. Branchement 2027 : collecte automatique (Vercel Cron) dès la publication du jeu de données 2027 ; format à revérifier.
 
