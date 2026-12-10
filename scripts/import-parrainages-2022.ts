@@ -77,6 +77,20 @@ const MAYOR_ROLES = new Set([
   "Maire déléguée d'une commune associée ou d'une commune déléguée",
 ]);
 
+/**
+ * Correspondance explicite (décision de Pablo du 10/12/2026, option B) pour 3 communes de Nouvelle-Calédonie
+ * dont le libellé de la source diffère du COG 2022 (com_comer_2022.csv, codes vérifiés) ; clé « département|circonscription ».
+ * « Bors-de-Baignes » (Charente) n'a pas de rattachement officiel et reste sans inseeCode.
+ */
+const MUNICIPALITY_EXCEPTIONS: Record<string, string> = {
+  // COG : 98817 « Le Mont-Dore » (article inversé dans la source)
+  "988|Mont-Dore (Le)": "98817",
+  // COG : 98809 « L'Île-des-Pins » (article inversé dans la source)
+  "988|Île-des-Pins (L')": "98809",
+  // COG : 98802 « Bouloupari » (graphie « Boulouparis » dans la source)
+  "988|Boulouparis": "98802",
+};
+
 const BATCH_SIZE = 1000;
 
 type Row = Record<string, string>;
@@ -205,7 +219,7 @@ async function loadMunicipalityIndex() {
     const normKey = `${m.departmentCode}|${normalizeName(m.name)}`;
     normalized.set(normKey, [...(normalized.get(normKey) ?? []), m.inseeCode]);
   }
-  return { exact, normalized, count: municipalities.length };
+  return { exact, normalized, codes: new Set(municipalities.map((m) => m.inseeCode)), count: municipalities.length };
 }
 
 async function updateBatch(electionId: string, sourceUrl: string, batch: EndorsementInput[]): Promise<number> {
@@ -279,6 +293,7 @@ async function main() {
   const unknownLabels = new Set<string>();
   const unmatchedMunicipalities: string[] = [];
   let normalizedMatches = 0;
+  let exceptionMatches = 0;
   const countBySlug = new Map<string, number>();
   const endorsements: EndorsementInput[] = [];
 
@@ -307,12 +322,18 @@ async function main() {
 
     let inseeCode: string | null = null;
     if (MAYOR_ROLES.has(r["Mandat"]) && constituency && departmentCode) {
+      const exception = MUNICIPALITY_EXCEPTIONS[`${departmentCode}|${constituency}`];
       const exact = municipalities.exact.get(`${departmentCode}|${constituency}`) ?? [];
       const normalized = municipalities.normalized.get(`${departmentCode}|${normalizeName(constituency)}`) ?? [];
-      if (exact.length > 1 || (exact.length === 0 && normalized.length > 1)) {
+      if (exception) {
+        if (!municipalities.codes.has(exception)) {
+          throw new Error(`Code ${exception} de la table de correspondance absent de Municipality (COG 2022).`);
+        }
+        inseeCode = exception;
+        exceptionMatches++;
+      } else if (exact.length > 1 || (exact.length === 0 && normalized.length > 1)) {
         throw new Error(`Commune ambiguë dans le COG 2022 : ${constituency} (${label}).`);
-      }
-      if (exact.length === 1) {
+      } else if (exact.length === 1) {
         inseeCode = exact[0];
       } else if (normalized.length === 1) {
         inseeCode = normalized[0];
@@ -377,7 +398,7 @@ async function main() {
   }
   console.log(`Écriture : ${inserted} insérés, ${updated} mis à jour.`);
   console.log(
-    `Communes (COG 2022, ${municipalities.count} en base) : ${normalizedMatches} rattachées après normalisation, ${unmatchedMunicipalities.length} sans rattachement (inseeCode vide) :`,
+    `Communes (COG 2022, ${municipalities.count} en base) : ${normalizedMatches} rattachées après normalisation, ${exceptionMatches} par la table de correspondance, ${unmatchedMunicipalities.length} sans rattachement (inseeCode vide) :`,
   );
   for (const m of unmatchedMunicipalities) {
     console.log(`  ${m}`);
