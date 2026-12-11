@@ -23,3 +23,11 @@ export function ShareBar({ share, axisMax, color }: { share: number; axisMax: nu
     </div>
   );
 }
+
+const percentFr = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Part de `count` dans `total` en % à une décimale ; part non nulle qui s'arrondirait à 0,0 % : « < 0,1 % » (décision c du 10/12/2026). */
+export function formatShare(count: number, total: number): string {
+  const ratio = total > 0 ? count / total : 0;
+  return ratio > 0 && ratio < 0.0005 ? `< ${percentFr.format(0.001)}` : percentFr.format(ratio);
+}

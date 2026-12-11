@@ -1,12 +1,10 @@
-// Génère src/lib/department-map.ts : tracés SVG des 101 départements pour la carte des parrainages d'un candidat.
-// Décisions de Pablo du 11/12/2026 (étape 8, cahier-des-charges/etude-parrainages.md §7) :
-//   1B fond IGN ADMIN EXPRESS COG CARTO, dernière édition (Licence ouverte 2.0), date de l'édition citée ;
-//   2A simplification Douglas-Peucker écrite ici, sans librairie, fichier d'environ 100 à 200 Ko ;
-//   3A Lambert-93 (EPSG:2154, reprojection faite par le service de l'IGN) pour la métropole ; encarts d'outre-mer en
-//      coordonnées géographiques corrigées de la latitude (x = longitude × cos(latitude moyenne), y = −latitude) ;
-//   4A script relançable, tracés écrits dans un fichier TypeScript du dépôt : aucun appel réseau à l'affichage.
+// Génère les contours des 101 départements pour la carte MapLibre des parrainages d'un candidat :
+//   public/carte/departements.geojson (WGS84, propriétés code et nom) et src/lib/department-contours.ts (source et édition).
+// Décisions de Pablo du 11/12/2026 : fond IGN ADMIN EXPRESS COG CARTO, dernière édition (Licence ouverte 2.0), date de l'édition
+// citée (option A : catalogue de téléchargement de l'IGN) ; GeoJSON WGS84 servi en fichier statique (choix 3), aucun appel
+// réseau à l'affichage hors tuiles du fond. Simplification Douglas-Peucker écrite ici, sans librairie.
 // Usage : npx tsx scripts/generate-departments-map.ts
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const LAYER = "ADMINEXPRESS-COG-CARTO.LATEST:departement";
 const WFS = "https://data.geopf.fr/wfs/ows";
@@ -17,26 +15,26 @@ const CATALOGUE = "https://data.geopf.fr/telechargement/resource/ADMIN-EXPRESS-C
 // Page data.gouv.fr du jeu de données (API data.gouv.fr, champ page ; licence lov2 : Licence Ouverte / Open Licence 2.0).
 const DATASET_PAGE =
   "https://www.data.gouv.fr/datasets/admin-express-admin-express-cog-admin-express-cog-carto-admin-express-cog-carto-pe-admin-express-cog-carto-plus-pe";
-const OUTPUT = "src/lib/department-map.ts";
+const GEOJSON_PUBLIC_PATH = "/carte/departements.geojson";
+const GEOJSON_OUTPUT = `public${GEOJSON_PUBLIC_PATH}`;
+const SOURCE_OUTPUT = "src/lib/department-contours.ts";
 
-const OVERSEAS = ["971", "972", "973", "974", "976"] as const;
-/** Largeur du cadre de la métropole, en unités SVG ; tolérances en unités SVG. */
-const METRO_WIDTH = 1000;
-const INSET_SIZE = 100;
-const TOLERANCE = 0.6;
-/** Anneaux plus petits que cette aire (unités SVG²) retirés : îlots invisibles à l'écran. */
-const MIN_RING_AREA = 1.5;
+/** Tolérance de simplification en degrés (environ 500 m) et arrondi des coordonnées (4 décimales, environ 10 m). */
+const TOLERANCE = 0.005;
+const DECIMALS = 4;
+/** Anneaux plus petits que cette aire (degrés²) retirés : îlots invisibles aux zooms de la carte. */
+const MIN_RING_AREA = 0.00002;
 
 type Point = [number, number];
 type Ring = Point[];
 type Feature = { properties: { code_insee: string; nom_officiel: string }; geometry: { type: string; coordinates: unknown } };
 
-async function getFeatures(srs: string): Promise<Feature[]> {
-  const url = `${WFS}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=${LAYER}&OUTPUTFORMAT=application/json&SRSNAME=${srs}&COUNT=200`;
+async function getFeatures(): Promise<Feature[]> {
+  const url = `${WFS}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=${LAYER}&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326&COUNT=200`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`WFS IGN : HTTP ${response.status} pour ${srs}`);
+  if (!response.ok) throw new Error(`WFS IGN : HTTP ${response.status}`);
   const json = (await response.json()) as { features: Feature[] };
-  if (json.features.length !== 101) throw new Error(`WFS IGN : ${json.features.length} départements au lieu de 101 (${srs})`);
+  if (json.features.length !== 101) throw new Error(`WFS IGN : ${json.features.length} départements au lieu de 101`);
   return json.features;
 }
 
@@ -117,95 +115,64 @@ function area(ring: Ring): number {
   return Math.abs(sum) / 2;
 }
 
-/** Tracé SVG (coordonnées déjà dans le cadre), un « M … Z » par anneau, points entiers sans doublon. */
-function pathOf(rings: Ring[]): string {
-  const parts: string[] = [];
-  for (const ring of rings) {
-    const simplified = simplify(ring, TOLERANCE);
-    if (simplified.length < 4 || area(simplified) < MIN_RING_AREA) continue;
-    const points: string[] = [];
-    let previous = "";
-    for (const [x, y] of simplified.slice(0, -1)) {
-      const point = `${Math.round(x)} ${Math.round(y)}`;
-      if (point !== previous) points.push(point);
-      previous = point;
-    }
-    if (points.length >= 3) parts.push(`M${points.join("L")}Z`);
-  }
-  if (parts.length === 0) throw new Error("Département sans tracé après simplification.");
-  return parts.join("");
-}
+const factor = 10 ** DECIMALS;
+const round = (value: number) => Math.round(value * factor) / factor;
 
-function bounds(rings: Ring[]): { minX: number; minY: number; maxX: number; maxY: number } {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const ring of rings) {
-    for (const [x, y] of ring) {
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    }
+/** Anneau simplifié, arrondi et sans point répété ; null s'il devient trop petit. */
+function cleanRing(ring: Ring): Ring | null {
+  const simplified = simplify(ring, TOLERANCE);
+  const points: Ring = [];
+  for (const [x, y] of simplified) {
+    const point: Point = [round(x), round(y)];
+    const last = points.at(-1);
+    if (!last || last[0] !== point[0] || last[1] !== point[1]) points.push(point);
   }
-  return { minX, minY, maxX, maxY };
+  if (points.length < 4 || area(points) < MIN_RING_AREA) return null;
+  return points;
 }
 
 async function main(): Promise<void> {
-  const [lambert, geographic, edition] = await Promise.all([getFeatures("EPSG:2154"), getFeatures("EPSG:4326"), getEditionDate()]);
+  const [features, edition] = await Promise.all([getFeatures(), getEditionDate()]);
 
-  // Métropole (96 départements, 2A et 2B compris), Lambert-93 en mètres → cadre de METRO_WIDTH unités, y vers le bas.
-  const metroFeatures = lambert.filter((f) => !f.properties.code_insee.startsWith("97"));
-  if (metroFeatures.length !== 96) throw new Error(`${metroFeatures.length} départements métropolitains au lieu de 96`);
-  const metroRings = metroFeatures.flatMap((f) => polygons(f.geometry).flat());
-  const mb = bounds(metroRings);
-  const scale = METRO_WIDTH / (mb.maxX - mb.minX);
-  const metroHeight = Math.ceil((mb.maxY - mb.minY) * scale);
-  const toMetro = (ring: Ring): Ring => ring.map(([x, y]) => [(x - mb.minX) * scale, (mb.maxY - y) * scale]);
-  const metro = metroFeatures
-    .map((f) => ({ code: f.properties.code_insee, d: pathOf(polygons(f.geometry).flat().map(toMetro)) }))
-    .sort((a, b) => a.code.localeCompare(b.code));
+  const output = features
+    .map((feature) => {
+      const code = feature.properties.code_insee;
+      const multi: Ring[][] = [];
+      for (const polygon of polygons(feature.geometry)) {
+        const outer = cleanRing(polygon[0]);
+        if (outer === null) continue;
+        const holes = polygon.slice(1).map(cleanRing).filter((ring): ring is Ring => ring !== null);
+        multi.push([outer, ...holes]);
+      }
+      if (multi.length === 0) throw new Error(`Département ${code} sans contour après simplification.`);
+      return {
+        type: "Feature" as const,
+        properties: { code, nom: feature.properties.nom_officiel },
+        geometry: { type: "MultiPolygon" as const, coordinates: multi },
+      };
+    })
+    .sort((a, b) => a.properties.code.localeCompare(b.properties.code));
 
-  // Outre-mer : un encart par département, longitude × cos(latitude moyenne), mis à l'échelle de INSET_SIZE.
-  const insets = OVERSEAS.map((code) => {
-    const feature = geographic.find((f) => f.properties.code_insee === code);
-    if (!feature) throw new Error(`Département ${code} absent du fond de carte`);
-    const rings = polygons(feature.geometry).flat();
-    const raw = bounds(rings);
-    if (Math.abs(raw.minX) > 180 || Math.abs(raw.minY) > 90) throw new Error(`Coordonnées géographiques inattendues pour ${code}`);
-    const k = Math.cos((((raw.minY + raw.maxY) / 2) * Math.PI) / 180);
-    const corrected = rings.map((ring): Ring => ring.map(([lon, lat]) => [lon * k, -lat]));
-    const b = bounds(corrected);
-    const s = INSET_SIZE / Math.max(b.maxX - b.minX, b.maxY - b.minY);
-    const width = Math.ceil((b.maxX - b.minX) * s);
-    const height = Math.ceil((b.maxY - b.minY) * s);
-    const d = pathOf(corrected.map((ring) => ring.map(([x, y]): Point => [(x - b.minX) * s, (y - b.minY) * s])));
-    return { code, viewBox: `0 0 ${width} ${height}`, d };
-  });
+  const geojson = JSON.stringify({ type: "FeatureCollection", features: output });
+  mkdirSync("public/carte", { recursive: true });
+  writeFileSync(GEOJSON_OUTPUT, geojson);
 
-  const content = `// Fichier généré par scripts/generate-departments-map.ts : ne pas modifier à la main, relancer le script.
-// Source : IGN, ADMIN EXPRESS COG CARTO, dernière édition (${edition}), Licence ouverte 2.0, couche ${LAYER} du service WFS
-// ${WFS}. Métropole en Lambert-93 ; outre-mer en coordonnées géographiques corrigées de la latitude, chaque encart à sa
-// propre échelle. Tracés simplifiés (Douglas-Peucker, tolérance ${TOLERANCE} unité pour une métropole de ${METRO_WIDTH} unités de large).
+  const source = `// Fichier généré par scripts/generate-departments-map.ts : ne pas modifier à la main, relancer le script.
+// Contours des départements de ${GEOJSON_OUTPUT} : couche ${LAYER} du service WFS ${WFS},
+// en WGS84, simplifiés (Douglas-Peucker, tolérance ${TOLERANCE}°, coordonnées arrondies à ${DECIMALS} décimales).
 
-export const DEPARTMENT_MAP_SOURCE = {
+export const DEPARTMENT_CONTOURS = {
   label: "IGN, ADMIN EXPRESS COG CARTO",
   license: "Licence ouverte 2.0",
+  /** Dernière édition au catalogue de téléchargement de l'IGN (option A du 11/12/2026) */
   edition: "${edition}",
   url: "${DATASET_PAGE}",
+  /** Adresse du GeoJSON servi par l'application */
+  file: "${GEOJSON_PUBLIC_PATH}",
 } as const;
-
-export const METRO_VIEWBOX = "0 0 ${METRO_WIDTH} ${metroHeight}";
-
-/** Départements de métropole (2A et 2B compris), par code INSEE. */
-export const METRO_PATHS: readonly { code: string; d: string }[] = ${JSON.stringify(metro, null, 0).replaceAll("},{", "},\n  {").replace("[{", "[\n  {").replace("}]", "},\n]")};
-
-/** Départements d'outre-mer présents dans le fond de carte (encarts). */
-export const OVERSEAS_INSETS: readonly { code: string; viewBox: string; d: string }[] = ${JSON.stringify(insets, null, 0).replaceAll("},{", "},\n  {").replace("[{", "[\n  {").replace("}]", "},\n]")};
 `;
-  writeFileSync(OUTPUT, content);
-  console.log(`Édition ${edition} ; ${metro.length} départements métropolitains, ${insets.length} encarts ; ${OUTPUT} : ${(Buffer.byteLength(content) / 1024).toFixed(0)} Ko`);
+  writeFileSync(SOURCE_OUTPUT, source);
+  console.log(`Édition ${edition} ; ${output.length} départements ; ${GEOJSON_OUTPUT} : ${(Buffer.byteLength(geojson) / 1024).toFixed(0)} Ko`);
 }
 
 main().catch((error: unknown) => {

@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DepartmentMap } from "@/components/department-map";
 import { EndorsementCard } from "@/components/endorsement-card";
+import { EndorsementMap, type MapGroup } from "@/components/endorsement-map";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
-import { FULL_AXIS, ShareBar, shareAxis } from "@/components/share-axis";
+import { FULL_AXIS, ShareBar, formatShare, shareAxis } from "@/components/share-axis";
+import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
+import { DEPARTMENT_CODES, GROUPS_WITHOUT_CODE, OVERSEAS_DEPARTMENT_CODES, departmentLabel, departmentRank } from "@/lib/departments";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
+import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
+import { COMMUNE_POSITIONS_SOURCE, PLAN_IGN_SOURCE } from "@/lib/map-sources";
 import {
   ENDORSEMENTS_PAGE_SIZE,
   endorsementStatus,
@@ -21,8 +25,14 @@ type Props = {
 
 const FAMILY_NOTICE_ID = "family-notice";
 
+/** Groupes toujours listés hors carte, même à 0 (choix 6 du 11/12/2026) : collectivités sans contour, puis groupes sans code. */
+const OFF_MAP_GROUPS: readonly string[] = ["975", "977", "978", "986", "987", "988", ...GROUPS_WITHOUT_CODE.map(([group]) => group)];
+
+function sourceDate(isoDate: string): string {
+  return formatPublishedAt(new Date(`${isoDate}T12:00:00Z`));
+}
+
 const numberFr = new Intl.NumberFormat("fr-FR");
-const percentFr = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { election: electionSlug, slug } = await params;
@@ -50,11 +60,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
 
   const { publication, row, byParty, noNuance, nuanceSources, countsByGroup, page, pageCount, items } = data;
   const total = row.quota.total;
-  // Part non nulle qui s'arrondirait à 0,0 % : « < 0,1 % » (décision c du 10/12/2026).
-  const share = (count: number) => {
-    const ratio = total > 0 ? count / total : 0;
-    return ratio > 0 && ratio < 0.0005 ? `< ${percentFr.format(0.001)}` : percentFr.format(ratio);
-  };
+  const share = (count: number) => formatShare(count, total);
   // Barres de parti : axe de 0 au premier palier rond au-dessus de la plus grande part ; barre grise : axe de 0 à 100 % ;
   // aucune graduation affichée (décisions du 10/12/2026 et du 11/12/2026, src/components/share-axis.tsx).
   const ratio = (count: number) => (total > 0 ? count / total : 0);
@@ -63,6 +69,13 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
   const firstLine = (page - 1) * ENDORSEMENTS_PAGE_SIZE + 1;
   const lastLine = firstLine + items.length - 1;
   const pageHref = (n: number) => (n === 1 ? basePath : `${basePath}?page=${n}`);
+  const cap = ENDORSEMENT_RULES.maxRetainedPerGroup;
+  const groupOf = (code: string): MapGroup => ({ code, label: departmentLabel(code), count: countsByGroup.get(code) ?? 0 });
+  const mapped = new Set(DEPARTMENT_CODES);
+  // Tout groupe sans contour est listé hors carte : aucune présentation ne disparaît de la carte.
+  const offMap = [...new Set([...OFF_MAP_GROUPS, ...[...countsByGroup.keys()].filter((group) => !mapped.has(group))])]
+    .sort((a, b) => departmentRank(a) - departmentRank(b))
+    .map(groupOf);
 
   return (
     <>
@@ -170,7 +183,54 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
         </section>
       </div>
 
-      <DepartmentMap countsByGroup={countsByGroup} candidateName={row.candidate.fullName} />
+      <section aria-labelledby="map-title" className="mb-8 rounded-xl border border-line p-4">
+        <h2 id="map-title" className="mb-1 font-display text-[19px] font-bold">
+          Par département
+        </h2>
+        <p className="mb-3 text-sm text-mute">
+          Présentations publiées pour {row.candidate.fullName} dans chaque département ; au-delà de {cap}, elles ne comptent
+          pas pour les {ENDORSEMENT_RULES.minEndorsements}. Cliquez sur un département pour voir ses communes et ses parrains.
+        </p>
+        <EndorsementMap
+          electionSlug={election.slug}
+          candidateSlug={row.candidate.slug}
+          candidateName={row.candidate.fullName}
+          departments={DEPARTMENT_CODES.map(groupOf)}
+          overseas={OVERSEAS_DEPARTMENT_CODES.map(groupOf)}
+          offMap={offMap}
+          cap={cap}
+          footer={
+            <div className="flex flex-col gap-2 text-xs text-mute">
+              <p>
+                Épingle : une par commune ayant au moins un parrain, avec le nombre d&apos;élus s&apos;il y en a plusieurs ;
+                couleur de la famille du parti ({POLITICAL_FAMILY_NOTICE}), gris si sans nuance officielle, nuance
+                « Divers » ou partis de familles différentes. Élus sans commune (parlementaires, conseillers départementaux
+                et régionaux…) : dans le panneau, sans épingle.
+              </p>
+              <p>
+                Fond de carte :{" "}
+                <a href={PLAN_IGN_SOURCE.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+                  {PLAN_IGN_SOURCE.label}
+                  <span className="sr-only"> (nouvel onglet)</span>
+                </a>
+                , {PLAN_IGN_SOURCE.update}, {PLAN_IGN_SOURCE.license}, couleurs atténuées par l&apos;Observatoire. Contours
+                des départements :{" "}
+                <a href={DEPARTMENT_CONTOURS.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+                  {DEPARTMENT_CONTOURS.label}
+                  <span className="sr-only"> (nouvel onglet)</span>
+                </a>
+                , édition du {sourceDate(DEPARTMENT_CONTOURS.edition)}, {DEPARTMENT_CONTOURS.license}, simplifiés. Position
+                des communes :{" "}
+                <a href={COMMUNE_POSITIONS_SOURCE.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+                  {COMMUNE_POSITIONS_SOURCE.label}
+                  <span className="sr-only"> (nouvel onglet)</span>
+                </a>
+                , édition du {sourceDate(COMMUNE_POSITIONS_SOURCE.edition)}, {COMMUNE_POSITIONS_SOURCE.license}.
+              </p>
+            </div>
+          }
+        />
+      </section>
 
       <section aria-labelledby="list-title">
         <h2 id="list-title" className="mb-1 font-display text-[22px] font-bold">

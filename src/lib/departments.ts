@@ -132,6 +132,19 @@ const DISPLAY_ORDER: readonly (readonly [string, string])[] = [...DEPARTMENTS_BY
 const LABEL_BY_GROUP = new Map(DISPLAY_ORDER);
 const RANK_BY_GROUP = new Map(DISPLAY_ORDER.map(([group], index) => [group, index]));
 
+/** Départements d'outre-mer (DROM) : boutons de recentrage de la carte (décision de Pablo du 11/12/2026, choix 6). */
+export const OVERSEAS_DEPARTMENT_CODES: readonly string[] = ["971", "972", "973", "974", "976"];
+
+/** Les 101 départements de departement_2022.csv : métropole (codes à 2 caractères) et DROM. Les autres codes sont des COM. */
+export const DEPARTMENT_CODES: readonly string[] = DEPARTMENTS_BY_CODE.map(([code]) => code).filter(
+  (code) => code.length === 2 || OVERSEAS_DEPARTMENT_CODES.includes(code),
+);
+
+/** Vrai si le groupe (Endorsement.quotaGroup) figure dans la table des libellés. */
+export function isKnownGroup(group: string): boolean {
+  return LABEL_BY_GROUP.has(group);
+}
+
 /** Libellé d'un groupe (Endorsement.quotaGroup) ; erreur si le groupe est inconnu de la table. */
 export function departmentLabel(group: string): string {
   const label = LABEL_BY_GROUP.get(group);
