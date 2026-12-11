@@ -42,7 +42,6 @@ type Props = {
 
 const FAMILY_NOTICE_ID = "family-notice";
 
-
 const numberFr = new Intl.NumberFormat("fr-FR");
 
 /**
@@ -267,6 +266,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
               order={query.order !== DEFAULT_LIST_ORDER ? query.order : null}
               clearHref={listHref(basePath, { ...query, q: "", page: 1 })}
               maxLength={SEARCH_MAX_LENGTH}
+              resultCount={resultCount}
             />
           }
         />

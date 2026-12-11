@@ -15,9 +15,13 @@ type Props = {
   /** Adresse sans recherche (bouton Effacer) */
   clearHref: string;
   maxLength: number;
+  /** Élus retenus par la recherche (tous sans recherche), affiché à côté du champ */
+  resultCount: number;
 };
 
-export function EndorsementListSearch({ action, q, sort, order, clearHref, maxLength }: Props) {
+const numberFr = new Intl.NumberFormat("fr-FR");
+
+export function EndorsementListSearch({ action, q, sort, order, clearHref, maxLength, resultCount }: Props) {
   return (
     <Form action={action} scroll={false} role="search" className="flex flex-1 flex-wrap items-end gap-2">
       <label className="flex min-w-[240px] flex-1 flex-col gap-1">
@@ -40,6 +44,9 @@ export function EndorsementListSearch({ action, q, sort, order, clearHref, maxLe
           Effacer
         </Link>
       ) : null}
+      <span className="self-center whitespace-nowrap tabular-nums text-mute">
+        {numberFr.format(resultCount)} élu{resultCount > 1 ? "s" : ""}
+      </span>
     </Form>
   );
 }
