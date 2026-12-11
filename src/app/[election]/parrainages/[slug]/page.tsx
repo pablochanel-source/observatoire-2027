@@ -17,6 +17,7 @@ import {
   DEFAULT_LIST_SORT,
   ENDORSEMENTS_PAGE_SIZE,
   endorsementStatus,
+  exportHref,
   getCandidateEndorsementPage,
   listHref,
   type ListSortKey,
@@ -227,6 +228,23 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
           cap={cap}
           attribution={mapAttribution()}
         />
+        {total > 0 ? (
+          // Lien simple (pas de préchargement) : le fichier reprend la recherche et le tri de la liste, toutes les pages.
+          <p className="mt-4">
+            <a
+              href={exportHref(election.slug, row.candidate.slug, query)}
+              download
+              className="inline-flex items-center gap-2 rounded-full border border-ink px-4 py-2 text-sm font-medium hover:bg-soft"
+            >
+              <span aria-hidden="true">↓</span>
+              Exporter en Excel
+              <span className="text-mute">
+                ({numberFr.format(resultCount)} élu{resultCount > 1 ? "s" : ""}
+                {query.q !== "" ? ` pour « ${query.q} »` : ""})
+              </span>
+            </a>
+          </p>
+        ) : null}
       </section>
 
       <section aria-labelledby="list-title">
@@ -288,7 +306,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                       [
                         ["nom", "Nom et prénom"],
                         ["mandat", "Mandat"],
-                        ["parti", "Nuance"],
+                        ["parti", "Parti"],
                         ["departement", "Département"],
                       ] as const
                     ).map(([key, label]) => (
@@ -311,7 +329,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                       <td className="font-semibold md:py-2 md:pr-3">{e.officialName}</td>
                       <td className="md:py-2 md:pr-3">{e.role}</td>
                       <td className="md:py-2 md:pr-3">
-                        <span className="text-mute md:hidden">Nuance : </span>
+                        <span className="text-mute md:hidden">Parti : </span>
                         {e.nuanceLabel}
                       </td>
                       <td className="md:py-2 md:pr-3 md:whitespace-nowrap">

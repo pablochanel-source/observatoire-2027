@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import { departmentCode, departmentLabel, departmentLabelWithCode, departmentRank, isKnownGroup } from "@/lib/departments";
 import { ENDORSER_NO_NUANCE_LABELS, NO_NUANCE_PARTS, nuanceParty, type NoNuancePart } from "@/lib/endorser-nuances";
+import { roleGroup } from "@/lib/endorsement-roles";
 import { ENDORSEMENT_RULES, computeEndorsementQuota, type EndorsementQuota } from "@/lib/endorsement-rules";
 import {
   CandidateStatus,
@@ -156,6 +157,15 @@ export function listHref(basePath: string, query: ListQuery): string {
   return search === "" ? basePath : `${basePath}?${search}`;
 }
 
+/** Adresse de l'export Excel de la liste : mêmes recherche et tri que la liste affichée, toutes les pages. */
+export function exportHref(electionSlug: string, candidateSlug: string, query: ListQuery): string {
+  const params = new URLSearchParams({ election: electionSlug, candidat: candidateSlug });
+  if (query.q !== "") params.set("q", query.q);
+  if (query.sort !== DEFAULT_LIST_SORT) params.set("tri", query.sort);
+  if (query.order !== DEFAULT_LIST_ORDER) params.set("ordre", query.order);
+  return `/api/parrainages/export?${params.toString()}`;
+}
+
 /** Texte comparé par la recherche : sans accents ni majuscules, espaces simplifiés. */
 function normalizeSearch(value: string): string {
   return value
@@ -284,15 +294,11 @@ function compareNullableFr(a: string | null, b: string | null): number {
 }
 
 /**
- * Parrainages d'un candidat, calculés côté serveur : carte (jauges), barres par parti des parrains et page de 50 lignes de
- * la liste des élus, après recherche (?q= : nom, prénom, commune, libellé du mandat, département par code ou libellé, sans
- * accents ni majuscules) et tri (?tri=, ?ordre= ; défaut : département puis nom). null si le slug est inconnu pour l'élection.
+ * Parrainages d'un candidat et liste des élus après recherche (?q= : nom, prénom, commune, libellé du mandat, département
+ * par code ou libellé, sans accents ni majuscules) et tri (?tri=, ?ordre= ; défaut : département puis nom), toutes pages.
+ * Commun à la page candidat et à l'export Excel. null si le slug est inconnu pour l'élection.
  */
-export async function getCandidateEndorsementPage(
-  electionId: string,
-  candidateSlug: string,
-  params: ListParams,
-): Promise<CandidateEndorsementPage | null> {
+async function loadCandidateList(electionId: string, candidateSlug: string, params: ListParams) {
   const summary = await getEndorsementSummary(electionId);
   const row = summary.candidates.find((c) => c.candidate.slug === candidateSlug);
   if (!row) return null;
@@ -319,7 +325,7 @@ export async function getCandidateEndorsementPage(
 
   const { byParty, noNuance, nuanceSources, nuanceById } = summarizeNuances(endorsements);
 
-  // Commune des élus rattachés à une commune (maires, maires délégués), pour la recherche.
+  // Commune des élus rattachés à une commune (maires, maires délégués) : recherche et export.
   const inseeCodes = [...new Set(endorsements.flatMap((e) => (e.inseeCode === null ? [] : [e.inseeCode])))];
   const municipalities = await prisma.municipality.findMany({
     where: { inseeCode: { in: inseeCodes } },
@@ -338,7 +344,9 @@ export async function getCandidateEndorsementPage(
     );
     return {
       ...e,
+      commune,
       rank: departmentRank(e.quotaGroup),
+      roleGroup: roleGroup(e.role),
       party: nuanceById.get(e.id)?.party ?? null,
       matches: needle === "" || searchText.includes(needle) || (code !== null && code.toLowerCase() === needle),
     };
@@ -350,11 +358,12 @@ export async function getCandidateEndorsementPage(
     compareNullableFr(a.firstName, b.firstName) ||
     a.officialName.localeCompare(b.officialName, "fr");
   const byDepartment = (a: Row, b: Row) => a.rank - b.rank;
-  // Clé principale selon ?tri= et ?ordre= ; « Sans nuance officielle » toujours en dernier ; à égalité, ordre par défaut.
+  // Clé principale selon ?tri= et ?ordre= ; mandat : formes féminine et masculine regroupées (src/lib/endorsement-roles.ts) ;
+  // sans nuance toujours en dernier ; à égalité, ordre par défaut (département puis nom).
   const direction = order === "asc" ? 1 : -1;
   const primary: Record<ListSortKey, (a: Row, b: Row) => number> = {
     nom: (a, b) => direction * byName(a, b),
-    mandat: (a, b) => direction * a.role.localeCompare(b.role, "fr"),
+    mandat: (a, b) => direction * a.roleGroup.localeCompare(b.roleGroup, "fr"),
     departement: (a, b) => direction * byDepartment(a, b),
     parti: (a, b) => {
       if (a.party === null || b.party === null) return compareNullableFr(a.party, b.party);
@@ -364,6 +373,22 @@ export async function getCandidateEndorsementPage(
   const sorted = rows
     .filter((e) => e.matches)
     .sort((a, b) => primary[sort](a, b) || byDepartment(a, b) || byName(a, b));
+
+  return { summary, row, countsByGroup, byParty, noNuance, nuanceSources, nuanceById, q, sort, order, sorted };
+}
+
+/**
+ * Page candidat, calculée côté serveur : carte (jauges), barres par parti des parrains et page de 50 lignes de la liste
+ * des élus (recherche et tri : loadCandidateList). null si le slug est inconnu pour l'élection.
+ */
+export async function getCandidateEndorsementPage(
+  electionId: string,
+  candidateSlug: string,
+  params: ListParams,
+): Promise<CandidateEndorsementPage | null> {
+  const list = await loadCandidateList(electionId, candidateSlug, params);
+  if (!list) return null;
+  const { summary, row, countsByGroup, byParty, noNuance, nuanceSources, nuanceById, q, sort, order, sorted } = list;
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / ENDORSEMENTS_PAGE_SIZE));
   const page = parsePage(params.page, pageCount);
@@ -388,6 +413,44 @@ export async function getCandidateEndorsementPage(
     resultCount: sorted.length,
     items,
   };
+}
+
+/** Ligne de l'export Excel (décisions de Pablo du 11/12/2026) ; « — » : non applicable, « Non communiqué » : absent. */
+export type EndorsementExportRow = {
+  lastName: string;
+  firstName: string;
+  role: string;
+  commune: string;
+  department: string;
+  party: string;
+  nuanceElection: string;
+};
+
+const NOT_APPLICABLE = "—";
+const NOT_COMMUNICATED = "Non communiqué";
+
+/**
+ * Export Excel de la liste des élus d'un candidat : toutes les lignes retenues par la recherche, dans l'ordre du tri.
+ * Parti : libellé de la liste (sans nuance : ENDORSER_NO_NUANCE_LABELS) ; élection d'origine : celle du fichier officiel
+ * (« municipales 2020 » pour les petites communes), « — » sans source. null si le slug est inconnu pour l'élection.
+ */
+export async function getCandidateEndorsementExport(
+  electionId: string,
+  candidateSlug: string,
+  params: ListParams,
+): Promise<{ candidateSlug: string; rows: EndorsementExportRow[] } | null> {
+  const list = await loadCandidateList(electionId, candidateSlug, params);
+  if (!list) return null;
+  const rows = list.sorted.map((e) => ({
+    lastName: e.lastName ?? NOT_COMMUNICATED,
+    firstName: e.firstName ?? NOT_COMMUNICATED,
+    role: e.role,
+    commune: e.commune ?? NOT_APPLICABLE,
+    department: departmentLabelWithCode(e.quotaGroup),
+    party: list.nuanceById.get(e.id)?.party ?? noNuanceLabel(e.nuanceSourceUrl),
+    nuanceElection: e.nuanceElection ?? NOT_APPLICABLE,
+  }));
+  return { candidateSlug: list.row.candidate.slug, rows };
 }
 
 /** Parrain dans le panneau d'un département de la carte : nom, mandat, parti ou libellé sans nuance. */
