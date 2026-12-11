@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { departmentLabel, departmentRank, isKnownGroup } from "@/lib/departments";
+import { departmentCode, departmentLabel, departmentLabelWithCode, departmentRank, isKnownGroup } from "@/lib/departments";
 import { NO_NUANCE_PARTS, nuanceParty, type NoNuancePart } from "@/lib/endorser-nuances";
 import { ENDORSEMENT_RULES, computeEndorsementQuota, type EndorsementQuota } from "@/lib/endorsement-rules";
 import {
@@ -113,13 +113,58 @@ export type EndorsementListItem = {
   id: string;
   officialName: string;
   role: string;
-  /** null : la source ne publie pas de circonscription pour ce mandat (affiché « — », non applicable) */
-  constituency: string | null;
+  /** Département précédé de son code (« 01 · Ain ») ; libellé seul pour les groupes sans code */
   departmentLabel: string;
-  publishedAt: Date;
   /** Parti de la nuance officielle et élection d'origine ; null : « Sans nuance officielle » */
   nuance: { party: string; election: string } | null;
 };
+
+/** Colonnes triables de la liste des élus (?tri=) ; défaut : département puis nom (ordre d'affichage d'origine). */
+export const LIST_SORT_KEYS = ["nom", "mandat", "departement", "parti"] as const;
+export type ListSortKey = (typeof LIST_SORT_KEYS)[number];
+export type ListOrder = "asc" | "desc";
+export const DEFAULT_LIST_SORT: ListSortKey = "departement";
+export const DEFAULT_LIST_ORDER: ListOrder = "asc";
+const SEARCH_MAX_LENGTH = 100;
+
+/** Recherche, tri et page de la liste lus dans l'adresse (?q=, ?tri=, ?ordre=, ?page=) ; valeur invalide = défaut. */
+export type ListQuery = { q: string; sort: ListSortKey; order: ListOrder; page: number };
+type ListParams = Record<string, string | string[] | undefined>;
+
+function single(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+export function parseListParams(params: ListParams): Omit<ListQuery, "page"> {
+  const sort = single(params.tri);
+  const order = single(params.ordre);
+  return {
+    q: (single(params.q) ?? "").trim().slice(0, SEARCH_MAX_LENGTH),
+    sort: LIST_SORT_KEYS.find((key) => key === sort) ?? DEFAULT_LIST_SORT,
+    order: order === "asc" || order === "desc" ? order : DEFAULT_LIST_ORDER,
+  };
+}
+
+/** Adresse de la liste : seuls les paramètres différents du défaut sont écrits. */
+export function listHref(basePath: string, query: ListQuery): string {
+  const params = new URLSearchParams();
+  if (query.q !== "") params.set("q", query.q);
+  if (query.sort !== DEFAULT_LIST_SORT) params.set("tri", query.sort);
+  if (query.order !== DEFAULT_LIST_ORDER) params.set("ordre", query.order);
+  if (query.page > 1) params.set("page", String(query.page));
+  const search = params.toString();
+  return search === "" ? basePath : `${basePath}?${search}`;
+}
+
+/** Texte comparé par la recherche : sans accents ni majuscules, espaces simplifiés. */
+function normalizeSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 /** Barre par parti des parrains (nuance officielle → parti → famille pour la couleur, src/lib/endorser-nuances.ts). */
 export type PartyBar = { party: string; family: PoliticalFamily; count: number };
@@ -142,6 +187,10 @@ export type CandidateEndorsementPage = {
   countsByGroup: Map<string, number>;
   page: number;
   pageCount: number;
+  /** Recherche et tri appliqués (page comprise) */
+  query: ListQuery;
+  /** Élus retenus par la recherche (tous si aucune recherche) */
+  resultCount: number;
   items: EndorsementListItem[];
 };
 
@@ -222,13 +271,14 @@ function compareNullableFr(a: string | null, b: string | null): number {
 }
 
 /**
- * Parrainages d'un candidat, calculés côté serveur : carte (jauges), barres par parti des parrains et page de 50 lignes
- * triées par département (ordre de src/lib/departments.ts) puis nom et prénom. null si le slug est inconnu pour l'élection.
+ * Parrainages d'un candidat, calculés côté serveur : carte (jauges), barres par parti des parrains et page de 50 lignes de
+ * la liste des élus, après recherche (?q= : nom, prénom, commune, libellé du mandat, département par code ou libellé, sans
+ * accents ni majuscules) et tri (?tri=, ?ordre= ; défaut : département puis nom). null si le slug est inconnu pour l'élection.
  */
 export async function getCandidateEndorsementPage(
   electionId: string,
   candidateSlug: string,
-  pageParam: string | string[] | undefined,
+  params: ListParams,
 ): Promise<CandidateEndorsementPage | null> {
   const summary = await getEndorsementSummary(electionId);
   const row = summary.candidates.find((c) => c.candidate.slug === candidateSlug);
@@ -242,9 +292,8 @@ export async function getCandidateEndorsementPage(
       lastName: true,
       firstName: true,
       role: true,
-      constituency: true,
+      inseeCode: true,
       quotaGroup: true,
-      publishedAt: true,
       nuance: true,
       nuanceElection: true,
       nuanceSourceUrl: true,
@@ -257,31 +306,75 @@ export async function getCandidateEndorsementPage(
 
   const { byParty, noNuance, nuanceSources, nuanceById } = summarizeNuances(endorsements);
 
-  const sorted = endorsements
-    .map((e) => ({ ...e, rank: departmentRank(e.quotaGroup) }))
-    .sort(
-      (a, b) =>
-        a.rank - b.rank ||
-        compareNullableFr(a.lastName, b.lastName) ||
-        compareNullableFr(a.firstName, b.firstName) ||
-        a.officialName.localeCompare(b.officialName, "fr"),
+  // Commune des élus rattachés à une commune (maires, maires délégués), pour la recherche.
+  const inseeCodes = [...new Set(endorsements.flatMap((e) => (e.inseeCode === null ? [] : [e.inseeCode])))];
+  const municipalities = await prisma.municipality.findMany({
+    where: { inseeCode: { in: inseeCodes } },
+    select: { inseeCode: true, name: true },
+  });
+  const communeByCode = new Map(municipalities.map((m) => [m.inseeCode, m.name]));
+
+  const { q, sort, order } = parseListParams(params);
+  const needle = normalizeSearch(q);
+  const rows = endorsements.map((e) => {
+    const commune = e.inseeCode === null ? null : communeByCode.get(e.inseeCode);
+    if (commune === undefined) throw new Error(`Commune ${e.inseeCode} absente de Municipality (parrainage ${e.id}).`);
+    const code = departmentCode(e.quotaGroup);
+    const searchText = normalizeSearch(
+      [e.officialName, e.lastName, e.firstName, commune, e.role, departmentLabel(e.quotaGroup)].filter((v) => v !== null).join(" | "),
     );
+    return {
+      ...e,
+      rank: departmentRank(e.quotaGroup),
+      party: nuanceById.get(e.id)?.party ?? null,
+      matches: needle === "" || searchText.includes(needle) || (code !== null && code.toLowerCase() === needle),
+    };
+  });
+  type Row = (typeof rows)[number];
+
+  const byName = (a: Row, b: Row) =>
+    compareNullableFr(a.lastName, b.lastName) ||
+    compareNullableFr(a.firstName, b.firstName) ||
+    a.officialName.localeCompare(b.officialName, "fr");
+  const byDepartment = (a: Row, b: Row) => a.rank - b.rank;
+  // Clé principale selon ?tri= et ?ordre= ; « Sans nuance officielle » toujours en dernier ; à égalité, ordre par défaut.
+  const direction = order === "asc" ? 1 : -1;
+  const primary: Record<ListSortKey, (a: Row, b: Row) => number> = {
+    nom: (a, b) => direction * byName(a, b),
+    mandat: (a, b) => direction * a.role.localeCompare(b.role, "fr"),
+    departement: (a, b) => direction * byDepartment(a, b),
+    parti: (a, b) => {
+      if (a.party === null || b.party === null) return compareNullableFr(a.party, b.party);
+      return direction * a.party.localeCompare(b.party, "fr");
+    },
+  };
+  const sorted = rows
+    .filter((e) => e.matches)
+    .sort((a, b) => primary[sort](a, b) || byDepartment(a, b) || byName(a, b));
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / ENDORSEMENTS_PAGE_SIZE));
-  const page = parsePage(pageParam, pageCount);
-  const items = sorted
-    .slice((page - 1) * ENDORSEMENTS_PAGE_SIZE, page * ENDORSEMENTS_PAGE_SIZE)
-    .map((e) => ({
-      id: e.id,
-      officialName: e.officialName,
-      role: e.role,
-      constituency: e.constituency,
-      departmentLabel: departmentLabel(e.quotaGroup),
-      publishedAt: e.publishedAt,
-      nuance: nuanceOf(nuanceById.get(e.id)),
-    }));
+  const page = parsePage(params.page, pageCount);
+  const items = sorted.slice((page - 1) * ENDORSEMENTS_PAGE_SIZE, page * ENDORSEMENTS_PAGE_SIZE).map((e) => ({
+    id: e.id,
+    officialName: e.officialName,
+    role: e.role,
+    departmentLabel: departmentLabelWithCode(e.quotaGroup),
+    nuance: nuanceOf(nuanceById.get(e.id)),
+  }));
 
-  return { publication: summary.publication, row, byParty, noNuance, nuanceSources, countsByGroup, page, pageCount, items };
+  return {
+    publication: summary.publication,
+    row,
+    byParty,
+    noNuance,
+    nuanceSources,
+    countsByGroup,
+    page,
+    pageCount,
+    query: { q, sort, order, page },
+    resultCount: sorted.length,
+    items,
+  };
 }
 
 /** Parrain dans le panneau d'un département de la carte : nom, mandat, parti (null : « Sans nuance officielle »). */

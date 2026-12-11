@@ -154,6 +154,20 @@ export function departmentLabel(group: string): string {
   return label;
 }
 
+const CODED_GROUPS: ReadonlySet<string> = new Set(DEPARTMENTS_BY_CODE.map(([code]) => code));
+
+/** Code INSEE du groupe (« 01 », « 2A », « 975 »…) ; null pour les groupes sans code. */
+export function departmentCode(group: string): string | null {
+  if (!isKnownGroup(group)) throw new Error(`Groupe de département inconnu de la table des libellés : ${group}`);
+  return CODED_GROUPS.has(group) ? group : null;
+}
+
+/** Libellé précédé du code (« 01 · Ain », « 2A · Corse-du-Sud ») ; libellé seul pour les groupes sans code. */
+export function departmentLabelWithCode(group: string): string {
+  const code = departmentCode(group);
+  return code === null ? departmentLabel(group) : `${code} · ${departmentLabel(group)}`;
+}
+
 /** Rang d'affichage d'un groupe (Endorsement.quotaGroup) ; erreur si le groupe est inconnu de la table. */
 export function departmentRank(group: string): number {
   const rank = RANK_BY_GROUP.get(group);

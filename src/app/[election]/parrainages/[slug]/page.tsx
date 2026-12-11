@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EndorsementCard } from "@/components/endorsement-card";
@@ -11,9 +12,13 @@ import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
 import { COMMUNE_POSITIONS_SOURCE, OPEN_LICENCE } from "@/lib/map-sources";
 import {
+  DEFAULT_LIST_ORDER,
+  DEFAULT_LIST_SORT,
   ENDORSEMENTS_PAGE_SIZE,
   endorsementStatus,
   getCandidateEndorsementPage,
+  listHref,
+  type ListSortKey,
 } from "@/lib/endorsements";
 import { NO_NUANCE_LABEL, NO_NUANCE_PARTS } from "@/lib/endorser-nuances";
 import { POLITICAL_FAMILY_NOTICE, familyColor } from "@/lib/political-families";
@@ -49,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { election: electionSlug, slug } = await params;
   const election = await getElectionBySlug(electionSlug);
   if (!election) return {};
-  const data = await getCandidateEndorsementPage(election.id, slug, undefined);
+  const data = await getCandidateEndorsementPage(election.id, slug, {});
   return {
     title: data
       ? `Parrainages de ${data.row.candidate.fullName} · ${electionName(election)} · Observatoire Électoral`
@@ -64,12 +69,12 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
     notFound();
   }
 
-  const data = await getCandidateEndorsementPage(election.id, slug, (await searchParams).page);
+  const data = await getCandidateEndorsementPage(election.id, slug, await searchParams);
   if (!data) {
     notFound();
   }
 
-  const { publication, row, byParty, noNuance, nuanceSources, countsByGroup, page, pageCount, items } = data;
+  const { publication, row, byParty, noNuance, nuanceSources, countsByGroup, page, pageCount, query, resultCount, items } = data;
   const total = row.quota.total;
   const share = (count: number) => formatShare(count, total);
   // Barres de parti : axe de 0 au premier palier rond au-dessus de la plus grande part ; barre grise : axe de 0 à 100 % ;
@@ -79,7 +84,12 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
   const basePath = `/${election.slug}/parrainages/${row.candidate.slug}`;
   const firstLine = (page - 1) * ENDORSEMENTS_PAGE_SIZE + 1;
   const lastLine = firstLine + items.length - 1;
-  const pageHref = (n: number) => (n === 1 ? basePath : `${basePath}?page=${n}`);
+  const pageHref = (n: number) => listHref(basePath, { ...query, page: n });
+  // En-tête triable : un clic trie par la colonne (croissant), un second inverse l'ordre ; recherche gardée, page 1.
+  const sortHref = (key: ListSortKey) =>
+    listHref(basePath, { ...query, sort: key, order: query.sort === key && query.order === "asc" ? "desc" : "asc", page: 1 });
+  const ariaSort = (key: ListSortKey) =>
+    query.sort === key ? (query.order === "asc" ? ("ascending" as const) : ("descending" as const)) : undefined;
   const cap = ENDORSEMENT_RULES.maxRetainedPerGroup;
   const groupOf = (code: string): MapGroup => ({ code, label: departmentLabel(code), count: countsByGroup.get(code) ?? 0 });
   const mapped = new Set(DEPARTMENT_CODES);
@@ -214,53 +224,96 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
         <h2 id="list-title" className="mb-1 font-display text-[22px] font-bold">
           Liste des élus
         </h2>
-        {items.length > 0 ? (
+        {total > 0 ? (
           <>
-            <p className="mb-3 text-sm text-mute">
-              {numberFr.format(firstLine)} à {numberFr.format(lastLine)} sur {numberFr.format(total)}, par département puis
-              par nom.
+            <Form action={basePath} scroll={false} role="search" className="mb-3 flex flex-wrap items-end gap-2 text-sm">
+              <label className="flex min-w-[260px] flex-1 flex-col gap-1">
+                <span className="text-mute">Rechercher un élu (nom, commune, mandat, département)</span>
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={query.q}
+                  maxLength={100}
+                  className="rounded-md border border-line bg-bg px-3 py-2"
+                />
+              </label>
+              {query.sort !== DEFAULT_LIST_SORT ? <input type="hidden" name="tri" value={query.sort} /> : null}
+              {query.order !== DEFAULT_LIST_ORDER ? <input type="hidden" name="ordre" value={query.order} /> : null}
+              <button type="submit" className="rounded-full border border-ink px-4 py-2 font-medium">
+                Rechercher
+              </button>
+              {query.q !== "" ? (
+                <Link
+                  href={listHref(basePath, { ...query, q: "", page: 1 })}
+                  scroll={false}
+                  className="rounded-full border border-line px-4 py-2 hover:border-ink"
+                >
+                  Effacer
+                </Link>
+              ) : null}
+            </Form>
+            <p role="status" className="mb-3 text-sm text-mute">
+              {query.q !== "" ? (
+                <>
+                  {numberFr.format(resultCount)} résultat{resultCount > 1 ? "s" : ""} pour « {query.q} » sur{" "}
+                  {numberFr.format(total)} élus
+                  {resultCount > 0 ? (
+                    <>
+                      {" "}
+                      ; {numberFr.format(firstLine)} à {numberFr.format(lastLine)}
+                    </>
+                  ) : null}
+                  .
+                </>
+              ) : (
+                <>
+                  {numberFr.format(firstLine)} à {numberFr.format(lastLine)} sur {numberFr.format(total)}.
+                </>
+              )}
             </p>
-            <table className="w-full border-collapse text-sm">
-              <thead className="max-md:sr-only">
-                <tr className="border-b border-line text-left text-[13px] text-mute">
-                  <th scope="col" className="py-2 pr-3 font-semibold">Nom et prénom</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Mandat</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Nuance</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Circonscription ou commune</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">Département</th>
-                  <th scope="col" className="py-2 font-semibold">Publié le</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((e) => (
-                  <tr key={e.id} className="border-b border-line align-top max-md:grid max-md:gap-0.5 max-md:py-3">
-                    <td className="font-semibold md:py-2 md:pr-3">{e.officialName}</td>
-                    <td className="md:py-2 md:pr-3">{e.role}</td>
-                    <td className="md:py-2 md:pr-3">
-                      <span className="text-mute md:hidden">Nuance : </span>
-                      {e.nuance ? `${e.nuance.party}, ${e.nuance.election}` : NO_NUANCE_LABEL}
-                    </td>
-                    <td className="md:py-2 md:pr-3">
-                      <span className="text-mute md:hidden">Circonscription : </span>
-                      {e.constituency ?? (
-                        <>
-                          <span aria-hidden="true">—</span>
-                          <span className="sr-only">non applicable</span>
-                        </>
-                      )}
-                    </td>
-                    <td className="md:py-2 md:pr-3">
-                      <span className="text-mute md:hidden">Département : </span>
-                      {e.departmentLabel}
-                    </td>
-                    <td className="text-mute md:py-2 md:whitespace-nowrap">
-                      <span className="md:hidden">Publié le </span>
-                      {formatPublishedAt(e.publishedAt)}
-                    </td>
+            {items.length > 0 ? (
+              <table className="w-full border-collapse text-sm">
+                <thead className="max-md:sr-only">
+                  <tr className="border-b border-line text-left text-[13px] text-mute">
+                    {(
+                      [
+                        ["nom", "Nom et prénom"],
+                        ["mandat", "Mandat"],
+                        ["parti", "Nuance"],
+                        ["departement", "Département"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <th key={key} scope="col" aria-sort={ariaSort(key)} className="py-2 pr-3 font-semibold">
+                        <Link href={sortHref(key)} scroll={false} className="inline-flex items-center gap-1 hover:text-ink">
+                          {label}
+                          <span aria-hidden="true" className={query.sort === key ? "text-ink" : "opacity-40"}>
+                            {query.sort === key && query.order === "desc" ? "↓" : "↑"}
+                          </span>
+                          {/* L'état du tri est annoncé par aria-sort sur l'en-tête */}
+                          <span className="sr-only">{query.sort === key ? "(inverser le tri)" : "(trier)"}</span>
+                        </Link>
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {items.map((e) => (
+                    <tr key={e.id} className="border-b border-line align-top max-md:grid max-md:gap-0.5 max-md:py-3">
+                      <td className="font-semibold md:py-2 md:pr-3">{e.officialName}</td>
+                      <td className="md:py-2 md:pr-3">{e.role}</td>
+                      <td className="md:py-2 md:pr-3">
+                        <span className="text-mute md:hidden">Nuance : </span>
+                        {e.nuance ? `${e.nuance.party}, ${e.nuance.election}` : NO_NUANCE_LABEL}
+                      </td>
+                      <td className="md:py-2 md:pr-3 md:whitespace-nowrap">
+                        <span className="text-mute md:hidden">Département : </span>
+                        {e.departmentLabel}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
 
             {pageCount > 1 ? (
               <nav aria-label="Pages de la liste" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">

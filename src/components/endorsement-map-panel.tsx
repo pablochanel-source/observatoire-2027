@@ -30,10 +30,7 @@ function EndorserLine({ endorser }: { endorser: GroupEndorser }) {
 export function EndorsementMapPanel({ state, cap }: { state: PanelState; cap: number }) {
   if (state.status === "idle") {
     return (
-      <p className="text-sm text-mute">
-        Cliquez sur un département de la carte, choisissez-le dans la liste ou ouvrez un groupe hors carte pour voir ses
-        parrains et leur répartition par parti.
-      </p>
+      <p className="text-sm text-mute">Cliquez sur un département.</p>
     );
   }
   if (state.status === "loading") {

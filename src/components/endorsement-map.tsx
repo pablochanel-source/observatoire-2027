@@ -134,7 +134,7 @@ export function EndorsementMap({ electionSlug, candidateSlug, candidateName, dep
       </div>
 
       <div className="mt-4 grid gap-4 text-sm lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="lg:col-start-2">
+        <div>
           <h3 className="mb-2 font-medium">Hors carte</h3>
           <ul className="flex flex-col gap-1">
             {offMap.map((group) => (
