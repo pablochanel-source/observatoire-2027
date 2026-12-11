@@ -9,7 +9,7 @@ import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import { DEPARTMENT_CODES, GROUPS_WITHOUT_CODE, OVERSEAS_DEPARTMENT_CODES, departmentLabel, departmentRank } from "@/lib/departments";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
 import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
-import { COMMUNE_POSITIONS_SOURCE, PLAN_IGN_SOURCE } from "@/lib/map-sources";
+import { COMMUNE_POSITIONS_SOURCE, OPENFREEMAP_SOURCE } from "@/lib/map-sources";
 import {
   ENDORSEMENTS_PAGE_SIZE,
   endorsementStatus,
@@ -209,11 +209,21 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
               </p>
               <p>
                 Fond de carte :{" "}
-                <a href={PLAN_IGN_SOURCE.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-                  {PLAN_IGN_SOURCE.label}
+                <a href={OPENFREEMAP_SOURCE.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+                  {OPENFREEMAP_SOURCE.label}
                   <span className="sr-only"> (nouvel onglet)</span>
                 </a>
-                , {PLAN_IGN_SOURCE.update}, {PLAN_IGN_SOURCE.license}, couleurs atténuées par l&apos;Observatoire. Contours
+                , style {OPENFREEMAP_SOURCE.styleLabels.light} en thème clair et {OPENFREEMAP_SOURCE.styleLabels.dark} en thème
+                sombre ;{" "}
+                <a href={OPENFREEMAP_SOURCE.dataUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+                  {OPENFREEMAP_SOURCE.dataLabel}
+                  <span className="sr-only"> (nouvel onglet)</span>
+                </a>{" "}
+                <a href={OPENFREEMAP_SOURCE.osmUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+                  {OPENFREEMAP_SOURCE.osmLabel}
+                  <span className="sr-only"> (nouvel onglet)</span>
+                </a>
+                . Contours
                 des départements :{" "}
                 <a href={DEPARTMENT_CONTOURS.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
                   {DEPARTMENT_CONTOURS.label}

@@ -1,20 +1,30 @@
 // Sources de la carte des parrainages d'un candidat (décisions de Pablo du 11/12/2026, carte MapLibre GL JS).
 // Seul endroit où sont écrites l'adresse du fond de carte, ses conditions et la source des positions des communes.
 
+/** Thème de la carte : suit le thème du site (préférence du système, `color-scheme: light dark` dans globals.css). */
+export type MapTheme = "light" | "dark";
+
 /**
- * Fond de carte : Plan IGN en tuiles vectorielles de la Géoplateforme (style « standard », couleurs atténuées à l'affichage).
- * Licence ouverte 2.0 (page data.gouv.fr du jeu « Plan IGN ») ; service TMS sans clé, exclu de la limitation par adresse IP
- * (cartes.gouv.fr, « Limites d'usage » : « à l'exception notable de l'API « Diffusion d'images tuilées WMTS » et son pendant
- * « Diffusion de tuiles vectorielles TMS » »). Produit mis à jour chaque mois depuis la BD TOPO (page data.gouv.fr).
- * Aucun style sombre officiel : le mode sombre est une transformation des couleurs du style standard, faite à l'affichage.
+ * Fond de carte : OpenFreeMap, style Positron en thème clair et Dark en thème sombre (décision de Pablo du 11/12/2026).
+ * Instance publique gratuite, sans clé ni inscription, usage commercial autorisé, sans limite de vues ni de requêtes
+ * (openfreemap.org, lu le 11/12/2026) ; fournie « en l'état », sans garantie de disponibilité (openfreemap.org/tos).
+ * Données OpenStreetMap, schéma OpenMapTiles. Attribution obligatoire : avec MapLibre, elle est ajoutée automatiquement
+ * depuis la description des tuiles (« OpenFreeMap © OpenMapTiles Data from OpenStreetMap »).
  */
-export const PLAN_IGN_SOURCE = {
-  styleUrl: "https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/standard.json",
-  label: "IGN, Plan IGN (Géoplateforme)",
-  license: "Licence ouverte 2.0",
-  licenseUrl: "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
-  url: "https://www.data.gouv.fr/datasets/plan-ign",
-  update: "mis à jour chaque mois",
+export const OPENFREEMAP_SOURCE = {
+  styleUrls: {
+    light: "https://tiles.openfreemap.org/styles/positron",
+    dark: "https://tiles.openfreemap.org/styles/dark",
+  },
+  /** Pile de polices des nombres des épingles : servie par OpenFreeMap et présente dans les deux styles. */
+  labelFont: ["Noto Sans Regular"],
+  label: "OpenFreeMap",
+  url: "https://openfreemap.org",
+  styleLabels: { light: "Positron", dark: "Dark" },
+  dataLabel: "© OpenMapTiles",
+  dataUrl: "https://www.openmaptiles.org/",
+  osmLabel: "© OpenStreetMap",
+  osmUrl: "https://www.openstreetmap.org/copyright",
 } as const;
 
 /**

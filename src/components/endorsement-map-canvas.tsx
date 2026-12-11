@@ -1,7 +1,7 @@
 "use client";
 
-// Carte MapLibre GL JS des parrainages d'un candidat (décisions de Pablo du 11/12/2026) : fond Plan IGN vectoriel aux couleurs
-// du thème, contours fins des départements sans aplat, département survolé ou sélectionné légèrement teinté, une épingle par
+// Carte MapLibre GL JS des parrainages d'un candidat (décisions de Pablo du 11/12/2026) : fond OpenFreeMap (Positron en thème
+// clair, Dark en thème sombre), contours fins des départements sans aplat, département survolé ou sélectionné légèrement teinté, une épingle par
 // commune du département sélectionné (couleur de la famille du parti, nombre d'élus). Chargé sans rendu serveur
 // (next/dynamic, ssr: false) : la librairie a besoin de window et de WebGL.
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -19,8 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import type { GroupCommune } from "@/lib/endorsements";
 import { NO_NUANCE_LABEL } from "@/lib/endorser-nuances";
-import { PLAN_IGN_SOURCE } from "@/lib/map-sources";
-import { themePlanIgnStyle, type MapTheme } from "@/lib/plan-ign-style";
+import { OPENFREEMAP_SOURCE, type MapTheme } from "@/lib/map-sources";
 import { FAMILY_STYLES } from "@/lib/political-families";
 import type { PoliticalFamily } from "@/generated/prisma/enums";
 
@@ -108,14 +107,12 @@ function pinCollection(communes: readonly GroupCommune[], theme: MapTheme) {
   return { type: "FeatureCollection" as const, features };
 }
 
-/** Police des étiquettes : première pile de polices simple du style IGN (servie par la Géoplateforme). */
+/** Police des nombres des épingles : celle de map-sources.ts, à condition que le style OpenFreeMap l'emploie (polices servies). */
 function labelFont(style: StyleSpecification): string[] {
-  for (const layer of style.layers) {
-    if (layer.type !== "symbol") continue;
-    const font = layer.layout?.["text-font"];
-    if (Array.isArray(font) && font.every((f) => typeof f === "string")) return font as string[];
-  }
-  throw new Error("Style Plan IGN sans police d'étiquette.");
+  const wanted = JSON.stringify(OPENFREEMAP_SOURCE.labelFont);
+  const used = style.layers.some((layer) => layer.type === "symbol" && JSON.stringify(layer.layout?.["text-font"]) === wanted);
+  if (!used) throw new Error(`Style OpenFreeMap sans la police ${OPENFREEMAP_SOURCE.labelFont.join(", ")}.`);
+  return [...OPENFREEMAP_SOURCE.labelFont];
 }
 
 /** Sélection, survol et épingles de l'état courant appliqués au style chargé. */
@@ -192,16 +189,15 @@ export default function EndorsementMapCanvas({ label, counts, selected, communes
       const buildStyle = (next: StyleSpecification): StyleSpecification => {
         const theme = state.theme;
         const colors = OVERLAY[theme];
-        const themed = themePlanIgnStyle(next, theme);
         return {
-          ...themed,
+          ...next,
           sources: {
-            ...themed.sources,
+            ...next.sources,
             departements: { type: "geojson", data: departments },
             communes: { type: "geojson", data: pinCollection(state.communes, theme) },
           },
           layers: [
-            ...themed.layers,
+            ...next.layers,
             { id: "dep-hit", type: "fill", source: "departements", paint: { "fill-color": colors.tint, "fill-opacity": 0 } },
             {
               id: "dep-hover",
@@ -265,7 +261,7 @@ export default function EndorsementMapCanvas({ label, counts, selected, communes
 
       const map = new MapLibreMap({
         container,
-        style: PLAN_IGN_SOURCE.styleUrl,
+        style: OPENFREEMAP_SOURCE.styleUrls[state.theme],
         transformStyle: (_previous, next) => buildStyle(next),
         bounds: boundsRef.current.get(METRO) as LngLatBoundsLike,
         fitBoundsOptions: { padding: 16 },
@@ -283,13 +279,8 @@ export default function EndorsementMapCanvas({ label, counts, selected, communes
       map.touchZoomRotate.disableRotation();
       map.keyboard.disableRotation();
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      map.addControl(
-        new AttributionControl({
-          compact: false,
-          customAttribution: `<a href="${PLAN_IGN_SOURCE.url}" target="_blank" rel="noopener noreferrer">© IGN – Plan IGN</a> · ${PLAN_IGN_SOURCE.license}`,
-        }),
-        "bottom-right",
-      );
+      // Attribution OpenFreeMap / OpenMapTiles / OpenStreetMap lue par MapLibre dans la description des tuiles (map-sources.ts).
+      map.addControl(new AttributionControl({ compact: false }), "bottom-right");
 
       const tooltip = new Popup({ closeButton: false, closeOnClick: false, className: "map-tooltip", offset: 12 });
       const details = new Popup({ closeButton: true, closeOnClick: true, maxWidth: "320px", offset: 10 });
@@ -332,7 +323,7 @@ export default function EndorsementMapCanvas({ label, counts, selected, communes
       const onThemeChange = () => {
         state.theme = currentTheme();
         state.styleReady = false;
-        map.setStyle(PLAN_IGN_SOURCE.styleUrl, { transformStyle: (_previous, next) => buildStyle(next), diff: false });
+        map.setStyle(OPENFREEMAP_SOURCE.styleUrls[state.theme], { transformStyle: (_previous, next) => buildStyle(next), diff: false });
       };
       media.addEventListener("change", onThemeChange);
       removeThemeListener = () => media.removeEventListener("change", onThemeChange);
