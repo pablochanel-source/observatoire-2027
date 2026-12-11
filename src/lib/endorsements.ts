@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { departmentCode, departmentLabel, departmentLabelWithCode, departmentRank, isKnownGroup } from "@/lib/departments";
-import { NO_NUANCE_PARTS, nuanceParty, type NoNuancePart } from "@/lib/endorser-nuances";
+import { ENDORSER_NO_NUANCE_LABELS, NO_NUANCE_PARTS, nuanceParty, type NoNuancePart } from "@/lib/endorser-nuances";
 import { ENDORSEMENT_RULES, computeEndorsementQuota, type EndorsementQuota } from "@/lib/endorsement-rules";
 import {
   CandidateStatus,
@@ -115,8 +115,8 @@ export type EndorsementListItem = {
   role: string;
   /** Département précédé de son code (« 01 · Ain ») ; libellé seul pour les groupes sans code */
   departmentLabel: string;
-  /** Parti de la nuance officielle et élection d'origine ; null : « Sans nuance officielle » */
-  nuance: { party: string; election: string } | null;
+  /** « Parti, élection d'origine » ; sans nuance : libellé « petite commune » ou « Sans nuance officielle » */
+  nuanceLabel: string;
 };
 
 /** Colonnes triables de la liste des élus (?tri=) ; défaut : département puis nom (ordre d'affichage d'origine). */
@@ -223,7 +223,7 @@ function summarizeNuances(endorsements: readonly NuanceFields[]): {
     }
     let part: NoNuancePart | null = null;
     if (e.nuance === null) {
-      part = e.nuanceSourceUrl === null ? "NOT_FOUND" : "SMALL_COMMUNE";
+      part = absentNuancePart(e.nuanceSourceUrl);
       nuanceById.set(e.id, null);
     } else {
       if (e.nuanceElection === null) {
@@ -258,9 +258,22 @@ function parsePage(value: string | string[] | undefined, pageCount: number): num
   return page <= pageCount ? page : 1;
 }
 
-/** Parti et élection d'origine affichés pour un parrain ; null : « Sans nuance officielle ». */
-function nuanceOf(value: { party: string; election: string } | null | undefined): EndorsementListItem["nuance"] {
-  return value ? { party: value.party, election: value.election } : null;
+/**
+ * Sous-partie d'un parrain sans nuance : source renseignée = commune présente dans les candidatures 2020 sans liste
+ * nuancée (moins de 3 500 hab.) ; source vide = non trouvé ou mandat sans source.
+ */
+function absentNuancePart(nuanceSourceUrl: string | null): "SMALL_COMMUNE" | "NOT_FOUND" {
+  return nuanceSourceUrl === null ? "NOT_FOUND" : "SMALL_COMMUNE";
+}
+
+/** « Parti, élection d'origine » d'un parrain, ou libellé sans nuance. */
+function nuanceLabelOf(value: { party: string; election: string } | null | undefined, nuanceSourceUrl: string | null): string {
+  return value ? `${value.party}, ${value.election}` : noNuanceLabel(nuanceSourceUrl);
+}
+
+/** Libellé affiché pour un élu sans nuance (décision de Pablo du 11/12/2026). */
+function noNuanceLabel(nuanceSourceUrl: string | null): string {
+  return ENDORSER_NO_NUANCE_LABELS[absentNuancePart(nuanceSourceUrl)];
 }
 
 function compareNullableFr(a: string | null, b: string | null): number {
@@ -359,7 +372,7 @@ export async function getCandidateEndorsementPage(
     officialName: e.officialName,
     role: e.role,
     departmentLabel: departmentLabelWithCode(e.quotaGroup),
-    nuance: nuanceOf(nuanceById.get(e.id)),
+    nuanceLabel: nuanceLabelOf(nuanceById.get(e.id), e.nuanceSourceUrl),
   }));
 
   return {
@@ -377,12 +390,13 @@ export async function getCandidateEndorsementPage(
   };
 }
 
-/** Parrain dans le panneau d'un département de la carte : nom, mandat, parti (null : « Sans nuance officielle »). */
+/** Parrain dans le panneau d'un département de la carte : nom, mandat, parti ou libellé sans nuance. */
 export type GroupEndorser = {
   id: string;
   name: string;
   role: string;
-  party: string | null;
+  /** Parti affiché ; sans nuance : libellé « petite commune » ou « Sans nuance officielle » */
+  partyLabel: string;
   /** Famille du parti pour la couleur de l'épingle ; null : sans nuance ou nuance « Divers » */
   family: PoliticalFamily | null;
 };
@@ -466,7 +480,7 @@ export async function getCandidateGroupEndorsements(
       id: e.id,
       name: e.officialName,
       role: e.role,
-      party: nuance?.party ?? null,
+      partyLabel: nuance?.party ?? noNuanceLabel(e.nuanceSourceUrl),
       family: nuance?.family ?? null,
     };
     if (e.inseeCode === null) {

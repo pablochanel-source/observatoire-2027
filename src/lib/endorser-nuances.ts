@@ -84,9 +84,33 @@ export function nuanceParty(published: string): NuanceParty {
 
 /** Libellés de la barre grise « Sans nuance officielle » (décisions du 10/12/2026), dans l'ordre d'affichage. */
 export const NO_NUANCE_LABEL = "Sans nuance officielle";
+/** Maire sans nuance d'une commune de moins de 3 500 hab. (décision de Pablo du 11/12/2026) : barre, liste, carte, export. */
+export const SMALL_COMMUNE_LABEL = "Commune de moins de 3 500 hab. — pas d'étiquette officielle";
 export const NO_NUANCE_PARTS = {
-  SMALL_COMMUNE: "Commune de moins de 3 500 hab.",
+  SMALL_COMMUNE: SMALL_COMMUNE_LABEL,
   DIVERS: "Nuance « Divers »",
   NOT_FOUND: "Non trouvé ou sans source",
 } as const;
 export type NoNuancePart = keyof typeof NO_NUANCE_PARTS;
+
+/** Libellé affiché pour un élu sans nuance : petite commune (source renseignée, nuance vide) ou « Sans nuance officielle ». */
+export const ENDORSER_NO_NUANCE_LABELS: Record<Exclude<NoNuancePart, "DIVERS">, string> = {
+  SMALL_COMMUNE: SMALL_COMMUNE_LABEL,
+  NOT_FOUND: NO_NUANCE_LABEL,
+};
+
+/**
+ * Règle de la pastille « i » de la ligne « Commune de moins de 3 500 hab. » (seul endroit du texte). Source : mention en
+ * tête du fichier officiel des listes du 1er tour des municipales 2020 (ministère de l'Intérieur, data.gouv.fr), déjà
+ * utilisé pour les nuances (scripts/lib/official-files.ts, NUANCE_SOURCES.mun2020Lists1) : « Seules les listes des
+ * communes de 3 500 habitants et plus et les chefs-lieux d'arrondissement sont nuancées ».
+ */
+export const SMALL_COMMUNE_RULE = {
+  label: "Commune de moins de 3 500 hab.",
+  sentence:
+    "Le ministère de l'Intérieur n'attribue pas de nuance politique aux listes et candidats des communes de moins de 3 500 habitants, sauf chefs-lieux d'arrondissement.",
+  source: {
+    label: "Ministère de l'Intérieur, candidatures du 1er tour des municipales 2020 (data.gouv.fr)",
+    url: "https://static.data.gouv.fr/resources/elections-municipales-2020-candidatures-au-1er-tour/20200304-105123/livre-des-listes-et-candidats.txt",
+  },
+} as const;

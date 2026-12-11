@@ -18,7 +18,6 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import type { GroupCommune } from "@/lib/endorsements";
-import { NO_NUANCE_LABEL } from "@/lib/endorser-nuances";
 import { OPENFREEMAP_SOURCE, type MapTheme } from "@/lib/map-sources";
 import { FAMILY_STYLES } from "@/lib/political-families";
 import { resolvedTheme, watchResolvedTheme } from "@/lib/theme";
@@ -137,7 +136,7 @@ function communeContent(commune: GroupCommune): HTMLElement {
     const item = document.createElement("li");
     const name = document.createElement("strong");
     name.textContent = endorser.name;
-    item.append(name, ` · ${endorser.role} · ${endorser.party ?? NO_NUANCE_LABEL}`);
+    item.append(name, ` · ${endorser.role} · ${endorser.partyLabel}`);
     list.append(item);
   }
   root.append(title, list);

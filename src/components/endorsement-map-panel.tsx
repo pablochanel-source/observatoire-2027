@@ -4,7 +4,8 @@
 // sélectionné (nom, mandat, parti) par commune, élus sans commune, barres par parti du département.
 import { FULL_AXIS, ShareBar, formatShare, shareAxis } from "@/components/share-axis";
 import type { CandidateGroupEndorsements, GroupEndorser } from "@/lib/endorsements";
-import { NO_NUANCE_LABEL, NO_NUANCE_PARTS } from "@/lib/endorser-nuances";
+import { InfoDot } from "@/components/info-dot";
+import { NO_NUANCE_LABEL, NO_NUANCE_PARTS, SMALL_COMMUNE_RULE } from "@/lib/endorser-nuances";
 import { POLITICAL_FAMILY_NOTICE, familyColor } from "@/lib/political-families";
 
 export type PanelState =
@@ -21,7 +22,7 @@ function EndorserLine({ endorser }: { endorser: GroupEndorser }) {
       <strong className="font-semibold">{endorser.name}</strong>
       <span className="text-mute">
         {" "}
-        · {endorser.role} · {endorser.party ?? NO_NUANCE_LABEL}
+        · {endorser.role} · {endorser.partyLabel}
       </span>
     </li>
   );
@@ -86,8 +87,16 @@ export function EndorsementMapPanel({ state, cap }: { state: PanelState; cap: nu
             <ShareBar share={ratio(data.noNuance.count)} axisMax={FULL_AXIS} color="var(--faint)" />
             <ul className="mt-1.5 flex flex-col gap-0.5 border-l-2 border-line pl-3 text-[13px] text-mute">
               {data.noNuance.parts.map(({ part, count }) => (
-                <li key={part} className="flex items-baseline justify-between gap-3">
-                  <span>{NO_NUANCE_PARTS[part]}</span>
+                <li key={part} className="relative flex items-baseline justify-between gap-3">
+                  <span>
+                    {NO_NUANCE_PARTS[part]}
+                    {part === "SMALL_COMMUNE" ? (
+                      <>
+                        {" "}
+                        <InfoDot {...SMALL_COMMUNE_RULE} />
+                      </>
+                    ) : null}
+                  </span>
                   <span className="shrink-0 tabular-nums">
                     {numberFr.format(count)} · {formatShare(count, data.total)}
                   </span>

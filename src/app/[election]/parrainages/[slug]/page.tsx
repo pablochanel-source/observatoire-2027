@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { EndorsementCard } from "@/components/endorsement-card";
 import { EndorsementMap, type MapGroup } from "@/components/endorsement-map";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
+import { InfoDot } from "@/components/info-dot";
 import { FULL_AXIS, ShareBar, formatShare, shareAxis } from "@/components/share-axis";
 import { DEPARTMENT_CODES, GROUPS_WITHOUT_CODE, OVERSEAS_DEPARTMENT_CODES, departmentLabel, departmentRank } from "@/lib/departments";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
@@ -20,7 +21,7 @@ import {
   listHref,
   type ListSortKey,
 } from "@/lib/endorsements";
-import { NO_NUANCE_LABEL, NO_NUANCE_PARTS } from "@/lib/endorser-nuances";
+import { NO_NUANCE_LABEL, NO_NUANCE_PARTS, SMALL_COMMUNE_RULE } from "@/lib/endorser-nuances";
 import { POLITICAL_FAMILY_NOTICE, familyColor } from "@/lib/political-families";
 
 type Props = {
@@ -174,8 +175,16 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
               <ShareBar share={ratio(noNuance.count)} axisMax={FULL_AXIS} color="var(--faint)" />
               <ul className="mt-1.5 flex flex-col gap-0.5 border-l-2 border-line pl-3 text-[13px] text-mute">
                 {noNuance.parts.map(({ part, count }) => (
-                  <li key={part} className="flex items-baseline justify-between gap-3">
-                    <span>{NO_NUANCE_PARTS[part]}</span>
+                  <li key={part} className="relative flex items-baseline justify-between gap-3">
+                    <span>
+                      {NO_NUANCE_PARTS[part]}
+                      {part === "SMALL_COMMUNE" ? (
+                        <>
+                          {" "}
+                          <InfoDot {...SMALL_COMMUNE_RULE} />
+                        </>
+                      ) : null}
+                    </span>
                     <span className="shrink-0 tabular-nums">
                       {numberFr.format(count)} · {share(count)}
                     </span>
@@ -303,7 +312,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                       <td className="md:py-2 md:pr-3">{e.role}</td>
                       <td className="md:py-2 md:pr-3">
                         <span className="text-mute md:hidden">Nuance : </span>
-                        {e.nuance ? `${e.nuance.party}, ${e.nuance.election}` : NO_NUANCE_LABEL}
+                        {e.nuanceLabel}
                       </td>
                       <td className="md:py-2 md:pr-3 md:whitespace-nowrap">
                         <span className="text-mute md:hidden">Département : </span>
