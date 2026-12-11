@@ -167,7 +167,7 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
    - 2017 (jeu `58b9774c88ee3824533614cb`) : 6 publications (01/03 au 18/03/2017), CSV et JSON, déposées 2 à 6 jours après la date de la publication.
    - Changements de format observés : 2017 → 2022 : colonne « Candidat-e parrainé-e » devenue « Candidat », fins de ligne CRLF devenues LF, XLSX ajouté ; entre publications 2022 : « Date de publication » entre guillemets ou non selon le fichier (01/02 au 10/02 et 07/03 : guillemets ; 15/02 au 03/03 : sans) ; UTF-8 sans BOM partout ; intitulés des ressources irréguliers (« XSLX », espaces).
    - Cumul et retraits : chaque publication reprend les précédentes, mais **pas strictement** : 2022 : 4 lignes disparues (08/02 : civilité corrigée ; 10/02 : circonscription corrigée ; 15/02 : candidat corrigé, et 1 ligne disparue sans remplacement) ; 2017 : 106 (dont 103 au 18/03 : libellé de département changé). Aucune ligne modifiée à clé constante : une correction = une ligne retirée + une ligne ajoutée.
-   - 2027 : aucun jeu de données du Conseil constitutionnel sur data.gouv.fr au 11/12/2026 (4 jeux, dont 2017 et 2022) ; `presidentielle2027.conseil-constitutionnel.fr` ne répond pas (le site 2022 répond 200). Décret n° 2026-1137 du 9/12/2026 (JORF du 10/12/2026, https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055222133) : téléservice du Conseil constitutionnel pour les présentations électroniques ; Légifrance en HTTP 403 pour les outils, texte **non lu** : contenu et date d'application non vérifiés (presse : présentations électroniques à partir du 1/01/2027). Rien d'annoncé sur le format ou l'adresse des données 2027.
+   - 2027 : aucun jeu de données du Conseil constitutionnel sur data.gouv.fr au 11/12/2026 (4 jeux, dont 2017 et 2022) ; `presidentielle2027.conseil-constitutionnel.fr` ne répond pas (le site 2022 répond 200). Décret n° 2026-1137 du 9/12/2026 (JORF du 10/12/2026, https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055222133 ; texte collé par Pablo depuis Légifrance le 11/12/2026, Légifrance restant en HTTP 403 pour les outils) : à partir du 1/01/2027, présentations adressées au Conseil constitutionnel par voie postale **ou** par voie électronique (copie du formulaire rempli et signé, par le téléservice du Conseil constitutionnel, après identification électronique présumée fiable et certifiée) ; **aucune règle de publication modifiée** (publication au fur et à mesure, au moins deux fois par semaine, loi n° 62-1292, art. 3, I). Rien d'annoncé sur le format ou l'adresse des données 2027.
 
    **9.2 Ce que l'import 2022 doit changer pour tourner en continu**
    - Source : lire l'API du jeu de données (`/api/1/datasets/{id}/`) et ne traiter que si la ressource « derniers parrainages connus » (ou la plus récente) a une date de modification nouvelle ; date de publication = maximum de « Date de publication » du fichier ; `EndorsementPublication` reste la trace (une ligne par publication, `totalCount`).
@@ -196,7 +196,13 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
    4. Candidats inconnus et alerte selon les décisions.
    5. Nuances 2027 (municipales 2026, législatives 2024, sénatoriales 2023 et 2026) : étude puis import, comme pour 2022.
    6. Route de collecte protégée + planification, au déploiement.
-   7. Dès la création du jeu 2027 par le Conseil constitutionnel : vérifier son format sur la 1re publication, puis brancher.
+   7. Dès la création du jeu 2027 par le Conseil constitutionnel : vérifier son format sur la 1re publication (en-tête, encodage, libellés, ressource fixe « derniers parrainages connus », **colonne éventuelle sur le mode de dépôt, postal ou électronique**, décret n° 2026-1137), puis brancher ; toute colonne nouvelle = arrêt de l'import et décision de Pablo.
+
+   **9.5 Décisions de Pablo (11/12/2026, rapport 9d110bb)**
+   - Planification : (C) lancement manuel (`npx tsx`) deux fois par semaine tant que le site n'est pas déployé ; puis (A) Vercel Pro, choix entre Cron Jobs et Schedules à trancher au déploiement ; vérification toutes les heures, et toutes les 15 min les mardis et jeudis de 17 h à 22 h (heure de Paris).
+   - Candidats inconnus : (A) table de correspondance tenue à la main + alerte listant les nouveaux noms et leur nombre de parrainages.
+   - Alerte : (A) courriel par Resend.
+   - Retraits : (B) arrêt au-delà de 1 % des lignes de la publication précédente, avec la liste des retraits dans l'alerte ; en dessous, retraits appliqués et listés.
 
 ## 8. Points ouverts
 

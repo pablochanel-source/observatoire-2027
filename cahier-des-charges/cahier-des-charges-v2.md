@@ -108,6 +108,8 @@ Toutes les tables de données portent `sourceUrl`, `publishedAt`, `collectedAt` 
 | Faire une procuration en ligne | https://www.maprocuration.gouv.fr/ | Fiche Service-Public F1604 |
 | Comprendre le vote par procuration | https://www.service-public.gouv.fr/particuliers/vosdroits/F1604 | Service-Public |
 
+**Procuration, information à afficher avec ces liens (décret n° 2026-1137 du 9/12/2026, JORF du 10/12/2026, https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055222133 ; code électoral, art. R. 72) :** pour les scrutins dont le 1er tour a lieu après le 1/04/2027, donc la présidentielle 2027, la procuration doit être demandée **au plus tard le vendredi précédant chaque tour, à minuit** (16/04/2027 pour le 1er tour du 18/04, 30/04/2027 pour le 2nd tour du 2/05, dates calculées). Texte de la règle stocké en un seul endroit du code, avec pastille « i » et lien vers le texte officiel (§3 de CLAUDE.md).
+
 Règles : liens externes uniquement, ouverts dans un nouvel onglet, jamais de formulaire ni de collecte de données sur ces démarches. Aucun lien ou bouton « voter en ligne ». Liens à revérifier avant la mise en ligne.
 
 ## 6. Conformité
