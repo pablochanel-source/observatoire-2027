@@ -1,8 +1,8 @@
 // Sources de la carte des parrainages d'un candidat (décisions de Pablo du 11/12/2026, carte MapLibre GL JS).
 // Seul endroit où sont écrites l'adresse du fond de carte, ses conditions et la source des positions des communes.
 
-/** Thème de la carte : suit le thème du site (préférence du système, `color-scheme: light dark` dans globals.css). */
-export type MapTheme = "light" | "dark";
+/** Thème de la carte : suit le thème affiché du site (src/lib/theme.ts). */
+export type { ResolvedTheme as MapTheme } from "@/lib/theme";
 
 /**
  * Fond de carte : OpenFreeMap, style Liberty en thème clair (décision de Pablo du 11/12/2026, remplace Positron, trop terne)

@@ -13,6 +13,13 @@
   --red: #d6202f;
   --blue: light-dark(#1f3fbf, #8197ff);
 }
+/* Thème choisi avec le bouton de l'en-tête (src/lib/theme.ts) ; sans attribut : préférence du système. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
 
 @theme inline {
   --color-bg: var(--bg);
@@ -90,8 +97,11 @@ body {
   color: var(--blue);
 }
 /* Bouton « i » de l'attribution compacte : icône noire de MapLibre, rendue claire sur le fond sombre de la carte. */
+:root[data-theme="dark"] .maplibregl-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
 @media (prefers-color-scheme: dark) {
-  .maplibregl-map .maplibregl-ctrl-attrib-button {
+  :root:not([data-theme="light"]) .maplibregl-map .maplibregl-ctrl-attrib-button {
     filter: invert(1);
   }
 }

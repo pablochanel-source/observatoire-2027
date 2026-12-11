@@ -24,6 +24,8 @@ Conception : **mobile d'abord**, adaptée téléphone, tablette et ordinateur ; 
 
 Règles officielles expliquées : tout chiffre ou indicateur soumis à une règle officielle (parrainages 500 / 30 départements / 50 maximum, temps de parole, réserve électorale, mentions des sondages…) affiche une **pastille « i »** accessible (survol sur ordinateur, toucher sur mobile, clavier) qui explique la règle en une phrase simple, avec le lien vers le texte officiel. Le texte de chaque règle est stocké en un seul endroit du code, sourcé. La pastille sera construite avec l'écran Parrainages.
 
+Thème (décision du 11/12/2026) : bouton dans l'en-tête de toutes les pages (icône soleil, lune, ou demi-disque pour automatique), trois états clair / sombre / automatique selon le système, un clic passe au suivant ; choix mémorisé dans le navigateur, appliqué avant le premier affichage (pas de flash) ; la carte des parrainages bascule entre les fonds OpenFreeMap Liberty et Dark.
+
 ## 2. Modules
 
 **Priorité 1**

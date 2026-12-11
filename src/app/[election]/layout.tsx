@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { ModuleNav } from "@/components/module-nav";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { electionName, getElectionBySlug } from "@/lib/election";
 
 export default async function ElectionLayout({
@@ -28,7 +29,10 @@ export default async function ElectionLayout({
               />
               Observatoire Électoral
             </p>
-            <p className="text-[15px] font-semibold">{electionName(election)}</p>
+            <div className="flex items-center gap-3">
+              <p className="text-[15px] font-semibold">{electionName(election)}</p>
+              <ThemeToggle />
+            </div>
           </div>
           <ModuleNav electionSlug={election.slug} />
         </div>

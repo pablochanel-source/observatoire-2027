@@ -21,6 +21,7 @@ import type { GroupCommune } from "@/lib/endorsements";
 import { NO_NUANCE_LABEL } from "@/lib/endorser-nuances";
 import { OPENFREEMAP_SOURCE, type MapTheme } from "@/lib/map-sources";
 import { FAMILY_STYLES } from "@/lib/political-families";
+import { resolvedTheme, watchResolvedTheme } from "@/lib/theme";
 import type { PoliticalFamily } from "@/generated/prisma/enums";
 
 // Worker de MapLibre servi par le bundler (méthode documentée pour Next.js 15 et Turbopack).
@@ -63,10 +64,6 @@ const OVERLAY = {
   light: { line: "#7c8190", tint: "#1f3fbf", neutral: "#7c8190", pinStroke: "#ffffff", pinText: "#ffffff" },
   dark: { line: "#8a90a0", tint: "#8197ff", neutral: "#a2a7b5", pinStroke: "#121318", pinText: "#121318" },
 } as const;
-
-function currentTheme(): MapTheme {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
 
 function boundsOf(features: readonly DepartmentFeature[]): Bounds {
   const b: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
@@ -194,8 +191,7 @@ export default function EndorsementMapCanvas({
       boundsRef.current.set(METRO, boundsOf(departments.features.filter((f) => !f.properties.code.startsWith("97"))));
       const names = new Map(departments.features.map((f) => [f.properties.code, f.properties.nom]));
 
-      const media = window.matchMedia("(prefers-color-scheme: dark)");
-      state.theme = currentTheme();
+      state.theme = resolvedTheme();
 
       const filterOn = (code: string | null) => ["==", ["get", "code"], code ?? ""] as ["==", ["get", string], string];
       const buildStyle = (next: StyleSpecification): StyleSpecification => {
@@ -334,13 +330,15 @@ export default function EndorsementMapCanvas({
         if (typeof code === "string") state.onSelect(code);
       });
 
+      // Thème du site (bouton de l'en-tête ou préférence du système) : style rechargé seulement s'il change.
       const onThemeChange = () => {
-        state.theme = currentTheme();
+        const theme = resolvedTheme();
+        if (theme === state.theme) return;
+        state.theme = theme;
         state.styleReady = false;
         map.setStyle(OPENFREEMAP_SOURCE.styleUrls[state.theme], { transformStyle: (_previous, next) => buildStyle(next), diff: false });
       };
-      media.addEventListener("change", onThemeChange);
-      removeThemeListener = () => media.removeEventListener("change", onThemeChange);
+      removeThemeListener = watchResolvedTheme(onThemeChange);
     };
     start().catch((error: unknown) => {
       console.error(error);
