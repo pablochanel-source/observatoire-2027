@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  AllianceSentence,
+  AllianceSource,
+  AllianceStatusBadge,
+  eventDateLabel,
+} from "@/components/alliance-timeline";
 import { EndorsementCard } from "@/components/endorsement-card";
 import { EndorsementMap, type MapGroup } from "@/components/endorsement-map";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
@@ -17,6 +23,7 @@ import {
   departmentRank,
 } from "@/lib/departments";
 import { REGIONS_2022 } from "@/lib/regions";
+import { ALLIANCE_CANDIDATE_PARAM, ALLIANCE_TYPE_LABELS, getAllianceEvents } from "@/lib/alliances";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
 import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
@@ -82,6 +89,9 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
   if (!data) {
     notFound();
   }
+
+  const alliances = await getAllianceEvents(election.id, data.row.candidate.slug);
+  const alliancesHref = `/${election.slug}/alliances?${ALLIANCE_CANDIDATE_PARAM}=${data.row.candidate.slug}`;
 
   const {
     publication,
@@ -168,6 +178,31 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
           <p id={FAMILY_NOTICE_ID} className="mt-2 text-sm text-mute">
             Couleurs et familles politiques : {POLITICAL_FAMILY_NOTICE}.
           </p>
+          {alliances.length > 0 ? (
+            <section aria-labelledby="alliances-title" className="mt-4 rounded-xl border border-line p-4">
+              <h2 id="alliances-title" className="mb-3 font-display text-[19px] font-bold">
+                Alliances et ralliements
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {alliances.map((event) => (
+                  <li key={event.id} className="text-sm">
+                    <p className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-mute">
+                      <span className="first-letter:uppercase">{eventDateLabel(event.eventDate)}</span>
+                      <span>· {ALLIANCE_TYPE_LABELS[event.type]}</span>
+                      <AllianceStatusBadge status={event.status} />
+                    </p>
+                    <AllianceSentence event={event} familyNoticeId={FAMILY_NOTICE_ID} />
+                    <AllianceSource event={event} />
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-sm">
+                <Link href={alliancesHref} className="text-blue underline underline-offset-2">
+                  Voir dans la frise des alliances<span aria-hidden="true"> →</span>
+                </Link>
+              </p>
+            </section>
+          ) : null}
         </div>
 
         <section aria-labelledby="by-party-title" className="rounded-xl border border-line p-4">
