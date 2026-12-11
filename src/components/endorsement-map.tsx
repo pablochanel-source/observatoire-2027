@@ -4,7 +4,7 @@
 // serveur), boutons de recentrage (France métropolitaine, DROM), liste des départements au clavier, groupes hors carte en
 // liste cliquable, panneau du groupe sélectionné chargé à la demande (/api/parrainages/groupe).
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MapFocus } from "@/components/endorsement-map-canvas";
 import { EndorsementMapPanel, type PanelState } from "@/components/endorsement-map-panel";
 import type { CandidateGroupEndorsements, GroupCommune } from "@/lib/endorsements";
@@ -27,14 +27,14 @@ type Props = {
   /** Collectivités sans contour et groupes sans code */
   offMap: readonly MapGroup[];
   cap: number;
-  /** Légende et sources, rendues côté serveur */
-  footer: ReactNode;
+  /** Sources de la carte hors fond (HTML), ajoutées au contrôle d'attribution */
+  attribution: string;
 };
 
 const numberFr = new Intl.NumberFormat("fr-FR");
 const NO_COMMUNES: readonly GroupCommune[] = [];
 
-export function EndorsementMap({ electionSlug, candidateSlug, candidateName, departments, overseas, offMap, cap, footer }: Props) {
+export function EndorsementMap({ electionSlug, candidateSlug, candidateName, departments, overseas, offMap, cap, attribution }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = useState<PanelState>({ status: "idle" });
   const [focus, setFocus] = useState<MapFocus>({ zone: "metro", key: 0 });
@@ -120,6 +120,7 @@ export function EndorsementMap({ electionSlug, candidateSlug, candidateName, dep
             communes={communes}
             focus={focus}
             onSelect={select}
+            attribution={attribution}
           />
         </div>
         <div
@@ -133,8 +134,7 @@ export function EndorsementMap({ electionSlug, candidateSlug, candidateName, dep
       </div>
 
       <div className="mt-4 grid gap-4 text-sm lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div>{footer}</div>
-        <div>
+        <div className="lg:col-start-2">
           <h3 className="mb-2 font-medium">Hors carte</h3>
           <ul className="flex flex-col gap-1">
             {offMap.map((group) => (

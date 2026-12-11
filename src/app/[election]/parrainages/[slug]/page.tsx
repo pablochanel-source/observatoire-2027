@@ -5,11 +5,11 @@ import { EndorsementCard } from "@/components/endorsement-card";
 import { EndorsementMap, type MapGroup } from "@/components/endorsement-map";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
 import { FULL_AXIS, ShareBar, formatShare, shareAxis } from "@/components/share-axis";
-import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import { DEPARTMENT_CODES, GROUPS_WITHOUT_CODE, OVERSEAS_DEPARTMENT_CODES, departmentLabel, departmentRank } from "@/lib/departments";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
+import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
-import { COMMUNE_POSITIONS_SOURCE, OPENFREEMAP_SOURCE } from "@/lib/map-sources";
+import { COMMUNE_POSITIONS_SOURCE, OPEN_LICENCE } from "@/lib/map-sources";
 import {
   ENDORSEMENTS_PAGE_SIZE,
   endorsementStatus,
@@ -28,11 +28,22 @@ const FAMILY_NOTICE_ID = "family-notice";
 /** Groupes toujours listés hors carte, même à 0 (choix 6 du 11/12/2026) : collectivités sans contour, puis groupes sans code. */
 const OFF_MAP_GROUPS: readonly string[] = ["975", "977", "978", "986", "987", "988", ...GROUPS_WITHOUT_CODE.map(([group]) => group)];
 
-function sourceDate(isoDate: string): string {
-  return formatPublishedAt(new Date(`${isoDate}T12:00:00Z`));
-}
-
 const numberFr = new Intl.NumberFormat("fr-FR");
+
+/**
+ * Sources IGN de la carte (Licence ouverte 2.0 : producteur et date de mise à jour), ajoutées au contrôle d'attribution
+ * de MapLibre après celle du fond OpenFreeMap (décision de Pablo du 11/12/2026). Une seule mention : MapLibre range les
+ * mentions de la plus courte à la plus longue. Texte HTML fixe, sans donnée saisie.
+ */
+function mapAttribution(): string {
+  const link = (url: string, text: string) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const edition = (isoDate: string) => formatPublishedAt(new Date(`${isoDate}T12:00:00Z`));
+  return [
+    `Contours des départements : ${link(DEPARTMENT_CONTOURS.url, DEPARTMENT_CONTOURS.label)}, édition du ${edition(DEPARTMENT_CONTOURS.edition)}, simplifiés`,
+    `position des communes : ${link(COMMUNE_POSITIONS_SOURCE.url, COMMUNE_POSITIONS_SOURCE.label)}, édition du ${edition(COMMUNE_POSITIONS_SOURCE.edition)}`,
+    link(OPEN_LICENCE.url, OPEN_LICENCE.label),
+  ].join(" ; ");
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { election: electionSlug, slug } = await params;
@@ -184,13 +195,9 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
       </div>
 
       <section aria-labelledby="map-title" className="mb-8 rounded-xl border border-line p-4">
-        <h2 id="map-title" className="mb-1 font-display text-[19px] font-bold">
+        <h2 id="map-title" className="mb-3 font-display text-[19px] font-bold">
           Par département
         </h2>
-        <p className="mb-3 text-sm text-mute">
-          Présentations publiées pour {row.candidate.fullName} dans chaque département ; au-delà de {cap}, elles ne comptent
-          pas pour les {ENDORSEMENT_RULES.minEndorsements}. Cliquez sur un département pour voir ses communes et ses parrains.
-        </p>
         <EndorsementMap
           electionSlug={election.slug}
           candidateSlug={row.candidate.slug}
@@ -199,46 +206,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
           overseas={OVERSEAS_DEPARTMENT_CODES.map(groupOf)}
           offMap={offMap}
           cap={cap}
-          footer={
-            <div className="flex flex-col gap-2 text-xs text-mute">
-              <p>
-                Épingle : une par commune ayant au moins un parrain, avec le nombre d&apos;élus s&apos;il y en a plusieurs ;
-                couleur de la famille du parti ({POLITICAL_FAMILY_NOTICE}), gris si sans nuance officielle, nuance
-                « Divers » ou partis de familles différentes. Élus sans commune (parlementaires, conseillers départementaux
-                et régionaux…) : dans le panneau, sans épingle.
-              </p>
-              <p>
-                Fond de carte :{" "}
-                <a href={OPENFREEMAP_SOURCE.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-                  {OPENFREEMAP_SOURCE.label}
-                  <span className="sr-only"> (nouvel onglet)</span>
-                </a>
-                , style {OPENFREEMAP_SOURCE.styleLabels.light} en thème clair et {OPENFREEMAP_SOURCE.styleLabels.dark} en thème
-                sombre ;{" "}
-                <a href={OPENFREEMAP_SOURCE.dataUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-                  {OPENFREEMAP_SOURCE.dataLabel}
-                  <span className="sr-only"> (nouvel onglet)</span>
-                </a>{" "}
-                <a href={OPENFREEMAP_SOURCE.osmUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-                  {OPENFREEMAP_SOURCE.osmLabel}
-                  <span className="sr-only"> (nouvel onglet)</span>
-                </a>
-                . Contours
-                des départements :{" "}
-                <a href={DEPARTMENT_CONTOURS.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-                  {DEPARTMENT_CONTOURS.label}
-                  <span className="sr-only"> (nouvel onglet)</span>
-                </a>
-                , édition du {sourceDate(DEPARTMENT_CONTOURS.edition)}, {DEPARTMENT_CONTOURS.license}, simplifiés. Position
-                des communes :{" "}
-                <a href={COMMUNE_POSITIONS_SOURCE.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-                  {COMMUNE_POSITIONS_SOURCE.label}
-                  <span className="sr-only"> (nouvel onglet)</span>
-                </a>
-                , édition du {sourceDate(COMMUNE_POSITIONS_SOURCE.edition)}, {COMMUNE_POSITIONS_SOURCE.license}.
-              </p>
-            </div>
-          }
+          attribution={mapAttribution()}
         />
       </section>
 

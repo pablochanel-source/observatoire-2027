@@ -1,6 +1,6 @@
 "use client";
 
-// Carte MapLibre GL JS des parrainages d'un candidat (décisions de Pablo du 11/12/2026) : fond OpenFreeMap (Positron en thème
+// Carte MapLibre GL JS des parrainages d'un candidat (décisions de Pablo du 11/12/2026) : fond OpenFreeMap (Liberty en thème
 // clair, Dark en thème sombre), contours fins des départements sans aplat, département survolé ou sélectionné légèrement teinté, une épingle par
 // commune du département sélectionné (couleur de la famille du parti, nombre d'élus). Chargé sans rendu serveur
 // (next/dynamic, ssr: false) : la librairie a besoin de window et de WebGL.
@@ -51,6 +51,8 @@ export type EndorsementMapCanvasProps = {
   communes: readonly GroupCommune[];
   focus: MapFocus;
   onSelect: (group: string) => void;
+  /** Sources de la carte hors fond (HTML fixe), après l'attribution OpenFreeMap des tuiles */
+  attribution: string;
 };
 
 const METRO = "metro";
@@ -145,11 +147,21 @@ function communeContent(commune: GroupCommune): HTMLElement {
   return root;
 }
 
-export default function EndorsementMapCanvas({ label, counts, selected, communes, focus, onSelect }: EndorsementMapCanvasProps) {
+export default function EndorsementMapCanvas({
+  label,
+  counts,
+  selected,
+  communes,
+  focus,
+  onSelect,
+  attribution,
+}: EndorsementMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const boundsRef = useRef<Map<string, Bounds>>(new Map());
+  // Lu une fois à la création de la carte : texte fixe des sources.
+  const attributionRef = useRef(attribution);
   // État lu par les gestionnaires d'événements et par la construction du style (changement de thème).
   // styleReady : faux entre un setStyle (chargement, changement de thème) et l'événement « style.load ».
   const live = useRef({
@@ -279,8 +291,10 @@ export default function EndorsementMapCanvas({ label, counts, selected, communes
       map.touchZoomRotate.disableRotation();
       map.keyboard.disableRotation();
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      // Attribution OpenFreeMap / OpenMapTiles / OpenStreetMap lue par MapLibre dans la description des tuiles (map-sources.ts).
-      map.addControl(new AttributionControl({ compact: false }), "bottom-right");
+      // Attribution compacte (bouton « i ») : OpenFreeMap / OpenMapTiles / OpenStreetMap, lue par MapLibre dans la description
+      // des tuiles (map-sources.ts), puis sources IGN. Ouverte au chargement, repliée par MapLibre au premier déplacement de la
+      // carte : cas admis par les règles d'attribution d'OpenStreetMap (OSMF, « Attribution Guidelines », cartes interactives).
+      map.addControl(new AttributionControl({ compact: true, customAttribution: attributionRef.current }), "bottom-right");
 
       const tooltip = new Popup({ closeButton: false, closeOnClick: false, className: "map-tooltip", offset: 12 });
       const details = new Popup({ closeButton: true, closeOnClick: true, maxWidth: "320px", offset: 10 });

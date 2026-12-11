@@ -89,3 +89,9 @@ body {
 .maplibregl-map .maplibregl-ctrl-attrib a {
   color: var(--blue);
 }
+/* Bouton « i » de l'attribution compacte : icône noire de MapLibre, rendue claire sur le fond sombre de la carte. */
+@media (prefers-color-scheme: dark) {
+  .maplibregl-map .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
+}

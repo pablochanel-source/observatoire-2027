@@ -5,7 +5,8 @@
 export type MapTheme = "light" | "dark";
 
 /**
- * Fond de carte : OpenFreeMap, style Positron en thème clair et Dark en thème sombre (décision de Pablo du 11/12/2026).
+ * Fond de carte : OpenFreeMap, style Liberty en thème clair (décision de Pablo du 11/12/2026, remplace Positron, trop terne)
+ * et Dark en thème sombre (décision de Pablo du 11/12/2026).
  * Instance publique gratuite, sans clé ni inscription, usage commercial autorisé, sans limite de vues ni de requêtes
  * (openfreemap.org, lu le 11/12/2026) ; fournie « en l'état », sans garantie de disponibilité (openfreemap.org/tos).
  * Données OpenStreetMap, schéma OpenMapTiles. Attribution obligatoire : avec MapLibre, elle est ajoutée automatiquement
@@ -13,18 +14,17 @@ export type MapTheme = "light" | "dark";
  */
 export const OPENFREEMAP_SOURCE = {
   styleUrls: {
-    light: "https://tiles.openfreemap.org/styles/positron",
+    light: "https://tiles.openfreemap.org/styles/liberty",
     dark: "https://tiles.openfreemap.org/styles/dark",
   },
   /** Pile de polices des nombres des épingles : servie par OpenFreeMap et présente dans les deux styles. */
   labelFont: ["Noto Sans Regular"],
-  label: "OpenFreeMap",
-  url: "https://openfreemap.org",
-  styleLabels: { light: "Positron", dark: "Dark" },
-  dataLabel: "© OpenMapTiles",
-  dataUrl: "https://www.openmaptiles.org/",
-  osmLabel: "© OpenStreetMap",
-  osmUrl: "https://www.openstreetmap.org/copyright",
+} as const;
+
+/** Licence ouverte 2.0 (Etalab), citée avec les sources IGN dans l'attribution de la carte. */
+export const OPEN_LICENCE = {
+  label: "Licence ouverte 2.0",
+  url: "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
 } as const;
 
 /**
