@@ -140,6 +140,9 @@ export const DEPARTMENT_CODES: readonly string[] = DEPARTMENTS_BY_CODE.map(([cod
   (code) => code.length === 2 || OVERSEAS_DEPARTMENT_CODES.includes(code),
 );
 
+/** Groupes toujours listés hors carte, même à 0 (choix 6 du 11/12/2026) : collectivités sans contour, puis groupes sans code. */
+export const OFF_MAP_GROUPS: readonly string[] = ["975", "977", "978", "986", "987", "988", ...GROUPS_WITHOUT_CODE.map(([group]) => group)];
+
 /** Vrai si le groupe (Endorsement.quotaGroup) figure dans la table des libellés. */
 export function isKnownGroup(group: string): boolean {
   return LABEL_BY_GROUP.has(group);

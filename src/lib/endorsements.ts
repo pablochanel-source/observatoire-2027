@@ -1,5 +1,13 @@
 import prisma from "@/lib/db";
-import { departmentCode, departmentLabel, departmentLabelWithCode, departmentRank, isKnownGroup } from "@/lib/departments";
+import {
+  DEPARTMENT_CODES,
+  departmentCode,
+  departmentLabel,
+  departmentLabelWithCode,
+  departmentRank,
+  isKnownGroup,
+} from "@/lib/departments";
+import { REGIONS_2022 } from "@/lib/regions";
 import { ENDORSER_NO_NUANCE_LABELS, NO_NUANCE_PARTS, nuanceParty, type NoNuancePart } from "@/lib/endorser-nuances";
 import { roleGroup } from "@/lib/endorsement-roles";
 import { ENDORSEMENT_RULES, computeEndorsementQuota, type EndorsementQuota } from "@/lib/endorsement-rules";
@@ -126,7 +134,8 @@ export type ListSortKey = (typeof LIST_SORT_KEYS)[number];
 export type ListOrder = "asc" | "desc";
 export const DEFAULT_LIST_SORT: ListSortKey = "departement";
 export const DEFAULT_LIST_ORDER: ListOrder = "asc";
-const SEARCH_MAX_LENGTH = 100;
+/** Longueur maximale de la recherche ?q= (au-delà, tronquée côté serveur ; même limite sur le champ). */
+export const SEARCH_MAX_LENGTH = 100;
 
 /** Recherche, tri et page de la liste lus dans l'adresse (?q=, ?tri=, ?ordre=, ?page=) ; valeur invalide = défaut. */
 export type ListQuery = { q: string; sort: ListSortKey; order: ListOrder; page: number };
@@ -201,6 +210,8 @@ export type CandidateEndorsementPage = {
   query: ListQuery;
   /** Élus retenus par la recherche (tous si aucune recherche) */
   resultCount: number;
+  /** Élus retenus par la recherche, par groupe quotaGroup (nombre exporté selon le périmètre choisi) */
+  resultCountsByGroup: Map<string, number>;
   items: EndorsementListItem[];
 };
 
@@ -390,6 +401,9 @@ export async function getCandidateEndorsementPage(
   if (!list) return null;
   const { summary, row, countsByGroup, byParty, noNuance, nuanceSources, nuanceById, q, sort, order, sorted } = list;
 
+  const resultCountsByGroup = new Map<string, number>();
+  for (const e of sorted) resultCountsByGroup.set(e.quotaGroup, (resultCountsByGroup.get(e.quotaGroup) ?? 0) + 1);
+
   const pageCount = Math.max(1, Math.ceil(sorted.length / ENDORSEMENTS_PAGE_SIZE));
   const page = parsePage(params.page, pageCount);
   const items = sorted.slice((page - 1) * ENDORSEMENTS_PAGE_SIZE, page * ENDORSEMENTS_PAGE_SIZE).map((e) => ({
@@ -411,6 +425,7 @@ export async function getCandidateEndorsementPage(
     pageCount,
     query: { q, sort, order, page },
     resultCount: sorted.length,
+    resultCountsByGroup,
     items,
   };
 }
@@ -426,11 +441,72 @@ export type EndorsementExportRow = {
   nuanceElection: string;
 };
 
+/**
+ * Périmètre de l'export (décision de Pablo du 11/12/2026) : toute la France (groups null), régions 2016 et groupes hors
+ * carte, c'est-à-dire tout groupe connu sans contour (?region=32,975), ou départements (?dep=59,62). fileSuffix complète le nom du fichier.
+ */
+export type ExportPerimeter = { groups: ReadonlySet<string> | null; fileSuffix: string };
+
+/** Au-delà, le nom du fichier donne le nombre de zones au lieu de leur liste (noms de fichier limités à 255 octets). */
+const FILE_SUFFIX_MAX_ITEMS = 8;
+
+/** Texte sans accents ni ponctuation pour un nom de fichier (« Français de l'étranger » → « francais-de-l-etranger »). */
+function fileToken(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function splitCodes(value: string): string[] | null {
+  const codes = [...new Set(value.split(",").map((code) => code.trim()))];
+  return codes.length === 0 || codes.some((code) => code === "") ? null : codes;
+}
+
+/** Lit ?region= ou ?dep= de l'adresse de l'export ; message d'erreur si un code est inconnu ou si les deux sont donnés. */
+export function parseExportPerimeter(region: string | null, dep: string | null): ExportPerimeter | { error: string } {
+  if (region !== null && dep !== null) return { error: "Choisir region ou dep, pas les deux." };
+  if (region !== null) {
+    const codes = splitCodes(region);
+    if (codes === null) return { error: "Paramètre region vide ou mal formé." };
+    const groups = new Set<string>();
+    const tokens: string[] = [];
+    for (const code of codes) {
+      const found = REGIONS_2022.find((r) => r.code === code);
+      if (found) {
+        for (const department of found.departments) groups.add(department);
+        tokens.push(code);
+      } else if (isKnownGroup(code) && !DEPARTMENT_CODES.includes(code)) {
+        // Groupe hors carte : collectivité sans contour ou groupe sans code (src/lib/departments.ts)
+        groups.add(code);
+        tokens.push(departmentCode(code) ?? fileToken(departmentLabel(code)));
+      } else {
+        return { error: `Région ou groupe inconnu : ${code}` };
+      }
+    }
+    const suffix = tokens.length > FILE_SUFFIX_MAX_ITEMS ? `${tokens.length}-regions` : tokens.join("-");
+    return { groups, fileSuffix: `-region-${suffix}` };
+  }
+  if (dep !== null) {
+    const codes = splitCodes(dep);
+    if (codes === null) return { error: "Paramètre dep vide ou mal formé." };
+    const unknown = codes.find((code) => !DEPARTMENT_CODES.includes(code));
+    if (unknown !== undefined) return { error: `Département inconnu : ${unknown}` };
+    codes.sort((a, b) => departmentRank(a) - departmentRank(b));
+    const suffix = codes.length > FILE_SUFFIX_MAX_ITEMS ? `${codes.length}-departements` : codes.join("-");
+    return { groups: new Set(codes), fileSuffix: `-${suffix}` };
+  }
+  return { groups: null, fileSuffix: "" };
+}
+
 const NOT_APPLICABLE = "—";
 const NOT_COMMUNICATED = "Non communiqué";
 
 /**
- * Export Excel de la liste des élus d'un candidat : toutes les lignes retenues par la recherche, dans l'ordre du tri.
+ * Export Excel de la liste des élus d'un candidat : toutes les lignes retenues par la recherche et le périmètre (régions,
+ * groupes hors carte ou départements), dans l'ordre du tri.
  * Parti : libellé de la liste (sans nuance : ENDORSER_NO_NUANCE_LABELS) ; élection d'origine : celle du fichier officiel
  * (« municipales 2020 » pour les petites communes), « — » sans source. null si le slug est inconnu pour l'élection.
  */
@@ -438,10 +514,13 @@ export async function getCandidateEndorsementExport(
   electionId: string,
   candidateSlug: string,
   params: ListParams,
+  perimeter: ExportPerimeter,
 ): Promise<{ candidateSlug: string; rows: EndorsementExportRow[] } | null> {
   const list = await loadCandidateList(electionId, candidateSlug, params);
   if (!list) return null;
-  const rows = list.sorted.map((e) => ({
+  const { groups } = perimeter;
+  const selected = groups === null ? list.sorted : list.sorted.filter((e) => groups.has(e.quotaGroup));
+  const rows = selected.map((e) => ({
     lastName: e.lastName ?? NOT_COMMUNICATED,
     firstName: e.firstName ?? NOT_COMMUNICATED,
     role: e.role,

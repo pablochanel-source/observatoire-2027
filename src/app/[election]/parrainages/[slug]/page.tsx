@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EndorsementCard } from "@/components/endorsement-card";
@@ -7,7 +6,17 @@ import { EndorsementMap, type MapGroup } from "@/components/endorsement-map";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
 import { InfoDot } from "@/components/info-dot";
 import { FULL_AXIS, ShareBar, formatShare, shareAxis } from "@/components/share-axis";
-import { DEPARTMENT_CODES, GROUPS_WITHOUT_CODE, OVERSEAS_DEPARTMENT_CODES, departmentLabel, departmentRank } from "@/lib/departments";
+import { EndorsementExport, type ExportZone } from "@/components/endorsement-export";
+import { EndorsementListSearch } from "@/components/endorsement-list-search";
+import {
+  DEPARTMENT_CODES,
+  OFF_MAP_GROUPS,
+  OVERSEAS_DEPARTMENT_CODES,
+  departmentLabel,
+  departmentLabelWithCode,
+  departmentRank,
+} from "@/lib/departments";
+import { REGIONS_2022 } from "@/lib/regions";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
 import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import { ENDORSEMENT_RULES } from "@/lib/endorsement-rules";
@@ -16,6 +25,7 @@ import {
   DEFAULT_LIST_ORDER,
   DEFAULT_LIST_SORT,
   ENDORSEMENTS_PAGE_SIZE,
+  SEARCH_MAX_LENGTH,
   endorsementStatus,
   exportHref,
   getCandidateEndorsementPage,
@@ -32,8 +42,6 @@ type Props = {
 
 const FAMILY_NOTICE_ID = "family-notice";
 
-/** Groupes toujours listés hors carte, même à 0 (choix 6 du 11/12/2026) : collectivités sans contour, puis groupes sans code. */
-const OFF_MAP_GROUPS: readonly string[] = ["975", "977", "978", "986", "987", "988", ...GROUPS_WITHOUT_CODE.map(([group]) => group)];
 
 const numberFr = new Intl.NumberFormat("fr-FR");
 
@@ -76,7 +84,20 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
     notFound();
   }
 
-  const { publication, row, byParty, noNuance, nuanceSources, countsByGroup, page, pageCount, query, resultCount, items } = data;
+  const {
+    publication,
+    row,
+    byParty,
+    noNuance,
+    nuanceSources,
+    countsByGroup,
+    page,
+    pageCount,
+    query,
+    resultCount,
+    resultCountsByGroup,
+    items,
+  } = data;
   const total = row.quota.total;
   const share = (count: number) => formatShare(count, total);
   // Barres de parti : axe de 0 au premier palier rond au-dessus de la plus grande part ; barre grise : axe de 0 à 100 % ;
@@ -99,6 +120,17 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
   const offMap = [...new Set([...OFF_MAP_GROUPS, ...[...countsByGroup.keys()].filter((group) => !mapped.has(group))])]
     .sort((a, b) => departmentRank(a) - departmentRank(b))
     .map(groupOf);
+  // Export : nombre d'élus retenus par la recherche dans chaque zone (régions 2016 puis groupes hors carte, départements).
+  const found = (code: string) => resultCountsByGroup.get(code) ?? 0;
+  const exportRegions: ExportZone[] = [
+    ...REGIONS_2022.map((r) => ({ code: r.code, label: r.label, count: r.departments.reduce((sum, d) => sum + found(d), 0) })),
+    ...offMap.map((g) => ({ code: g.code, label: g.label, count: found(g.code) })),
+  ];
+  const exportDepartments: ExportZone[] = DEPARTMENT_CODES.map((code) => ({
+    code,
+    label: departmentLabelWithCode(code),
+    count: found(code),
+  }));
 
   return (
     <>
@@ -227,23 +259,25 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
           offMap={offMap}
           cap={cap}
           attribution={mapAttribution()}
+          search={
+            <EndorsementListSearch
+              action={basePath}
+              q={query.q}
+              sort={query.sort !== DEFAULT_LIST_SORT ? query.sort : null}
+              order={query.order !== DEFAULT_LIST_ORDER ? query.order : null}
+              clearHref={listHref(basePath, { ...query, q: "", page: 1 })}
+              maxLength={SEARCH_MAX_LENGTH}
+            />
+          }
         />
         {total > 0 ? (
-          // Lien simple (pas de préchargement) : le fichier reprend la recherche et le tri de la liste, toutes les pages.
-          <p className="mt-4">
-            <a
-              href={exportHref(election.slug, row.candidate.slug, query)}
-              download
-              className="inline-flex items-center gap-2 rounded-full border border-ink px-4 py-2 text-sm font-medium hover:bg-soft"
-            >
-              <span aria-hidden="true">↓</span>
-              Exporter en Excel
-              <span className="text-mute">
-                ({numberFr.format(resultCount)} élu{resultCount > 1 ? "s" : ""}
-                {query.q !== "" ? ` pour « ${query.q} »` : ""})
-              </span>
-            </a>
-          </p>
+          <EndorsementExport
+            baseHref={exportHref(election.slug, row.candidate.slug, query)}
+            total={resultCount}
+            q={query.q}
+            regions={exportRegions}
+            departments={exportDepartments}
+          />
         ) : null}
       </section>
 
@@ -253,32 +287,6 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
         </h2>
         {total > 0 ? (
           <>
-            <Form action={basePath} scroll={false} role="search" className="mb-3 flex flex-wrap items-end gap-2 text-sm">
-              <label className="flex min-w-[260px] flex-1 flex-col gap-1">
-                <span className="text-mute">Rechercher un élu (nom, commune, mandat, département)</span>
-                <input
-                  type="search"
-                  name="q"
-                  defaultValue={query.q}
-                  maxLength={100}
-                  className="rounded-md border border-line bg-bg px-3 py-2"
-                />
-              </label>
-              {query.sort !== DEFAULT_LIST_SORT ? <input type="hidden" name="tri" value={query.sort} /> : null}
-              {query.order !== DEFAULT_LIST_ORDER ? <input type="hidden" name="ordre" value={query.order} /> : null}
-              <button type="submit" className="rounded-full border border-ink px-4 py-2 font-medium">
-                Rechercher
-              </button>
-              {query.q !== "" ? (
-                <Link
-                  href={listHref(basePath, { ...query, q: "", page: 1 })}
-                  scroll={false}
-                  className="rounded-full border border-line px-4 py-2 hover:border-ink"
-                >
-                  Effacer
-                </Link>
-              ) : null}
-            </Form>
             <p role="status" className="mb-3 text-sm text-mute">
               {query.q !== "" ? (
                 <>
