@@ -159,7 +159,44 @@ Clé d'unicité : `(electionId, officialName, role, departmentCode, constituency
    - Données : Route Handler `/api/parrainages/groupe?election=&candidat=&groupe=` (`getCandidateGroupEndorsements`, `src/lib/endorsements.ts`), chargé à la demande ; calcul des barres par parti partagé avec la page (`summarizeNuances`). Tout visible tant que l'authentification n'existe pas (paywall à brancher dans ce Route Handler).
    - Retirés : `src/lib/department-map.ts`, `src/components/department-map.tsx`, `department-map-view.tsx`, jetons `--map-0` à `--map-5`.
    - Contrôle : pour les 12 candidats, somme des panneaux des 101 départements + groupes hors carte = total (576 à 2 636), et dans chaque panneau, élus des communes + élus sans commune = total du groupe.
-9. Branchement 2027 : collecte automatique (Vercel Cron) dès la publication du jeu de données 2027 ; format à revérifier.
+9. Branchement 2027 : étude du 11/12/2026 (sans code ni base), décisions de Pablo attendues.
+
+   **9.1 Publications 2022 et 2017 (API data.gouv.fr, fichiers relus le 11/12/2026)**
+   - Règle : loi n° 62-1292, art. 3, I (compilation du Conseil constitutionnel, https://www.conseil-constitutionnel.fr/sites/default/files/2021-11/20211_loi62.pdf) : « Au fur et à mesure de la réception des présentations, le Conseil constitutionnel rend publics, au moins deux fois par semaine, le nom et la qualité des citoyens qui ont valablement présenté des candidats » ; « Une fois envoyée, une présentation ne peut être retirée » ; présentations reçues « au plus tard le sixième vendredi précédant le premier tour de scrutin à dix-huit heures », soit le **12/03/2027 à 18 h** pour un 1er tour le 18/04/2027 ; liste des candidats « au plus tard le quatrième vendredi précédant le premier tour », soit le **26/03/2027** (dates calculées).
+   - 2022 (jeu `61f109d1fdf76c4be0604d0c`, créé le 26/01/2022, fréquence `semiweekly`) : 11 publications, mardi et jeudi (01/02 au 03/03), dernière le lundi 07/03 ; dépôt sur data.gouv.fr le jour même entre 17 h 09 et 19 h 21 (UTC), sauf celles des 17/02 et 24/02, déposées le lendemain (08 h 59 et 11 h 15). Par publication : 3 nouvelles ressources (CSV, JSON, XLSX) à une nouvelle adresse horodatée (`/AAAAMMJJ-HHMMSS/`), plus une ressource fixe « derniers parrainages connus » (id `3e34f95f-917f-4d34-9524-eec88284bfd1`) remplacée à chaque fois ; adresse stable qui redirige vers la dernière version : https://www.data.gouv.fr/fr/datasets/r/3e34f95f-917f-4d34-9524-eec88284bfd1 (301 vérifié).
+   - 2017 (jeu `58b9774c88ee3824533614cb`) : 6 publications (01/03 au 18/03/2017), CSV et JSON, déposées 2 à 6 jours après la date de la publication.
+   - Changements de format observés : 2017 → 2022 : colonne « Candidat-e parrainé-e » devenue « Candidat », fins de ligne CRLF devenues LF, XLSX ajouté ; entre publications 2022 : « Date de publication » entre guillemets ou non selon le fichier (01/02 au 10/02 et 07/03 : guillemets ; 15/02 au 03/03 : sans) ; UTF-8 sans BOM partout ; intitulés des ressources irréguliers (« XSLX », espaces).
+   - Cumul et retraits : chaque publication reprend les précédentes, mais **pas strictement** : 2022 : 4 lignes disparues (08/02 : civilité corrigée ; 10/02 : circonscription corrigée ; 15/02 : candidat corrigé, et 1 ligne disparue sans remplacement) ; 2017 : 106 (dont 103 au 18/03 : libellé de département changé). Aucune ligne modifiée à clé constante : une correction = une ligne retirée + une ligne ajoutée.
+   - 2027 : aucun jeu de données du Conseil constitutionnel sur data.gouv.fr au 11/12/2026 (4 jeux, dont 2017 et 2022) ; `presidentielle2027.conseil-constitutionnel.fr` ne répond pas (le site 2022 répond 200). Décret n° 2026-1137 du 9/12/2026 (JORF du 10/12/2026, https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055222133) : téléservice du Conseil constitutionnel pour les présentations électroniques ; Légifrance en HTTP 403 pour les outils, texte **non lu** : contenu et date d'application non vérifiés (presse : présentations électroniques à partir du 1/01/2027). Rien d'annoncé sur le format ou l'adresse des données 2027.
+
+   **9.2 Ce que l'import 2022 doit changer pour tourner en continu**
+   - Source : lire l'API du jeu de données (`/api/1/datasets/{id}/`) et ne traiter que si la ressource « derniers parrainages connus » (ou la plus récente) a une date de modification nouvelle ; date de publication = maximum de « Date de publication » du fichier ; `EndorsementPublication` reste la trace (une ligne par publication, `totalCount`).
+   - Idempotence : relance sans effet si la publication est déjà en base (unicité electionId + publishedAt) ; upsert sur la clé d'unicité existante.
+   - Publications successives : traiter le fichier cumulatif comme l'état complet ; ajouter les nouvelles lignes, **retirer** celles absentes (corrections du Conseil, cf. 9.1) ; arrêt et alerte si les retraits dépassent un seuil (à décider) ; `publishedAt` d'un parrainage = sa « Date de publication » d'origine.
+   - Changement de format : vérifier avant toute écriture : en-tête exact (guillemets tolérés), encodage UTF-8, séparateur, dates `jj/mm/aaaa`, libellés de département connus, total en baisse ; sinon arrêt sans écriture et alerte. 2017 → 2022 montre qu'un nom de colonne peut changer.
+   - Candidats 2027 inconnus : le fichier liste toute personne parrainée (64 en 2022, 52 non candidates ou non retenues) ; la table explicite `CANDIDATE_SLUGS` ne peut plus être fixe : options en 9.3.
+   - Nuances des élus 2027 : dernières élections publiées (data.gouv.fr, ministère de l'Intérieur, Licence ouverte 2.0) : municipales 2026 (T1 et T2, `CODE_NUANCE_DE_LISTE`, élus par liste), législatives 2024 (liste provisoire des élus), sénatoriales 2023 et 2026 (résultats) ; départementales et régionales : 2021 restent les dernières trouvées ; RNE (20/11/2026) : aucune nuance ; grille 2026 et familles 2027 : point ouvert existant (§9). Couverture attendue des maires : 17,8 % (§9).
+   - Référentiel des communes : COG 2027 (décision 4 : COG de l'année de l'élection) ; mêmes rattachements (exceptions à revoir).
+   - Recalculs après chaque import : nuances, positions (communes nouvelles), jauges (calcul déjà côté serveur).
+
+   **9.3 Options**
+   - Planification (le site n'est pas déployé) :
+     - (A) Vercel, route protégée appelée par Cron Jobs : Hobby limité à 1 fois par jour, à l'heure près (±59 min), et réservé à l'usage personnel ou non commercial (conditions de Vercel) ; Pro (20 $/mois, crédit d'usage de 20 $ inclus) : jusqu'à 1 fois par minute ; Cron Jobs annoncés comme fonction ancienne remplacée par Vercel Schedules (bêta ; Hobby : toutes les 15 min, 5 000 exécutions par période) ; durée maximale d'une fonction : 300 s par défaut, durée de l'import en production à mesurer.
+     - (B) GitHub Actions (`schedule`) lançant le script : 5 min minimum, retards possibles en charge (« some queued jobs may be dropped », doc GitHub) ; minutes gratuites du dépôt privé non vérifiées ; secret DATABASE_URL à stocker chez GitHub.
+     - (C) Lancement manuel (`npx tsx`) deux fois par semaine : sans coût, dépend d'une personne.
+     - Recommandation : (C) tant que le site n'est pas déployé, puis (A) en Pro (le paiement par Stripe rend le site commercial) avec vérification toutes les heures et toutes les 15 min les mardis et jeudis de 17 h à 22 h (heure de Paris), relance sans effet si rien n'a changé.
+   - Candidats inconnus : (A) table de correspondance éditée à la main (comme 2022) + alerte avec les noms nouveaux et leur nombre de parrainages, parrainages conservés hors base jusqu'à l'ajout ; (B) création automatique d'un Candidate au statut « présenté » ; (C) nouvelle table d'attente (décision de Pablo, règle des 25 tables). Recommandation : (A).
+   - Alerte : (A) courriel par Resend (déjà prévu dans la pile pour les liens magiques) ; (B) journal + ligne d'état sur la page d'administration. Recommandation : (A).
+   - Seuil de retraits : (A) arrêt dès 1 retrait ; (B) arrêt au-delà de 1 % des lignes ; recommandation : (B), retraits listés dans l'alerte (2017 : 104 au 18/03 sur 14 296, 0,7 %).
+
+   **9.4 Plan**
+   1. Décisions de Pablo (options 9.3).
+   2. Généraliser le script : élection et jeu de données en paramètres, lecture de l'API data.gouv.fr, contrôles de format, ajout et retrait.
+   3. Rejouer les 11 publications 2022 dans l'ordre sur une base de test : état final identique à l'import actuel (12 195 lignes, contrôle sans écart), 4 retraits constatés.
+   4. Candidats inconnus et alerte selon les décisions.
+   5. Nuances 2027 (municipales 2026, législatives 2024, sénatoriales 2023 et 2026) : étude puis import, comme pour 2022.
+   6. Route de collecte protégée + planification, au déploiement.
+   7. Dès la création du jeu 2027 par le Conseil constitutionnel : vérifier son format sur la 1re publication, puis brancher.
 
 ## 8. Points ouverts
 
