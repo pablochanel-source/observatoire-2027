@@ -60,6 +60,27 @@ enum DebateStatus {
   CONFIRME
 }
 
+/// Module « Alliances et ralliements » (cahier §4, modèle validé le 10/12/2026)
+enum AllianceType {
+  SOUTIEN
+  FUSION
+  ACCORD
+  RETRAIT
+  DESISTEMENT
+}
+
+enum AllianceStatus {
+  ANNONCE
+  CONFIRME
+  DEMENTI
+}
+
+/// Sens de l'événement : EMETTEUR soutient, fusionne, se retire ou se désiste ; BENEFICIAIRE le reçoit
+enum AllianceRole {
+  EMETTEUR
+  BENEFICIAIRE
+}
+
 enum HeadlineStatus {
   BROUILLON
   PUBLIE
@@ -113,6 +134,7 @@ model Election {
   turnouts                Turnout[]
   headlines               Headline[]
   debates                 Debate[]
+  allianceEvents          AllianceEvent[]
 
   @@index([status])
   @@index([countryCode])
@@ -193,6 +215,7 @@ model Candidate {
   electionResults      ElectionResult[]
   debateParticipations DebateParticipant[]
   debatePollResults    DebatePollResult[]
+  allianceActors       AllianceActor[]
 
   @@unique([electionId, slug])
 }
@@ -591,4 +614,45 @@ model DebatePollResult {
   candidate Candidate? @relation(fields: [candidateId], references: [id])
 
   @@unique([debateId, pollId, theme, candidateId])
+}
+
+/// Une ligne par statut sourcé : une confirmation ou un démenti est une nouvelle ligne avec sa propre source,
+/// reliée à la précédente par previousEventId ; le statut d'une ligne existante n'est jamais modifié.
+model AllianceEvent {
+  id              String         @id @default(cuid())
+  electionId      String
+  type            AllianceType
+  status          AllianceStatus
+  /// Date de l'événement (déclaration, accord…), distincte de la date de publication de la source
+  eventDate       DateTime       @db.Date
+  /// Résumé court rédigé par l'Observatoire, fidèle à la source
+  summary         String?
+  previousEventId String?
+  sourceUrl       String
+  publishedAt     DateTime
+  collectedAt     DateTime       @default(now())
+
+  election      Election        @relation(fields: [electionId], references: [id])
+  previousEvent AllianceEvent?  @relation("AllianceEventHistory", fields: [previousEventId], references: [id], onDelete: Restrict)
+  nextEvents    AllianceEvent[] @relation("AllianceEventHistory")
+  actors        AllianceActor[]
+
+  @@index([electionId, eventDate])
+  @@index([previousEventId])
+}
+
+/// Exactement un de candidateId et partyName est rempli (contrainte CHECK ajoutée dans la migration)
+model AllianceActor {
+  id          String       @id @default(cuid())
+  eventId     String
+  role        AllianceRole
+  candidateId String?
+  /// Parti saisi en texte (pas de table des partis)
+  partyName   String?
+
+  event     AllianceEvent @relation(fields: [eventId], references: [id])
+  candidate Candidate?    @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+
+  @@index([eventId])
+  @@index([candidateId])
 }

@@ -14,6 +14,7 @@ const MODULES: Module[] = [
   { label: "Accueil", segment: "" },
   { label: "Sondages", segment: null },
   { label: "Parrainages", segment: "parrainages" },
+  { label: "Alliances", segment: "alliances" },
   { label: "Ma commune", segment: null },
   { label: "Agenda", segment: null },
   { label: "Temps de parole", segment: null },

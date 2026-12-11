@@ -10,7 +10,7 @@
 | 2 | **Pas de lien de vote en ligne** (le vote par Internet n'existe pas en France, sauf Français de l'étranger aux législatives). Remplacé par des **liens officiels** : vérifier son inscription, trouver son bureau, procuration en ligne. | Validé par Pablo (09/12/2026) |
 | 3 | Schéma : **24 tables** au lieu de 8 (25 avec `EndorserMobilisation`, décision du 10/12/2026) : `Election` (point 1), `VerificationToken` (lien magique Auth.js), `PollScore` (scores des sondages), `AssetDeclaration` (patrimoine des candidats), les 11 tables issues de la maquette v2 (`evolutions-v2.md` §3) et `EndorsementPublication` (publications des parrainages, `etude-parrainages.md`). | Validé par Pablo (09/12/2026 ; EndorsementPublication le 10/12/2026) |
 | 4 | **Mobile d'abord + PWA** : adaptée téléphone, tablette et ordinateur, installable (manifeste, icônes, notifications push pour les alertes), pas d'app native ; chaque page vérifiée en 375, 768 et 1280 px. | Validé par Pablo (09/12/2026) |
-| 5 | **Module « Alliances et ralliements »** : soutiens, fusions, accords, retraits de candidature, désistements entre les deux tours ; frise chronologique par élection + mention sur la fiche des candidats concernés (§2) | Validé par Pablo (10/12/2026) ; modèle de données validé le 10/12/2026 (§4), appliqué au schéma juste après le module Parrainages |
+| 5 | **Module « Alliances et ralliements »** : soutiens, fusions, accords, retraits de candidature, désistements entre les deux tours ; frise chronologique par élection + mention sur la fiche des candidats concernés (§2) | Validé par Pablo (10/12/2026) ; modèle de données validé le 10/12/2026 (§4), appliqué au schéma le 11/12/2026 ; écran `/[election]/alliances` construit le 11/12/2026 |
 | — | Modèle économique (hard paywall / gratuit + Pro / B2B pur) | **Ouvert**, voir SUIVI.md |
 | — | Chatbot, débats et meetings comme modules à part entière | **Ouvert**, non intégré tant que Pablo n'a pas tranché |
 
@@ -68,7 +68,7 @@ Thème (décision du 11/12/2026) : bouton dans l'en-tête de toutes les pages (i
 
 Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/Rédaction 149 € HT · Pack Cabinet 490 € HT. Stripe Checkout sans inscription, webhook → accès + lien magique (Resend). Paywall appliqué côté serveur.
 
-## 4. Schéma de données (25 tables)
+## 4. Schéma de données (27 tables)
 
 | Table | Champs clés | Note |
 |---|---|---|
@@ -87,7 +87,7 @@ Aperçu gratuit · Pass Campagne 19 € TTC (jusqu'au 31/05/2027) · Pass Pro/R�
 | ArcomMetric | id, candidateId, outletName, periodStart, periodEnd, speakingTimeSec, airtimeSec | |
 | **AssetDeclaration** (nouvelle) | id, candidateId, origin [JOURNAL_OFFICIEL, HATVP], documentUrl, declaredAt, realEstate, financialAssets, otherAssets, liabilities, netWorth, verificationStatus (défaut NON_VERIFIE) | Chiffres clés extraits du document, en euros, nullable : vides si absents du document, aucune valeur estimée |
 
-**Module « Alliances et ralliements » : modèle validé par Pablo le 10/12/2026 (modèle A), pas encore appliqué au schéma** (il le sera au moment de construire le module, juste après le module Parrainages). Aucune table existante ne convient : `Headline` contient des titres générés, pas des événements sourcés ; `Candidate.party` n'est qu'un texte, il n'existe pas de table des partis. 2 nouvelles tables et 3 nouveaux enums (schéma porté à 26 tables une fois appliqué).
+**Module « Alliances et ralliements » : modèle validé par Pablo le 10/12/2026 (modèle A), appliqué au schéma le 11/12/2026** (migration `20261211115444_alliances`, contraintes CHECK ajoutées à la main ; décisions de construction à valider : SUIVI.md §1). Aucune table existante ne convient : `Headline` contient des titres générés, pas des événements sourcés ; `Candidate.party` n'est qu'un texte, il n'existe pas de table des partis. 2 nouvelles tables et 3 nouveaux enums (schéma porté à 27 tables).
 
 | Table | Champs clés | Note |
 |---|---|---|
