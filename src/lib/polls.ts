@@ -1,28 +1,75 @@
 import prisma from "@/lib/db";
-import { PollRound } from "@/generated/prisma/client";
-import { averageSeries, toPollPoints, type AveragePoint, type HypothesisInput, type PollPoint } from "@/lib/poll-average";
+import { PollRound, type PoliticalFamily } from "@/generated/prisma/client";
+import {
+  AVERAGE_WINDOW_DAYS,
+  averageSeries,
+  marginOfError,
+  toPollPoints,
+  type AveragePoint,
+  type HypothesisInput,
+  type PollPoint,
+} from "@/lib/poll-average";
 
-/** Sujet d'un score : candidat de l'élection ou personnalité testée (décision 2A du 14/12/2026). */
+/** Sujet d'un score : candidat de l'élection ou personnalité testée (décisions 2A du 14/12/2026). */
 export type PollSubject =
-  | { key: string; kind: "candidate"; candidateId: string; name: string }
+  | { key: string; kind: "candidate"; name: string; slug: string; family: PoliticalFamily | null }
   | { key: string; kind: "person"; name: string };
 
 export type SubjectSeries = { subject: PollSubject; points: PollPoint[]; average: AveragePoint[] };
 
-/** Un duel du 2nd tour : ses deux sujets, triés par clé, et les sondages qui l'ont testé. */
+/** Un duel du 2nd tour : ses deux sujets, triés par clé, et le nombre de sondages qui l'ont testé. */
 export type DuelSeries = { key: string; subjects: [SubjectSeries, SubjectSeries]; polls: number };
 
-function subjectOf(score: {
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Pastille « i » de la méthode (kind « method », lien vers « Sources et crédits ») : décisions de Pablo du 14/12/2026
+ * (3A, 4A, seuil de 3 instituts, 5B).
+ */
+export const POLL_METHOD_RULE = {
+  label: "moyenne des sondages",
+  sentence:
+    "Tous les sondages publiés sont affichés. La courbe est la moyenne sur 30 jours où chaque institut compte une fois, avec son dernier sondage ; un sondage qui teste plusieurs hypothèses compte une fois, avec la moyenne de ses hypothèses. Pas de courbe avec moins de 3 instituts. Les marges d'erreur sont calculées à 95 % à partir de l'échantillon, comme dans les notices.",
+  sourceLabel: "Sources et crédits",
+} as const;
+
+/** Pastille « i » des règles officielles des sondages (loi n° 77-808 du 19 juillet 1977, art. 2, 3 et 11). */
+export const POLL_LAW_RULE = {
+  label: "règles légales des sondages",
+  sentence:
+    "Chaque sondage indique son institut, son commanditaire, ses dates, son échantillon et sa marge d'erreur, et sa notice est consultable par tous auprès de la Commission des sondages ; aucun sondage ne peut être publié ni commenté la veille et le jour du vote.",
+  source: {
+    label: "Loi n° 77-808 du 19 juillet 1977 (Légifrance)",
+    url: "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000522846",
+  },
+} as const;
+
+type ScoreRow = {
   candidateId: string | null;
   personName: string | null;
-  candidate: { fullName: string } | null;
-}): PollSubject {
+  candidate: { fullName: string; slug: string; politicalFamily: PoliticalFamily | null } | null;
+};
+
+function subjectOf(score: ScoreRow): PollSubject {
   if (score.candidateId && score.candidate) {
-    return { key: `c:${score.candidateId}`, kind: "candidate", candidateId: score.candidateId, name: score.candidate.fullName };
+    return {
+      key: `c:${score.candidateId}`,
+      kind: "candidate",
+      name: score.candidate.fullName,
+      slug: score.candidate.slug,
+      family: score.candidate.politicalFamily,
+    };
   }
   if (score.personName) return { key: `p:${score.personName}`, kind: "person", name: score.personName };
   throw new Error("Score sans candidat ni personnalité (contrainte PollScore_one_subject_check).");
 }
+
+const SCORE_SELECT = {
+  candidateId: true,
+  personName: true,
+  value: true,
+  candidate: { select: { fullName: true, slug: true, politicalFamily: true } },
+} as const;
 
 async function loadHypotheses(electionId: string, round: PollRound) {
   const polls = await prisma.poll.findMany({
@@ -30,12 +77,25 @@ async function loadHypotheses(electionId: string, round: PollRound) {
     select: {
       pollGroup: true,
       institute: true,
+      sponsor: true,
+      fieldworkStart: true,
       fieldworkEnd: true,
-      scores: {
-        select: { candidateId: true, personName: true, value: true, candidate: { select: { fullName: true } } },
-      },
+      sampleSize: true,
+      samplePopulation: true,
+      scores: { select: SCORE_SELECT },
     },
   });
+  const details = new Map<string, PollDetail>();
+  for (const poll of polls) {
+    const known = details.get(poll.pollGroup);
+    details.set(poll.pollGroup, {
+      sponsor: poll.sponsor,
+      fieldworkStart: poll.fieldworkStart,
+      sampleSize: poll.sampleSize,
+      samplePopulation: poll.samplePopulation,
+      hypotheses: (known?.hypotheses ?? 0) + 1,
+    });
+  }
   const subjects = new Map<string, PollSubject>();
   const hypotheses: HypothesisInput[] = polls.map((poll) => ({
     pollGroup: poll.pollGroup,
@@ -49,18 +109,76 @@ async function loadHypotheses(electionId: string, round: PollRound) {
       }),
     ),
   }));
-  return { hypotheses, subjects };
+  return { hypotheses, subjects, details };
 }
+
+/** Mentions d'un sondage communes à toutes ses hypothèses (vérifié sur les données 2022 : seule la base des intentions varie). */
+export type PollDetail = {
+  sponsor: string | null;
+  fieldworkStart: Date;
+  sampleSize: number;
+  samplePopulation: string | null;
+  /** Nombre d'hypothèses du sondage pour ce tour */
+  hypotheses: number;
+};
 
 function seriesOf(points: PollPoint[], subject: PollSubject): SubjectSeries {
   return { subject, points: points.filter((p) => p.values.has(subject.key)), average: averageSeries(points, subject.key) };
 }
 
-/** 1er tour : une série par sujet (points de chaque sondage et moyenne quotidienne). */
-export async function getFirstRoundSeries(electionId: string): Promise<SubjectSeries[]> {
-  const { hypotheses, subjects } = await loadHypotheses(electionId, PollRound.TOUR_1);
+export type FirstRoundView = {
+  /** Sujets encore testés : au moins un sondage dans les 30 jours qui finissent au dernier sondage */
+  current: SubjectSeries[];
+  /** Sujets qui ne sont plus testés, avec la date de leur dernier sondage */
+  former: { subject: PollSubject; lastPoll: Date }[];
+  pollCount: number;
+  instituteCount: number;
+  lastPoll: Date | null;
+  /** pollGroup → mentions du sondage (bulle d'information des points du graphique) */
+  details: ReadonlyMap<string, PollDetail>;
+};
+
+/**
+ * 1er tour : une série par sujet (points de chaque sondage et moyenne quotidienne). Le graphique ne montre que les
+ * sujets encore testés (choix de Claude du 14/12/2026, à valider) ; ordre : moyenne la plus récente décroissante, puis
+ * dernier point, puis nom (ordre factuel, sans choix éditorial).
+ */
+export async function getFirstRoundView(electionId: string): Promise<FirstRoundView> {
+  const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_1);
   const points = toPollPoints(hypotheses);
-  return [...subjects.values()].map((subject) => seriesOf(points, subject));
+  const lastTime = points.length > 0 ? Math.max(...points.map((p) => p.fieldworkEnd.getTime())) : null;
+  const all = [...subjects.values()].map((subject) => seriesOf(points, subject));
+  const lastOf = (s: SubjectSeries) => Math.max(...s.points.map((p) => p.fieldworkEnd.getTime()));
+  const isCurrent = (s: SubjectSeries) => lastTime !== null && lastOf(s) > lastTime - AVERAGE_WINDOW_DAYS * MS_PER_DAY;
+  const latestValue = (s: SubjectSeries) => {
+    const avg = s.average.at(-1);
+    if (avg && lastTime !== null && avg.date.getTime() === lastTime) return avg.value;
+    return -1;
+  };
+  const lastPointValue = (s: SubjectSeries) => {
+    const last = [...s.points].sort((a, b) => b.fieldworkEnd.getTime() - a.fieldworkEnd.getTime())[0];
+    return last?.values.get(s.subject.key) ?? -1;
+  };
+  const current = all
+    .filter(isCurrent)
+    .sort(
+      (a, b) =>
+        latestValue(b) - latestValue(a) ||
+        lastPointValue(b) - lastPointValue(a) ||
+        a.subject.name.localeCompare(b.subject.name, "fr"),
+    );
+  const former = all
+    .filter((s) => !isCurrent(s))
+    .map((s) => ({ subject: s.subject, lastPoll: new Date(lastOf(s)) }))
+    .sort((a, b) => b.lastPoll.getTime() - a.lastPoll.getTime() || a.subject.name.localeCompare(b.subject.name, "fr"));
+  return {
+    current,
+    former,
+    pollCount: points.length,
+    instituteCount: new Set(points.map((p) => p.institute)).size,
+    lastPoll: lastTime !== null ? new Date(lastTime) : null,
+    details,
+  };
 }
 
 /** 2nd tour : une série par duel testé, chaque duel calculé sur ses seuls sondages (tours strictement séparés). */
@@ -82,4 +200,103 @@ export async function getSecondRoundDuels(electionId: string): Promise<DuelSerie
     });
     return { key: duelKey, subjects: [a, b], polls: points.length };
   });
+}
+
+/** Sondages listés par page (liste de tous les sondages, du plus récent au plus ancien). */
+export const POLLS_PER_PAGE = 20;
+
+export type PollCard = {
+  pollGroup: string;
+  institute: string;
+  /** null : « Non communiqué » (décision du 14/12/2026) */
+  sponsor: string | null;
+  buyer: string | null;
+  fieldworkStart: Date;
+  fieldworkEnd: Date;
+  sampleSize: number;
+  samplePopulation: string | null;
+  noticeUrl: string;
+  hypotheses: {
+    label: string;
+    scores: { subject: PollSubject; value: number; margin: number | null }[];
+  }[];
+};
+
+/** Une page de la liste des sondages d'un tour ; `page` commence à 1. */
+export async function getPollCards(
+  electionId: string,
+  round: PollRound,
+  page: number,
+): Promise<{ cards: PollCard[]; total: number }> {
+  const groups = await prisma.poll.groupBy({
+    by: ["pollGroup"],
+    where: { electionId, round },
+    _max: { fieldworkEnd: true },
+    orderBy: [{ _max: { fieldworkEnd: "desc" } }, { pollGroup: "desc" }],
+  });
+  const pageGroups = groups.slice((page - 1) * POLLS_PER_PAGE, page * POLLS_PER_PAGE).map((g) => g.pollGroup);
+  const rows = await prisma.poll.findMany({
+    where: { electionId, round, pollGroup: { in: pageGroups } },
+    select: {
+      pollGroup: true,
+      institute: true,
+      sponsor: true,
+      buyer: true,
+      fieldworkStart: true,
+      fieldworkEnd: true,
+      sampleSize: true,
+      samplePopulation: true,
+      intentionSampleSize: true,
+      noticeUrl: true,
+      hypothesis: true,
+      scores: { select: SCORE_SELECT },
+    },
+    orderBy: { hypothesis: "asc" },
+  });
+  const cards = pageGroups.map((group): PollCard => {
+    const hypotheses = rows.filter((r) => r.pollGroup === group);
+    const first = hypotheses[0];
+    const base = (h: (typeof hypotheses)[number]) => h.intentionSampleSize?.toNumber() ?? null;
+    return {
+      pollGroup: group,
+      institute: first.institute,
+      sponsor: first.sponsor,
+      buyer: first.buyer,
+      fieldworkStart: first.fieldworkStart,
+      fieldworkEnd: first.fieldworkEnd,
+      sampleSize: first.sampleSize,
+      samplePopulation: first.samplePopulation,
+      noticeUrl: first.noticeUrl,
+      hypotheses: hypotheses.map((h) => ({
+        label: h.hypothesis,
+        scores: h.scores
+          .map((score) => {
+            const value = score.value.toNumber();
+            return { subject: subjectOf(score), value, margin: marginOfError(value, base(h)) };
+          })
+          .sort((a, b) => b.value - a.value || a.subject.name.localeCompare(b.subject.name, "fr")),
+      })),
+    };
+  });
+  return { cards, total: groups.length };
+}
+
+/** Sources distinctes des sondages de l'élection (page « Sources et crédits »). */
+export async function getPollSources(electionId: string): Promise<{ sourceUrl: string; publishedAt: Date; polls: number }[]> {
+  const rows = await prisma.poll.groupBy({
+    by: ["sourceUrl", "publishedAt"],
+    where: { electionId },
+    _count: { pollGroup: true },
+    orderBy: { publishedAt: "desc" },
+  });
+  const groups = await Promise.all(
+    rows.map((r) =>
+      prisma.poll.findMany({
+        where: { electionId, sourceUrl: r.sourceUrl, publishedAt: r.publishedAt },
+        distinct: ["pollGroup"],
+        select: { pollGroup: true },
+      }),
+    ),
+  );
+  return rows.map((r, i) => ({ sourceUrl: r.sourceUrl, publishedAt: r.publishedAt, polls: groups[i].length }));
 }

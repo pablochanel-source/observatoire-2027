@@ -12,6 +12,7 @@ export const SOURCE_ANCHORS = {
   publication: "parrainages",
   nuances: "nuances",
   map: "carte",
+  polls: "sondages",
   alliance: (eventId: string) => `alliance-${eventId}`,
   photo: (candidateSlug: string) => `photo-${candidateSlug}`,
 } as const;

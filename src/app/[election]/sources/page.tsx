@@ -5,6 +5,7 @@ import { ALLIANCE_TYPE_LABELS } from "@/lib/alliances";
 import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
 import { COMMUNE_POSITIONS_SOURCE, OPEN_LICENCE } from "@/lib/map-sources";
+import { getPollSources } from "@/lib/polls";
 import { SOURCE_ANCHORS, getSourcesPageData } from "@/lib/sources";
 
 type Props = { params: Promise<{ election: string }> };
@@ -49,7 +50,7 @@ export default async function SourcesPage({ params }: Props) {
   if (!election) {
     notFound();
   }
-  const data = await getSourcesPageData(election.id);
+  const [data, pollSources] = await Promise.all([getSourcesPageData(election.id), getPollSources(election.id)]);
   const edition = (isoDate: string) => formatPublishedAt(new Date(`${isoDate}T12:00:00Z`));
 
   return (
@@ -125,6 +126,20 @@ export default async function SourcesPage({ params }: Props) {
               </li>
             </ul>
           </div>
+        </Section>
+      ) : null}
+
+      {pollSources.length > 0 ? (
+        <Section id={SOURCE_ANCHORS.polls} title="Sondages">
+          <ul>
+            {pollSources.map((p) => (
+              <li key={p.sourceUrl + p.publishedAt.toISOString()} className={LINE}>
+                {numberFr.format(p.polls)} sondages : <External href={p.sourceUrl}>{new URL(p.sourceUrl).hostname}</External>,
+                version du {formatPublishedAt(p.publishedAt)} ; chaque sondage renvoie aussi à sa notice de la Commission
+                des sondages.
+              </li>
+            ))}
+          </ul>
         </Section>
       ) : null}
 
