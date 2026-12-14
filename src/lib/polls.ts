@@ -131,12 +131,19 @@ export type FirstRoundView = {
   current: SubjectSeries[];
   /** Sujets qui ne sont plus testés, avec la date de leur dernier sondage */
   former: { subject: PollSubject; lastPoll: Date }[];
+  /** Tous les sujets (encore testés puis plus testés), pour la comparaison de deux instituts */
+  all: SubjectSeries[];
   pollCount: number;
-  instituteCount: number;
+  /** Instituts du tour, par ordre alphabétique */
+  institutes: string[];
   lastPoll: Date | null;
   /** pollGroup → mentions du sondage (bulle d'information des points du graphique) */
   details: ReadonlyMap<string, PollDetail>;
 };
+
+function institutesOf(points: readonly PollPoint[]): string[] {
+  return [...new Set(points.map((p) => p.institute))].sort((a, b) => a.localeCompare(b, "fr"));
+}
 
 /**
  * 1er tour : une série par sujet (points de chaque sondage et moyenne quotidienne). Le graphique ne montre que les
@@ -174,8 +181,9 @@ export async function getFirstRoundView(electionId: string): Promise<FirstRoundV
   return {
     current,
     former,
+    all: [...current, ...all.filter((s) => !isCurrent(s)).sort((a, b) => a.subject.name.localeCompare(b.subject.name, "fr"))],
     pollCount: points.length,
-    instituteCount: new Set(points.map((p) => p.institute)).size,
+    institutes: institutesOf(points),
     lastPoll: lastTime !== null ? new Date(lastTime) : null,
     details,
   };
@@ -185,7 +193,8 @@ export type SecondRoundView = {
   /** Duels testés, du plus testé au moins testé, puis par nom */
   duels: DuelSeries[];
   pollCount: number;
-  instituteCount: number;
+  /** Instituts du tour, par ordre alphabétique */
+  institutes: string[];
   lastPoll: Date | null;
   /** pollGroup → mentions du sondage (bulle d'information des points du graphique) */
   details: ReadonlyMap<string, PollDetail>;
@@ -231,7 +240,7 @@ export async function getSecondRoundView(electionId: string): Promise<SecondRoun
   return {
     duels,
     pollCount: points.length,
-    instituteCount: new Set(points.map((p) => p.institute)).size,
+    institutes: institutesOf(points),
     lastPoll: lastTime !== null ? new Date(lastTime) : null,
     details,
   };
@@ -257,18 +266,25 @@ export type PollCard = {
   }[];
 };
 
-/** Une page de la liste des sondages d'un tour ; `page` commence à 1. */
+/**
+ * Une page de la liste des sondages d'un tour, limitée aux instituts choisis (null : tous). `requestedPage` commence à
+ * 1 ; une page hors limites est ramenée à 1.
+ */
 export async function getPollCards(
   electionId: string,
   round: PollRound,
-  page: number,
-): Promise<{ cards: PollCard[]; total: number }> {
+  requestedPage: number,
+  institutes: readonly string[] | null,
+): Promise<{ cards: PollCard[]; total: number; page: number; totalPages: number }> {
+  const instituteWhere = institutes === null ? {} : { institute: { in: [...institutes] } };
   const groups = await prisma.poll.groupBy({
     by: ["pollGroup"],
-    where: { electionId, round },
+    where: { electionId, round, ...instituteWhere },
     _max: { fieldworkEnd: true },
     orderBy: [{ _max: { fieldworkEnd: "desc" } }, { pollGroup: "desc" }],
   });
+  const totalPages = Math.max(1, Math.ceil(groups.length / POLLS_PER_PAGE));
+  const page = requestedPage >= 1 && requestedPage <= totalPages ? requestedPage : 1;
   const pageGroups = groups.slice((page - 1) * POLLS_PER_PAGE, page * POLLS_PER_PAGE).map((g) => g.pollGroup);
   const rows = await prisma.poll.findMany({
     where: { electionId, round, pollGroup: { in: pageGroups } },
@@ -313,7 +329,7 @@ export async function getPollCards(
       })),
     };
   });
-  return { cards, total: groups.length };
+  return { cards, total: groups.length, page, totalPages };
 }
 
 /** Sources distinctes des sondages de l'élection (page « Sources et crédits »). */
