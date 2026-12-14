@@ -1,17 +1,22 @@
 import type { Metadata } from "next";
-import { Archivo, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const inter = Inter({
+// Polices hébergées dans le projet (fichiers variables latin de Fontsource, licence SIL OFL 1.1 dans src/app/fonts) :
+// aucun appel à Google Fonts au build, qui cassait Turbopack quand Google renvoie des URL /l/font?kit=…&skey=…
+const inter = localFont({
+  src: "./fonts/inter-latin-wght.woff2",
   variable: "--font-inter",
-  subsets: ["latin"],
+  weight: "100 900",
+  display: "swap",
 });
 
-const archivo = Archivo({
+const archivo = localFont({
+  src: "./fonts/archivo-latin-wght.woff2",
   variable: "--font-archivo",
-  subsets: ["latin"],
-  weight: ["500", "700", "800"],
+  weight: "100 900",
+  display: "swap",
 });
 
 export const metadata: Metadata = {

@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { SourceLink } from "@/components/source-link";
 import { VoterLinks } from "@/components/voter-links";
 import { DatePrecision, ElectionStatus, ElectionType } from "@/generated/prisma/client";
 import {
   daysUntil,
   electionName,
   formatElectionDate,
-  formatPublishedAt,
   getElectionBySlug,
 } from "@/lib/election";
+import { SOURCE_ANCHORS, sourcesHref } from "@/lib/sources";
 
 // Le décompte des jours change chaque jour : rendu à chaque requête.
 export const dynamic = "force-dynamic";
@@ -46,12 +47,9 @@ export default async function ElectionDashboard({ params }: Props) {
       <h1 className="mb-1 font-display text-[clamp(28px,4vw,42px)] font-extrabold leading-tight">
         {electionName(election)}
       </h1>
-      <p className="mb-6 text-sm text-mute">
-        Source officielle :{" "}
-        <a href={election.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-          {new URL(election.sourceUrl).hostname}
-        </a>
-        , publiée le {formatPublishedAt(election.publishedAt)}
+      <p className="mb-6 flex items-center gap-1 text-sm text-mute">
+        Dates officielles du scrutin
+        <SourceLink href={sourcesHref(election.slug, SOURCE_ANCHORS.election)} label="dates du scrutin" />
       </p>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-4">

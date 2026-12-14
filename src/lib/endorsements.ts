@@ -28,9 +28,6 @@ export type CandidateEndorsements = {
     | "party"
     | "politicalFamily"
     | "photoUrl"
-    | "photoCredit"
-    | "photoLicense"
-    | "photoSourceUrl"
     | "status"
     | "sourceUrl"
   >;
@@ -62,9 +59,6 @@ export async function getEndorsementSummary(electionId: string): Promise<Endorse
         party: true,
         politicalFamily: true,
         photoUrl: true,
-        photoCredit: true,
-        photoLicense: true,
-        photoSourceUrl: true,
         status: true,
         sourceUrl: true,
       },
