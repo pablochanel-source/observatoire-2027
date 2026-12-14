@@ -181,9 +181,23 @@ export async function getFirstRoundView(electionId: string): Promise<FirstRoundV
   };
 }
 
-/** 2nd tour : une série par duel testé, chaque duel calculé sur ses seuls sondages (tours strictement séparés). */
-export async function getSecondRoundDuels(electionId: string): Promise<DuelSeries[]> {
-  const { hypotheses, subjects } = await loadHypotheses(electionId, PollRound.TOUR_2);
+export type SecondRoundView = {
+  /** Duels testés, du plus testé au moins testé, puis par nom */
+  duels: DuelSeries[];
+  pollCount: number;
+  instituteCount: number;
+  lastPoll: Date | null;
+  /** pollGroup → mentions du sondage (bulle d'information des points du graphique) */
+  details: ReadonlyMap<string, PollDetail>;
+};
+
+/**
+ * 2nd tour : une série par duel testé, chaque duel calculé sur ses seuls sondages (tours strictement séparés). Ordre :
+ * nombre de sondages décroissant, puis noms (ordre factuel). Le duel réel en tête après le 1er tour viendra avec les
+ * résultats officiels (aucun résultat enregistré à ce jour).
+ */
+export async function getSecondRoundView(electionId: string): Promise<SecondRoundView> {
+  const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_2);
   const byDuel = new Map<string, HypothesisInput[]>();
   for (const h of hypotheses) {
     const keys = [...h.scores.keys()].sort();
@@ -191,15 +205,36 @@ export async function getSecondRoundDuels(electionId: string): Promise<DuelSerie
     const duelKey = keys.join("|");
     byDuel.set(duelKey, [...(byDuel.get(duelKey) ?? []), h]);
   }
-  return [...byDuel].map(([duelKey, duelHypotheses]) => {
-    const points = toPollPoints(duelHypotheses);
-    const [a, b] = duelKey.split("|").map((key) => {
-      const subject = subjects.get(key);
-      if (!subject) throw new Error(`Sujet inconnu : ${key}.`);
-      return seriesOf(points, subject);
-    });
-    return { key: duelKey, subjects: [a, b], polls: points.length };
-  });
+  const duels = [...byDuel]
+    .map(([duelKey, duelHypotheses]): DuelSeries => {
+      const points = toPollPoints(duelHypotheses);
+      const [a, b] = duelKey
+        .split("|")
+        .map((key) => {
+          const subject = subjects.get(key);
+          if (!subject) throw new Error(`Sujet inconnu : ${key}.`);
+          return seriesOf(points, subject);
+        })
+        .sort((x, y) => (y.average.at(-1)?.value ?? -1) - (x.average.at(-1)?.value ?? -1) || x.subject.name.localeCompare(y.subject.name, "fr"));
+      return { key: duelKey, subjects: [a, b], polls: points.length };
+    })
+    .sort(
+      (x, y) =>
+        y.polls - x.polls ||
+        `${x.subjects[0].subject.name} ${x.subjects[1].subject.name}`.localeCompare(
+          `${y.subjects[0].subject.name} ${y.subjects[1].subject.name}`,
+          "fr",
+        ),
+    );
+  const points = toPollPoints(hypotheses);
+  const lastTime = points.length > 0 ? Math.max(...points.map((p) => p.fieldworkEnd.getTime())) : null;
+  return {
+    duels,
+    pollCount: points.length,
+    instituteCount: new Set(points.map((p) => p.institute)).size,
+    lastPoll: lastTime !== null ? new Date(lastTime) : null,
+    details,
+  };
 }
 
 /** Sondages listés par page (liste de tous les sondages, du plus récent au plus ancien). */
