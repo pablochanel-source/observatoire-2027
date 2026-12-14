@@ -207,6 +207,7 @@
 | 2026-12-14 | Communication, cadre juridique de l'éditeur : micro-entreprise. Conséquence acceptée : le nom de Pablo figure dans les mentions légales du site (obligation d'un éditeur professionnel) ; il reste absent des pages Facebook, Instagram et LinkedIn | Décision de Pablo |
 | 2026-12-14 | Communication, premier post : dès maintenant (avant la mise en ligne de l'app), avec des posts sur les règles et un compte à rebours jusqu'à l'ouverture des parrainages le 1/01/2027 ; aucun post ne promet un lien vers l'app tant qu'elle n'est pas en ligne | Décision de Pablo |
 | 2026-12-14 | Communication, réseaux au départ : les trois (Facebook et Instagram gérés ensemble dans Meta Business Suite, LinkedIn page entreprise) | Décision de Pablo |
+| 2026-12-14 | Communication, votes des abonnés (option A) : questions d'engagement seulement (jamais d'intention de vote ni de préférence entre candidats), jamais le mot « sondage » (loi 77-808, art. 12 : 75 000 €), mention « Consultation non représentative des abonnés, ce n'est pas un sondage » à la publication, rien du samedi 0 h au dimanche 20 h de chaque tour ; premier vote quand l'audience sera suffisante (seuil à fixer) | Décision de Pablo |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** module « Alliances et ralliements », 18 décisions de Pablo appliquées le 14/12/2026 sur la branche `claude/project-thread-i5et8w` (PR #2), en attente de sa relecture puis de la fusion ; page « Sources et crédits » ajoutée pour toute l'app. Après fusion : mettre à jour les copies de référence (décision 17).
