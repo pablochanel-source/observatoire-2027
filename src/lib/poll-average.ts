@@ -10,7 +10,7 @@ export const AVERAGE_WINDOW_DAYS = 30;
 
 /**
  * Nombre minimal d'instituts différents dans la fenêtre pour afficher une moyenne ; en dessous, points seuls
- * (proposition de l'étude, §4, à confirmer par Pablo à l'étape 5).
+ * (décision de Pablo du 14/12/2026, option A).
  */
 export const AVERAGE_MIN_INSTITUTES = 3;
 
