@@ -6,6 +6,7 @@ import {
   LatestAverage,
   NoPolls,
   numberFr,
+  percentFr,
   PollList,
   PollsHeader,
   requestedPage,
@@ -29,6 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: election ? `Sondages du 2nd tour · ${electionName(election)} · Observatoire Électoral` : undefined };
 }
 
+function scoreLabel(value: number | undefined): string {
+  return value === undefined ? "Non communiqué" : `${percentFr.format(value)} %`;
+}
+
 /**
  * Sondages du 2nd tour (étape 6) : un graphique par duel testé, calculé sur les seuls sondages de ce duel, axe de 0 à
  * 100 % pour tous les duels ; duels du plus testé au moins testé ; puis la liste de tous les sondages du 2nd tour.
@@ -44,6 +49,10 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
   const totalPages = Math.max(1, Math.ceil(view.pollCount / POLLS_PER_PAGE));
   const page = requestedPage(query.page, totalPages);
   const { cards } = await getPollCards(election.id, PollRound.TOUR_2, page);
+  // Choix de Pablo du 14/12/2026 (option A) : graphique seulement pour un duel qui a une moyenne (3 instituts ou plus)
+  const hasAverage = (duel: (typeof view.duels)[number]) => duel.subjects.some((s) => s.average.length > 0);
+  const charted = view.duels.filter(hasAverage);
+  const compact = view.duels.filter((duel) => !hasAverage(duel));
 
   return (
     <>
@@ -66,7 +75,7 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
             . Chaque point est un sondage.
           </p>
 
-          {view.duels.map((duel, index) => {
+          {charted.map((duel, index) => {
             const [a, b] = duel.subjects;
             const lastTime = timeDomain(duel.subjects)[1];
             const titleId = `duel-${index + 1}`;
@@ -99,6 +108,47 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
               </section>
             );
           })}
+
+          {compact.length > 0 ? (
+            <section aria-labelledby="small-duels-title" className="mb-10">
+              <h2 id="small-duels-title" className="mb-1 font-display text-[20px] font-bold">
+                Duels peu testés
+              </h2>
+              <p className="mb-3 text-sm text-mute">
+                Moins de 3 instituts sur 30 jours : pas de moyenne ni de graphique, chaque sondage est listé.
+              </p>
+              <ul className="space-y-3">
+                {compact.map((duel) => {
+                  const [a, b] = duel.subjects;
+                  const polls = [...a.points].sort((x, y) => y.fieldworkEnd.getTime() - x.fieldworkEnd.getTime());
+                  return (
+                    <li key={duel.key} className="rounded-xl border border-line p-3 text-sm">
+                      <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2 font-semibold">
+                        <SubjectName subject={a.subject} electionSlug={election.slug} /> –{" "}
+                        <SubjectName subject={b.subject} electionSlug={election.slug} />
+                        <span className="font-normal text-mute">
+                          · {numberFr.format(duel.polls)} sondage{duel.polls > 1 ? "s" : ""}
+                        </span>
+                      </p>
+                      <ul className="space-y-0.5">
+                        {polls.map((p) => (
+                          <li key={p.pollGroup} className="flex flex-wrap justify-between gap-x-4">
+                            <span className="text-mute">
+                              {p.institute}, terrain terminé le {dayMonthYear.format(p.fieldworkEnd)}
+                            </span>
+                            <span className="tabular-nums">
+                              {a.subject.name} {scoreLabel(p.values.get(a.subject.key))} · {b.subject.name}{" "}
+                              {scoreLabel(p.values.get(b.subject.key))}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
 
           <PollList
             cards={cards}
