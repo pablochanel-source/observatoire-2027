@@ -209,6 +209,7 @@
 | 2026-12-14 | Sondages, décision 3 (option A) : moyenne sur 30 jours, un institut = une voix (seul le dernier sondage de chaque institut dans la fenêtre compte) ; tous les sondages restent affichés en points | Décision de Pablo |
 | 2026-12-14 | Sondages, décision 4 (option A) : sondage à plusieurs hypothèses = un seul point par candidat (moyenne de ses scores dans les hypothèses où il figure) ; chaque hypothèse reste lisible dans la fiche du sondage | Décision de Pablo |
 | 2026-12-14 | Sondages, décision 5 (option B) : marge d'erreur de chaque score calculée à partir de l'échantillon avec la formule des notices (niveau de confiance 95 %), comparée à la notice à chaque confirmation ; `Poll.marginOfError` devient inutile | Décision de Pablo |
+| 2026-12-14 | Sondages, décision 7 (option A) : réserve légale = gel automatique calculé depuis les dates de l'élection (samedi 0 h → dimanche 20 h, heure de Paris), page visible mais figée avec date de dernière mise à jour ; `ELECTORAL_RESERVE_MODE` manuel abandonné ; CLAUDE.md §4 et cahier §2/§6 mis à jour (référence corrigée : loi n° 77-808 art. 11, et non art. L. 52-2) ; demande écrite à la Commission des sondages conseillée sur le statut de la moyenne | Décision de Pablo |
 | 2026-12-14 | Sondages, décision 6 (option A) : courbes à la couleur de la famille du candidat (palette et classement indicatif existants), nom au bout de chaque courbe | Décision de Pablo |
 
 ## 2. Où on en est exactement
@@ -260,7 +261,7 @@
 2. ~~Liste des élus de la page candidat : tri, recherche, numéro de département visible, colonnes circonscription et date de publication retirées~~ → faite le 11/12/2026.
 2 quater. ~~Export Excel de la page candidat (décisions 1A, 2A, 3A du 11/12/2026)~~ → fait le 11/12/2026. Ensuite : diagnostic de l'erreur Neon passagère (4A).
 2 ter. Étape 9 du plan parrainages (branchement 2027).
-2 quinquies. **Module Sondages** (en cours) : étude `cahier-des-charges/etude-sondages.md` faite le 14/12/2026 ; 7 décisions de Pablo (§8 de l'étude), puis étape 2 (migration).
+2 quinquies. **Module Sondages** (en cours) : étude `cahier-des-charges/etude-sondages.md` faite le 14/12/2026 ; 7 décisions prises le 14/12/2026 (§8 de l'étude) ; prochaine : étape 2 (migration).
 2 bis. ~~Module « Alliances et ralliements »~~ → construit le 11/12/2026 (branche `claude/project-thread-i5et8w`, PR brouillon) ; reste : validation des 17 décisions, migration sur Neon, fusion.
 3. Trancher le modèle économique (impacte le paywall, pas le schéma).
 4. **À surveiller :** dès la publication au Journal officiel du décret de convocation pour la présidentielle 2027 (au plus tard début février 2027), vérifier les dates de `presidentielle-2027` (18/04 et 02/05/2027) contre le décret, remplacer `sourceUrl` et `publishedAt` par ceux du décret, puis renseigner `endorsementDeadline` depuis la décision du Conseil constitutionnel publiée au JO.

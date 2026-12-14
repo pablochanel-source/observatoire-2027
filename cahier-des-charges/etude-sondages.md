@@ -1,6 +1,6 @@
 # Étude : module Sondages (14 déc. 2026, sans code)
 
-Étape 1 seulement : étude, aucune ligne de code, aucune migration. Les décisions de Pablo (§8) sont posées une par une ; rien n'est construit avant ses choix.
+Étape 1 seulement : étude, aucune ligne de code, aucune migration. Les 7 décisions de Pablo (§8) ont été prises le 14/12/2026 ; prochaine étape : 2 (migration).
 
 Rappel des décisions déjà acquises (cahier §2, `etude-veille.md` décision 2A du 14/12/2026) : **tous** les sondages publiés sont affichés, sans sélection d'instituts ; une courbe de moyenne par candidat, chaque sondage en point ; filtre par institut ; comparaison de deux instituts ; pastille « i » sur la méthode ; 1er et 2nd tours strictement séparés ; aucun nouveau sondage publié la veille et le jour de chaque tour ; source = notices de la Commission des sondages, chaque sondage 2027 confirmé par Pablo avant d'entrer en base.
 
@@ -95,7 +95,7 @@ Import idempotent par script, comme les parrainages : correspondance des 12 cand
 4. **Plusieurs hypothèses dans un sondage** — A : un seul point par candidat et par sondage (moyenne de ses hypothèses) ; B : chaque hypothèse compte comme un sondage ; C : pas de courbe avant la liste officielle des candidats. Reco A. **Choix de Pablo (14/12/2026) : A.**
 5. **Marge d'erreur** — A : fourchette de la notice (minimum et maximum) ; B : marge de chaque score calculée avec la formule utilisée par les notices ; C : les deux. Reco B : même calcul que les notices (niveau de confiance 95 %), possible pour 2022 comme pour 2027, comparé à la notice à chaque confirmation ; le champ `marginOfError` devient inutile. **Choix de Pablo (14/12/2026) : B.**
 6. **Couleurs des courbes** — A : couleur de famille (comme Parrainages) + nom au bout de la courbe ; B : toutes grises, couleur seulement pour le candidat choisi ; C : palette neutre sans lien politique. Reco A : même code couleur que le reste de l'app (classement indicatif déjà validé), le nom au bout de la courbe distingue deux candidats de la même famille. **Choix de Pablo (14/12/2026) : A.** Reste à voir à l'étape 5 : couleur d'une personnalité testée non candidate (pas de famille enregistrée ; proposition : gris neutre).
-7. **Réserve légale (samedi 0 h → dimanche 20 h)** — A : page visible mais figée automatiquement selon les dates, avec la date de dernière mise à jour et la mention de la loi ; B : module masqué pendant la plage ; C : interrupteur manuel (`ELECTORAL_RESERVE_MODE`). Reco A, plus une demande écrite à la Commission sur le statut de la moyenne.
+7. **Réserve légale (samedi 0 h → dimanche 20 h)** — A : page visible mais figée automatiquement selon les dates, avec la date de dernière mise à jour et la mention de la loi ; B : module masqué pendant la plage ; C : interrupteur manuel (`ELECTORAL_RESERVE_MODE`). Reco A, plus une demande écrite à la Commission sur le statut de la moyenne. **Choix de Pablo (14/12/2026) : A.** La variable manuelle `ELECTORAL_RESERVE_MODE` du cahier est abandonnée.
 
 ## Sources consultées le 14/12/2026
 
