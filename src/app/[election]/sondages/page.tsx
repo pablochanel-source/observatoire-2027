@@ -172,6 +172,7 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
                 domain={timeDomain(chartSeries)}
                 height={480}
                 yStep={5}
+                toggleable
               />
             </div>
             <p className="mt-2 text-sm text-mute">
@@ -179,7 +180,8 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
               {view.current.some((s) => s.subject.kind === "person")
                 ? " ; en gris et en italique, les personnalités testées qui ne sont pas candidates"
                 : ""}
-              .{withPoints ? " Chaque point est un sondage ; survol : institut, dates, échantillon." : ""}
+              . Cliquez sur un nom pour le masquer ou l&apos;afficher : l&apos;échelle se resserre sur les candidats affichés.
+              {withPoints ? " Chaque point est un sondage." : ""} Survol : date, moyenne de chaque candidat et sondages du jour.
             </p>
           </section>
 
