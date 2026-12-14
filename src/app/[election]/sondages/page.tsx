@@ -2,21 +2,26 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PollChart } from "@/components/poll-chart";
 import {
+  CHART_PERIODS,
+  chartPeriod,
+  chartWindow,
   dayMonthYear,
   filterPoints,
   hrefWith,
   InstituteFilter,
-  LatestAverage,
   comparisonRequest,
   InstituteComparison,
   NoPolls,
   numberFr,
-  PollList,
+  Pill,
+  PollTable,
   PollsHeader,
   ReserveBanner,
   requestedPage,
   selectedInstitutes,
-  SubjectName,
+  SubjectCards,
+  SubjectComparison,
+  selectedSubjects,
   timeDomain,
   toChartSeries,
 } from "@/components/poll-parts";
@@ -38,8 +43,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Sondages du 1er tour (étape 5, décisions de Pablo du 14/12/2026) : graphique des sujets encore testés (moyenne sur
- * 30 jours et chaque sondage en point), moyennes du dernier jour, sujets plus testés, liste de tous les sondages.
+ * Sondages du 1er tour (piste B choisie par Pablo le 14/12/2026) : une carte par candidat encore testé, puis le graphique
+ * commun (période, points sur demande, filtre par institut), la comparaison de deux instituts et la liste compacte de
+ * tous les sondages.
  */
 export default async function FirstRoundPollsPage({ params, searchParams }: Props) {
   const { election: slug } = await params;
@@ -54,14 +60,30 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
   const view = await getFirstRoundView(election.id, publishedBefore);
   const path = `/${election.slug}/sondages`;
   const institutes = selectedInstitutes(query, view.institutes);
-  const { cards, page, totalPages } = await getPollCards(election.id, PollRound.TOUR_1, requestedPage(query.page), institutes, publishedBefore);
+  const { cards, page, totalPages } = await getPollCards(
+    election.id,
+    PollRound.TOUR_1,
+    requestedPage(query.page),
+    institutes,
+    publishedBefore,
+  );
   const comparison = comparisonRequest(query, view.all, view.institutes);
-  const comparisonKeep = {
+  const period = chartPeriod(query);
+  const withPoints = query.points === "1";
+  const compared = selectedSubjects(query, view.current);
+  // Réglages de la page, gardés d'un lien et d'un formulaire à l'autre
+  const settings = {
+    periode: period.value === CHART_PERIODS[0].value ? null : period.value,
+    points: withPoints ? "1" : null,
     sujet: comparison.subjectKey,
     institutA: comparison.pair?.[0] ?? null,
     institutB: comparison.pair?.[1] ?? null,
+    candidat: compared.keys,
   };
+  const href = (changes: Record<string, string | readonly string[] | null>, anchor: string) =>
+    `${hrefWith(path, { ...settings, institut: institutes, ...changes })}#${anchor}`;
   const lastTime = view.lastPoll?.getTime() ?? null;
+  const chartSeries = chartWindow(filterPoints(view.current, institutes), period, lastTime, withPoints);
 
   return (
     <>
@@ -77,61 +99,101 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
             {view.lastPoll ? ` · dernier terrain terminé le ${dayMonthYear.format(view.lastPoll)}` : ""}
           </p>
 
-          <InstituteFilter path={path} institutes={view.institutes} selected={institutes} keep={comparisonKeep} />
+          <SubjectCards
+            series={view.current}
+            lastTime={lastTime}
+            electionSlug={election.slug}
+            path={path}
+            selected={compared.keys}
+            keep={{ ...settings, candidat: null, institut: institutes }}
+          />
+          {view.former.length > 0 ? (
+            <p className="-mt-6 mb-10 text-sm text-mute">
+              Plus testés depuis plus de 30 jours :{" "}
+              {view.former.map((f) => `${f.subject.name} (${dayMonthYear.format(f.lastPoll)})`).join(", ")}.
+            </p>
+          ) : null}
 
-          <section aria-labelledby="chart-title" className="mb-10">
-            <h2 id="chart-title" className="mb-1 font-display text-[22px] font-bold">
-              Moyenne sur 30 jours
+          {compared.keys.length > 0 ? (
+            <SubjectComparison
+              subjects={compared.keys.flatMap((key) => view.current.filter((s) => s.subject.key === key))}
+              tooMany={compared.tooMany}
+              clearHref={href({ candidat: null }, "cards-title")}
+              electionSlug={election.slug}
+              details={view.details}
+            />
+          ) : null}
+
+          <section aria-labelledby="chart-title" className="mb-10 scroll-mt-4">
+            <h2 id="chart-title" className="mb-3 font-display text-[22px] font-bold">
+              Évolution
             </h2>
-            <p className="mb-4 text-sm text-mute">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              {CHART_PERIODS.map((p) => (
+                <Pill
+                  key={p.value}
+                  href={href({ periode: p.value === CHART_PERIODS[0].value ? null : p.value, page: null }, "chart-title")}
+                  active={p.value === period.value}
+                >
+                  {p.label}
+                </Pill>
+              ))}
+              <span className="mx-2 h-6 w-px bg-line" aria-hidden="true" />
+              <Pill href={href({ points: withPoints ? null : "1", page: null }, "chart-title")} active={withPoints}>
+                Afficher chaque sondage
+              </Pill>
+            </div>
+            <details className="mb-4" open={institutes !== null}>
+              <summary className="cursor-pointer text-sm font-semibold">
+                Instituts : {institutes === null ? "tous" : `${institutes.length} sur ${view.institutes.length}`}
+              </summary>
+              <div className="mt-3">
+                <InstituteFilter
+                  path={path}
+                  institutes={view.institutes}
+                  selected={institutes}
+                  keep={{ ...settings }}
+                />
+              </div>
+            </details>
+            <div className="rounded-2xl border border-line p-4">
+              <PollChart
+                series={toChartSeries(chartSeries, view.details)}
+                domain={timeDomain(chartSeries)}
+                height={480}
+                yStep={5}
+              />
+            </div>
+            <p className="mt-2 text-sm text-mute">
               Couleurs : {POLITICAL_FAMILY_NOTICE.toLowerCase()}
               {view.current.some((s) => s.subject.kind === "person")
                 ? " ; en gris et en italique, les personnalités testées qui ne sont pas candidates"
                 : ""}
-              . Chaque point est un sondage.
+              .{withPoints ? " Chaque point est un sondage ; survol : institut, dates, échantillon." : ""}
             </p>
-            <PollChart
-              series={toChartSeries(filterPoints(view.current, institutes), view.details)}
-              domain={timeDomain(view.current)}
-              height={520}
-              yStep={5}
-            />
-            <h3 className="mb-2 mt-6 text-sm font-semibold">
-              {lastTime !== null ? `Au ${dayMonthYear.format(new Date(lastTime))}` : "Moyenne"}
-            </h3>
-            <ul className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
-              {view.current.map((s) => (
-                <li key={s.subject.key} className="flex items-baseline justify-between gap-3 border-b border-line py-1">
-                  <SubjectName subject={s.subject} electionSlug={election.slug} />
-                  <span className="tabular-nums">
-                    <LatestAverage series={s} lastTime={lastTime} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {view.former.length > 0 ? (
-              <p className="mt-4 text-sm text-mute">
-                Plus testés depuis plus de 30 jours, absents du graphique :{" "}
-                {view.former.map((f) => `${f.subject.name} (${dayMonthYear.format(f.lastPoll)})`).join(", ")}.
-              </p>
-            ) : null}
           </section>
 
-          <InstituteComparison
-            path={path}
-            subjects={view.all}
-            institutes={view.institutes}
-            subjectKey={comparison.subjectKey}
-            pair={comparison.pair}
-            keep={institutes}
-            details={view.details}
-          />
+          <details className="mb-10" open={comparison.pair !== null}>
+            <summary className="cursor-pointer font-display text-[22px] font-bold">Comparer deux instituts</summary>
+            <div className="mt-4">
+              <InstituteComparison
+                path={path}
+                subjects={view.all}
+                institutes={view.institutes}
+                subjectKey={comparison.subjectKey}
+                pair={comparison.pair}
+                keep={institutes}
+                details={view.details}
+              />
+            </div>
+          </details>
 
-          <PollList
+          <PollTable
             cards={cards}
+            columns={view.current.slice(0, 5).map((s) => s.subject)}
             page={page}
             totalPages={totalPages}
-            hrefForPage={(n) => hrefWith(path, { ...comparisonKeep, institut: institutes, page: String(n) })}
+            hrefForPage={(n) => href({ page: String(n) }, "list-title").replace(/#list-title$/, "")}
             electionSlug={election.slug}
             showPublication={reserve !== null}
           />

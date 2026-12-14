@@ -12,10 +12,46 @@ import {
 
 /** Sujet d'un score : candidat de l'élection ou personnalité testée (décisions 2A du 14/12/2026). */
 export type PollSubject =
-  | { key: string; kind: "candidate"; name: string; slug: string; family: PoliticalFamily | null }
+  | {
+      key: string;
+      kind: "candidate";
+      name: string;
+      slug: string;
+      family: PoliticalFamily | null;
+      /** Miniature Wikimedia (Candidate.photoUrl), null si pas de photo */
+      photoUrl: string | null;
+    }
   | { key: string; kind: "person"; name: string };
 
 export type SubjectSeries = { subject: PollSubject; points: PollPoint[]; average: AveragePoint[] };
+
+/** Chiffres clés d'un sujet au jour `lastTime` (piste A de la page Sondages, choix de Pablo du 14/12/2026). */
+export type SubjectSummary = {
+  /** Moyenne du jour, null si moins de 3 instituts */
+  average: AveragePoint | null;
+  /** Moyenne du jour moins celle d'il y a 30 jours, null si l'une des deux manque */
+  change30: number | null;
+  /** Plus bas et plus haut score des sondages des 30 derniers jours (tous instituts), null si aucun */
+  recentRange: { min: number; max: number } | null;
+};
+
+export function summaryOf(series: SubjectSeries, lastTime: number | null): SubjectSummary {
+  if (lastTime === null) return { average: null, change30: null, recentRange: null };
+  const at = (time: number) => series.average.find((a) => a.date.getTime() === time) ?? null;
+  const average = at(lastTime);
+  const before = at(lastTime - AVERAGE_WINDOW_DAYS * MS_PER_DAY);
+  const recent = series.points
+    .filter((p) => p.fieldworkEnd.getTime() > lastTime - AVERAGE_WINDOW_DAYS * MS_PER_DAY)
+    .flatMap((p) => {
+      const value = p.values.get(series.subject.key);
+      return value === undefined ? [] : [value];
+    });
+  return {
+    average,
+    change30: average && before ? average.value - before.value : null,
+    recentRange: recent.length > 0 ? { min: Math.min(...recent), max: Math.max(...recent) } : null,
+  };
+}
 
 /** Un duel du 2nd tour : ses deux sujets, triés par clé, et le nombre de sondages qui l'ont testé. */
 export type DuelSeries = { key: string; subjects: [SubjectSeries, SubjectSeries]; polls: number };
@@ -47,7 +83,7 @@ export const POLL_LAW_RULE = {
 type ScoreRow = {
   candidateId: string | null;
   personName: string | null;
-  candidate: { fullName: string; slug: string; politicalFamily: PoliticalFamily | null } | null;
+  candidate: { fullName: string; slug: string; politicalFamily: PoliticalFamily | null; photoUrl: string | null } | null;
 };
 
 function subjectOf(score: ScoreRow): PollSubject {
@@ -58,6 +94,7 @@ function subjectOf(score: ScoreRow): PollSubject {
       name: score.candidate.fullName,
       slug: score.candidate.slug,
       family: score.candidate.politicalFamily,
+      photoUrl: score.candidate.photoUrl,
     };
   }
   if (score.personName) return { key: `p:${score.personName}`, kind: "person", name: score.personName };
@@ -68,7 +105,7 @@ const SCORE_SELECT = {
   candidateId: true,
   personName: true,
   value: true,
-  candidate: { select: { fullName: true, slug: true, politicalFamily: true } },
+  candidate: { select: { fullName: true, slug: true, politicalFamily: true, photoUrl: true } },
 } as const;
 
 /**
