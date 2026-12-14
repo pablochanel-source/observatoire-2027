@@ -134,7 +134,7 @@ Next.js 15 (App Router, TypeScript strict) · PostgreSQL 18 (Neon) + Prisma · T
 
 ## 9. V2 : extension aux pays européens
 
-L'application couvrira plus tard les élections des pays d'Europe. Préparation déjà en place : `Election.countryCode` (code pays ISO 3166-1 alpha-2, `FR` par défaut, indexé).
+L'application couvrira plus tard les élections des pays d'Europe. Cahier additionnel (calendrier, vagues, vague 1 Italie / Espagne / Suisse, impact schéma et app, décisions D1 à D6) : `cahier-des-charges-europe.md` (14/12/2026). Préparation déjà en place : `Election.countryCode` (code pays ISO 3166-1 alpha-2, `FR` par défaut, indexé).
 
 Points à adapter alors (listés, non traités à ce stade) :
 
