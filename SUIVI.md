@@ -208,6 +208,7 @@
 | 2026-12-14 | Sondages, décision 2 (option A) : personnalité testée non candidate = nom en texte (`PollScore.personName`, `candidateId` facultatif, exactement un des deux), comme `AllianceActor` ; scores conservés et affichés à part des candidats | Décision de Pablo |
 | 2026-12-14 | Sondages, décision 3 (option A) : moyenne sur 30 jours, un institut = une voix (seul le dernier sondage de chaque institut dans la fenêtre compte) ; tous les sondages restent affichés en points | Décision de Pablo |
 | 2026-12-14 | Sondages, décision 4 (option A) : sondage à plusieurs hypothèses = un seul point par candidat (moyenne de ses scores dans les hypothèses où il figure) ; chaque hypothèse reste lisible dans la fiche du sondage | Décision de Pablo |
+| 2026-12-14 | Sondages, décision 5 (option B) : marge d'erreur de chaque score calculée à partir de l'échantillon avec la formule des notices (niveau de confiance 95 %), comparée à la notice à chaque confirmation ; `Poll.marginOfError` devient inutile | Décision de Pablo |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** module « Alliances et ralliements », 18 décisions de Pablo appliquées le 14/12/2026 sur la branche `claude/project-thread-i5et8w` (PR #2), en attente de sa relecture puis de la fusion ; page « Sources et crédits » ajoutée pour toute l'app. Après fusion : mettre à jour les copies de référence (décision 17).
