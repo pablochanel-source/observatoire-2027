@@ -103,3 +103,13 @@ export function averageSeries(points: readonly PollPoint[], subject: string): Av
   }
   return series;
 }
+
+/**
+ * Marge d'erreur d'un score, en points, au niveau de confiance de 95 % (décision 5B du 14/12/2026) : formule utilisée
+ * par les notices, 1,96 × √(p(1 − p) / n), avec n = base des intentions de vote ; null si la base n'est pas connue.
+ */
+export function marginOfError(scorePercent: number, base: number | null): number | null {
+  if (base === null || base <= 0) return null;
+  const p = scorePercent / 100;
+  return 196 * Math.sqrt((p * (1 - p)) / base);
+}

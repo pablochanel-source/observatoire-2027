@@ -12,7 +12,7 @@ type Module = {
 // Modules du cahier des charges §2, libellés de la maquette v2.
 const MODULES: Module[] = [
   { label: "Accueil", segment: "" },
-  { label: "Sondages", segment: null },
+  { label: "Sondages", segment: "sondages" },
   { label: "Parrainages", segment: "parrainages" },
   { label: "Alliances", segment: "alliances" },
   { label: "Ma commune", segment: null },
