@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EndorsementCard } from "@/components/endorsement-card";
 import { FamilyFilter } from "@/components/family-filter";
+import { SourceLink } from "@/components/source-link";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
 import { endorsementStatus, getEndorsementSummary } from "@/lib/endorsements";
@@ -10,6 +11,7 @@ import {
   POLITICAL_FAMILY_NOTICE,
   parseFamilyFilter,
 } from "@/lib/political-families";
+import { SOURCE_ANCHORS, sourcesHref } from "@/lib/sources";
 
 type Props = {
   params: Promise<{ election: string }>;
@@ -52,11 +54,13 @@ export default async function EndorsementsPage({ params, searchParams }: Props) 
         <p className="mb-6 text-sm text-mute">
           Publication du Conseil constitutionnel du {formatPublishedAt(summary.publication.publishedAt)} :{" "}
           {numberFr.format(summary.publication.totalCount)} présentations publiées, dont{" "}
-          {numberFr.format(summary.candidatesTotal)} pour les {summary.candidates.length} candidats. Source :{" "}
-          <a href={summary.publication.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-            {new URL(summary.publication.sourceUrl).hostname}
-            <span className="sr-only"> (nouvel onglet)</span>
-          </a>
+          {numberFr.format(summary.candidatesTotal)} pour les {summary.candidates.length} candidats.{" "}
+          <span className="inline-flex align-middle">
+            <SourceLink
+              href={sourcesHref(election.slug, SOURCE_ANCHORS.publication)}
+              label="publication des parrainages par le Conseil constitutionnel"
+            />
+          </span>
         </p>
       ) : (
         <p className="mb-6 text-sm text-mute">Aucune publication du Conseil constitutionnel enregistrée pour cette élection.</p>

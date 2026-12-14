@@ -44,9 +44,6 @@ export function EndorsementCard({ row, status, familyNoticeId, detailsHref }: Pr
       <CandidatePhotoBlock
         fullName={candidate.fullName}
         photoUrl={candidate.photoUrl}
-        photoCredit={candidate.photoCredit}
-        photoLicense={candidate.photoLicense}
-        photoSourceUrl={candidate.photoSourceUrl}
       >
         <div className="min-w-0">
           <h3 className="font-display text-[19px] font-bold leading-tight">{candidate.fullName}</h3>

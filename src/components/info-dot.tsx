@@ -7,8 +7,10 @@ type Props = {
   label: string;
   /** La règle en une phrase simple */
   sentence: string;
-  /** Lien vers le texte officiel */
+  /** Lien vers le texte officiel (ou, pour une méthode de l'Observatoire, vers la page « Sources et crédits ») */
   source: { label: string; url: string };
+  /** « rule » : règle officielle (défaut) ; « method » : méthode de l'Observatoire, sans texte officiel */
+  kind?: "rule" | "method";
 };
 
 /**
@@ -16,7 +18,7 @@ type Props = {
  * (Entrée ou Espace), se ferme avec Échap, un clic à l'extérieur, la sortie du survol ou du focus.
  * Le parent doit être en position relative : la bulle occupe sa largeur, juste sous lui.
  */
-export function InfoDot({ label, sentence, source }: Props) {
+export function InfoDot({ label, sentence, source, kind = "rule" }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -72,7 +74,9 @@ export function InfoDot({ label, sentence, source }: Props) {
         className="inline-flex size-6 flex-none items-center justify-center rounded-full border border-current font-display text-[13px] font-bold italic leading-none text-blue transition-transform duration-150 ease-out active:scale-[0.94]"
       >
         <span aria-hidden="true">i</span>
-        <span className="sr-only">Règle officielle : {label}</span>
+        <span className="sr-only">
+          {kind === "rule" ? "Règle officielle" : "Méthode de l'Observatoire"} : {label}
+        </span>
       </button>
       {open ? (
         // pt-2 au lieu d'une marge : la souris passe du bouton à la bulle sans quitter la zone de survol.
