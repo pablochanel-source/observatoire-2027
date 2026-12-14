@@ -323,9 +323,16 @@ export async function getPollCards(
   requestedPage: number,
   institutes: readonly string[] | null,
   publishedBefore: Date | null,
+  /** Seulement les sondages qui testent au moins un de ces sujets (clés « c:… » ou « p:… ») ; null : tous */
+  subjectKeys: readonly string[] | null = null,
 ): Promise<{ cards: PollCard[]; total: number; page: number; totalPages: number }> {
+  const candidateIds = (subjectKeys ?? []).filter((k) => k.startsWith("c:")).map((k) => k.slice(2));
+  const personNames = (subjectKeys ?? []).filter((k) => k.startsWith("p:")).map((k) => k.slice(2));
   const instituteWhere = {
     ...(institutes === null ? {} : { institute: { in: [...institutes] } }),
+    ...(subjectKeys === null
+      ? {}
+      : { scores: { some: { OR: [{ candidateId: { in: candidateIds } }, { personName: { in: personNames } }] } } }),
     ...reserveWhere(publishedBefore),
   };
   const groups = await prisma.poll.groupBy({

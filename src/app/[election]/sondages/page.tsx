@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PollChart } from "@/components/poll-chart";
@@ -81,13 +82,31 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
     sujet: comparison.subjectKey,
     institutA: comparison.pair?.[0] ?? null,
     institutB: comparison.pair?.[1] ?? null,
-    candidat: compared.keys,
+    candidat: compared,
     graphe: compareChart.value === COMPARISON_CHART_TYPES[0].value ? null : compareChart.value,
   };
   const href = (changes: Record<string, string | readonly string[] | null>, anchor: string) =>
     `${hrefWith(path, { ...settings, institut: institutes, ...changes })}#${anchor}`;
   const lastTime = view.lastPoll?.getTime() ?? null;
-  const chartSeries = chartWindow(filterPoints(view.current, institutes), period, lastTime, withPoints);
+  const comparedSeries = compared.flatMap((key) => view.current.filter((s) => s.subject.key === key));
+  // Candidats sélectionnés : le graphique « Évolution » ne montre qu'eux (demande de Pablo du 14/12/2026)
+  const chartSeries = chartWindow(
+    filterPoints(compared.length > 0 ? comparedSeries : view.current, institutes),
+    period,
+    lastTime,
+    withPoints,
+  );
+  const history =
+    compared.length > 0
+      ? await getPollCards(
+          election.id,
+          PollRound.TOUR_1,
+          requestedPage(query.hpage),
+          null,
+          publishedBefore,
+          compared,
+        )
+      : null;
 
   return (
     <>
@@ -106,10 +125,11 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
           <SubjectCards
             series={view.current}
             lastTime={lastTime}
-            electionSlug={election.slug}
             path={path}
-            selected={compared.keys}
+            selected={compared}
             keep={{ ...settings, candidat: null, institut: institutes }}
+            selectHref={(key) => href({ candidat: key, hpage: null }, "compare-subjects")}
+            allHref={href({ candidat: view.current.map((s) => s.subject.key), hpage: null }, "compare-subjects")}
           />
           {view.former.length > 0 ? (
             <p className="-mt-6 mb-10 text-sm text-mute">
@@ -118,10 +138,9 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
             </p>
           ) : null}
 
-          {compared.keys.length > 0 ? (
+          {history !== null ? (
             <SubjectComparison
-              subjects={compared.keys.flatMap((key) => view.current.filter((s) => s.subject.key === key))}
-              tooMany={compared.tooMany}
+              subjects={comparedSeries}
               clearHref={href({ candidat: null }, "cards-title")}
               electionSlug={election.slug}
               details={view.details}
@@ -131,12 +150,33 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
               hrefForChartType={(t) =>
                 href({ graphe: t.value === COMPARISON_CHART_TYPES[0].value ? null : t.value }, "compare-subjects")
               }
-            />
+            >
+              <PollTable
+                cards={history.cards}
+                columns={comparedSeries.map((s) => s.subject)}
+                page={history.page}
+                totalPages={history.totalPages}
+                hrefForPage={(n) => href({ hpage: String(n) }, "history-title")}
+                electionSlug={election.slug}
+                showPublication={reserve !== null}
+                titleId="history-title"
+                title={`Historique : ${numberFr.format(history.total)} sondages`}
+              />
+            </SubjectComparison>
           ) : null}
 
           <section aria-labelledby="chart-title" className="mb-10 scroll-mt-4">
             <h2 id="chart-title" className="mb-3 font-display text-[22px] font-bold">
               Évolution
+              {compared.length > 0 ? (
+                <span className="font-sans text-base font-normal text-mute">
+                  {" "}
+                  · {compared.length === 1 ? "candidat sélectionné" : `${compared.length} candidats sélectionnés`} ·{" "}
+                  <Link href={href({ candidat: null, hpage: null }, "chart-title")} className="text-blue underline">
+                    voir tous les candidats
+                  </Link>
+                </span>
+              ) : null}
             </h2>
             <div className="mb-4 flex flex-wrap items-center gap-2">
               {CHART_PERIODS.map((p) => (
@@ -172,6 +212,7 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
                 domain={timeDomain(chartSeries)}
                 height={480}
                 yStep={5}
+                toggleable
               />
             </div>
             <p className="mt-2 text-sm text-mute">
@@ -179,7 +220,8 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
               {view.current.some((s) => s.subject.kind === "person")
                 ? " ; en gris et en italique, les personnalités testées qui ne sont pas candidates"
                 : ""}
-              .{withPoints ? " Chaque point est un sondage ; survol : institut, dates, échantillon." : ""}
+              . Cliquez sur un nom pour le masquer ou l&apos;afficher : l&apos;échelle se resserre sur les candidats affichés.
+              {withPoints ? " Chaque point est un sondage." : ""} Survol : date, moyenne de chaque candidat et sondages du jour.
             </p>
           </section>
 

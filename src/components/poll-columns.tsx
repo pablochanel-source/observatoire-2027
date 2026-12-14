@@ -1,6 +1,7 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { percentAxis } from "@/components/poll-chart";
 
 export type PollColumnsRow = {
   key: string;
@@ -37,12 +38,10 @@ function makeTooltip(bars: readonly BarSpec[]) {
   };
 }
 
-/** Scores de 1 à 3 candidats dans les derniers sondages, en colonnes groupées par sondage. */
+/** Scores des candidats comparés dans les derniers sondages, en colonnes groupées par sondage. */
 export function PollColumns({ rows, bars }: { rows: PollColumnsRow[]; bars: BarSpec[] }) {
   const ColumnsTooltip = makeTooltip(bars);
-  const highest = Math.max(5, ...rows.flatMap((r) => Object.values(r.values)));
-  const yMax = Math.ceil(highest / 5) * 5;
-  const yTicks = Array.from({ length: yMax / 5 + 1 }, (_, i) => i * 5);
+  const { yMax, yTicks } = percentAxis(Math.max(1, ...rows.flatMap((r) => Object.values(r.values))));
   return (
     <div className="h-[360px] w-full">
       <ResponsiveContainer width="100%" height="100%">
