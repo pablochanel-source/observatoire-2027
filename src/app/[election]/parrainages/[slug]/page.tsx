@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AllianceDiagram, AllianceSource, AllianceStatusBadge, eventDateLabel } from "@/components/alliance-timeline";
+import { AllianceDiagram, AllianceQuote, AllianceSourceLink, eventDateLabel } from "@/components/alliance-timeline";
+import { SourceLink } from "@/components/source-link";
 import { EndorsementCard } from "@/components/endorsement-card";
 import { EndorsementMap, type MapGroup } from "@/components/endorsement-map";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
@@ -36,6 +37,7 @@ import {
 } from "@/lib/endorsements";
 import { NO_NUANCE_LABEL, NO_NUANCE_PARTS, SMALL_COMMUNE_RULE } from "@/lib/endorser-nuances";
 import { POLITICAL_FAMILY_NOTICE, familyColor } from "@/lib/political-families";
+import { SOURCE_ANCHORS, sourcesHref } from "@/lib/sources";
 
 type Props = {
   params: Promise<{ election: string; slug: string }>;
@@ -85,7 +87,7 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
     notFound();
   }
 
-  const alliances = await getAllianceEvents(election.id, data.row.candidate.slug);
+  const alliances = await getAllianceEvents(election.id, { candidateSlug: data.row.candidate.slug, type: null });
   const alliancesHref = `/${election.slug}/alliances?${ALLIANCE_CANDIDATE_PARAM}=${data.row.candidate.slug}`;
 
   const {
@@ -93,7 +95,6 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
     row,
     byParty,
     noNuance,
-    nuanceSources,
     countsByGroup,
     page,
     pageCount,
@@ -160,12 +161,12 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
         Parrainages de {row.candidate.fullName}
       </h1>
       {publication ? (
-        <p className="mb-6 text-sm text-mute">
-          Publication du Conseil constitutionnel du {formatPublishedAt(publication.publishedAt)}. Source :{" "}
-          <a href={publication.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-            {new URL(publication.sourceUrl).hostname}
-            <span className="sr-only"> (nouvel onglet)</span>
-          </a>
+        <p className="mb-6 flex items-center gap-1 text-sm text-mute">
+          Publication du Conseil constitutionnel du {formatPublishedAt(publication.publishedAt)}{" "}
+          <SourceLink
+            href={sourcesHref(election.slug, SOURCE_ANCHORS.publication)}
+            label="publication des parrainages par le Conseil constitutionnel"
+          />
         </p>
       ) : (
         <p className="mb-6 text-sm text-mute">
@@ -196,13 +197,15 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
               <ul className="flex flex-col gap-3">
                 {alliances.map((event) => (
                   <li key={event.id} className="text-sm">
-                    <p className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-mute">
-                      <span className="first-letter:uppercase">{eventDateLabel(event.eventDate)}</span>
-                      <span>· {ALLIANCE_TYPE_LABELS[event.type]}</span>
-                      <AllianceStatusBadge status={event.status} />
+                    <p className="mb-3 flex items-center justify-between gap-2 text-[13px] text-mute">
+                      <span>
+                        <span className="inline-block first-letter:uppercase">{eventDateLabel(event.eventDate)}</span> ·{" "}
+                        {ALLIANCE_TYPE_LABELS[event.type]}
+                      </span>
+                      <AllianceSourceLink event={event} electionSlug={election.slug} />
                     </p>
-                    <AllianceDiagram event={event} familyNoticeId={FAMILY_NOTICE_ID} />
-                    <AllianceSource event={event} />
+                    <AllianceDiagram event={event} electionSlug={election.slug} familyNoticeId={FAMILY_NOTICE_ID} />
+                    <AllianceQuote quote={event.quote} />
                   </li>
                 ))}
               </ul>
@@ -216,9 +219,15 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
         </div>
 
         <section aria-labelledby="by-party-title" className="rounded-xl border border-line p-4">
-          <h2 id="by-party-title" className="mb-1 font-display text-[19px] font-bold">
-            Par parti des parrains
-          </h2>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h2 id="by-party-title" className="font-display text-[19px] font-bold">
+              Par parti des parrains
+            </h2>
+            <SourceLink
+              href={sourcesHref(election.slug, SOURCE_ANCHORS.nuances)}
+              label="nuance politique des élus parrainants"
+            />
+          </div>
           <p className="mb-3 text-sm text-mute">
             Nuance attribuée par le ministère de l&apos;Intérieur lors de l&apos;élection d&apos;origine de chaque élu
             (2017 à 2021). Regroupement par parti et couleurs : {POLITICAL_FAMILY_NOTICE}.
@@ -265,23 +274,6 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                     <span className="shrink-0 tabular-nums">
                       {numberFr.format(count)} · {share(count)}
                     </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {nuanceSources.length > 0 ? (
-            <div className="mt-4 text-[13px] text-mute">
-              <p>Sources (candidatures officielles, ministère de l&apos;Intérieur, data.gouv.fr) :</p>
-              <ul className="mt-1 flex flex-col gap-0.5">
-                {nuanceSources.map((source) => (
-                  <li key={source.url}>
-                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
-                      {source.election}
-                      <span className="sr-only"> (nouvel onglet)</span>
-                    </a>
-                    , fichier <span className="break-all">{new URL(source.url).pathname.split("/").at(-1)}</span> mis à
-                    jour le {formatPublishedAt(source.publishedAt)}
                   </li>
                 ))}
               </ul>

@@ -625,8 +625,8 @@ model AllianceEvent {
   status          AllianceStatus
   /// Date de l'événement (déclaration, accord…), distincte de la date de publication de la source
   eventDate       DateTime       @db.Date
-  /// Résumé court rédigé par l'Observatoire, fidèle à la source
-  summary         String?
+  /// Citation exacte du politique, telle qu'imprimée dans la source (décision de Pablo du 14/12/2026 : pas de résumé)
+  quote           String?
   previousEventId String?
   sourceUrl       String
   publishedAt     DateTime
@@ -641,14 +641,20 @@ model AllianceEvent {
   @@index([previousEventId])
 }
 
-/// Exactement un de candidateId et partyName est rempli (contrainte CHECK ajoutée dans la migration)
+/// Exactement un de candidateId, partyName et personName est rempli (contrainte CHECK ajoutée dans la migration)
 model AllianceActor {
-  id          String       @id @default(cuid())
-  eventId     String
-  role        AllianceRole
-  candidateId String?
+  id              String           @id @default(cuid())
+  eventId         String
+  role            AllianceRole
+  /// Candidat de l'élection, officiel ou seulement déclaré (Candidate.status)
+  candidateId     String?
   /// Parti saisi en texte (pas de table des partis)
-  partyName   String?
+  partyName       String?
+  /// Personnalité qui n'est pas candidate à cette élection (décision de Pablo du 14/12/2026)
+  personName      String?
+  /// Famille d'un parti ou d'une personnalité, qui donne sa couleur (classement indicatif de l'Observatoire) ;
+  /// vide pour un candidat, dont la famille est Candidate.politicalFamily
+  politicalFamily PoliticalFamily?
 
   event     AllianceEvent @relation(fields: [eventId], references: [id])
   candidate Candidate?    @relation(fields: [candidateId], references: [id], onDelete: Restrict)
