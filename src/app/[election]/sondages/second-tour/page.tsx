@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { PollChart } from "@/components/poll-chart";
 import {
   dayMonthYear,
+  filterPoints,
+  hrefWith,
+  InstituteFilter,
   LatestAverage,
   NoPolls,
   numberFr,
@@ -10,6 +13,7 @@ import {
   PollList,
   PollsHeader,
   requestedPage,
+  selectedInstitutes,
   SubjectName,
   timeDomain,
   toChartSeries,
@@ -17,7 +21,7 @@ import {
 import { PollRound } from "@/generated/prisma/client";
 import { electionName, getElectionBySlug } from "@/lib/election";
 import { POLITICAL_FAMILY_NOTICE } from "@/lib/political-families";
-import { getPollCards, getSecondRoundView, POLLS_PER_PAGE } from "@/lib/polls";
+import { getPollCards, getSecondRoundView } from "@/lib/polls";
 
 type Props = {
   params: Promise<{ election: string }>;
@@ -46,9 +50,10 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
   }
   const query = await searchParams;
   const view = await getSecondRoundView(election.id);
-  const totalPages = Math.max(1, Math.ceil(view.pollCount / POLLS_PER_PAGE));
-  const page = requestedPage(query.page, totalPages);
-  const { cards } = await getPollCards(election.id, PollRound.TOUR_2, page);
+  const path = `/${election.slug}/sondages/second-tour`;
+  const institutes = selectedInstitutes(query, view.institutes);
+  const { cards, page, totalPages } = await getPollCards(election.id, PollRound.TOUR_2, requestedPage(query.page), institutes);
+  const comparisonKeep = {};
   // Choix de Pablo du 14/12/2026 (option A) : graphique seulement pour un duel qui a une moyenne (3 instituts ou plus)
   const hasAverage = (duel: (typeof view.duels)[number]) => duel.subjects.some((s) => s.average.length > 0);
   const charted = view.duels.filter(hasAverage);
@@ -63,7 +68,7 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
       ) : (
         <>
           <p className="mb-2 text-sm text-mute">
-            {numberFr.format(view.pollCount)} sondages de {view.instituteCount} instituts · {view.duels.length} duels testés
+            {numberFr.format(view.pollCount)} sondages de {view.institutes.length} instituts · {view.duels.length} duels testés
             {view.lastPoll ? ` · dernier terrain terminé le ${dayMonthYear.format(view.lastPoll)}` : ""}
           </p>
           <p className="mb-6 text-sm text-mute">
@@ -74,6 +79,8 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
               : ""}
             . Chaque point est un sondage.
           </p>
+
+          <InstituteFilter path={path} institutes={view.institutes} selected={institutes} keep={comparisonKeep} />
 
           {charted.map((duel, index) => {
             const [a, b] = duel.subjects;
@@ -89,7 +96,7 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
                   {dayMonthYear.format(new Date(lastTime))}
                 </p>
                 <PollChart
-                  series={toChartSeries(duel.subjects, view.details)}
+                  series={toChartSeries(filterPoints(duel.subjects, institutes), view.details)}
                   domain={timeDomain(duel.subjects)}
                   height={320}
                   yStep={10}
@@ -120,7 +127,7 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
               <ul className="space-y-3">
                 {compact.map((duel) => {
                   const [a, b] = duel.subjects;
-                  const polls = [...a.points].sort((x, y) => y.fieldworkEnd.getTime() - x.fieldworkEnd.getTime());
+                  const polls = filterPoints([a], institutes)[0].points.sort((x, y) => y.fieldworkEnd.getTime() - x.fieldworkEnd.getTime());
                   return (
                     <li key={duel.key} className="rounded-xl border border-line p-3 text-sm">
                       <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2 font-semibold">
@@ -130,6 +137,9 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
                           · {numberFr.format(duel.polls)} sondage{duel.polls > 1 ? "s" : ""}
                         </span>
                       </p>
+                      {polls.length === 0 ? (
+                        <p className="text-mute">Aucun sondage des instituts choisis.</p>
+                      ) : null}
                       <ul className="space-y-0.5">
                         {polls.map((p) => (
                           <li key={p.pollGroup} className="flex flex-wrap justify-between gap-x-4">
@@ -154,7 +164,7 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
             cards={cards}
             page={page}
             totalPages={totalPages}
-            basePath={`/${election.slug}/sondages/second-tour`}
+            hrefForPage={(n) => hrefWith(path, { ...comparisonKeep, institut: institutes, page: String(n) })}
             electionSlug={election.slug}
           />
         </>

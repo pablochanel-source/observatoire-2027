@@ -99,6 +99,10 @@ Page `/[election]/sondages` (1er tour), lien « Sondages » du menu activé, sec
 
 Onglets « 1er tour » (`/[election]/sondages`) et « 2nd tour » (`/[election]/sondages/second-tour`), jamais sur le même graphique. 2nd tour : un graphique par duel testé (2022 : 12 duels, 354 sondages), chaque duel calculé sur ses seuls sondages, axe de 0 à 100 % identique pour tous les duels (pas d'axe tronqué qui grossirait un écart), duels du plus testé au moins testé puis par nom, moyennes au dernier sondage du duel ; un duel sans moyenne (moins de 3 instituts) n'a pas de graphique et figure dans « Duels peu testés », chaque sondage listé (institut, date, scores ; choix de Pablo du 14/12/2026, option A) ; puis liste paginée de tous les sondages du 2nd tour (libellés d'hypothèse tels que publiés, fautes de frappe comprises). Le duel réel en tête après le 1er tour attend les résultats officiels (aucun enregistré). Éléments communs des deux onglets regroupés dans `src/components/poll-parts.tsx`. Vérifié en 1280 px, clair et sombre, 18 pages de liste sans erreur ; tsc et lint OK.
 
+### Fait le 14/12/2026 (étape 7)
+
+Filtre « Instituts affichés » sur les deux onglets : cases (toutes cochées par défaut), formulaire envoyé au serveur (`?institut=` répété), sans JavaScript ; il filtre les points des graphiques, les duels peu testés et la liste des sondages, mais pas la courbe : la moyenne reste celle de tous les instituts, et c'est écrit à côté du filtre (choix de Pablo du 14/12/2026, option A, pour qu'on ne puisse pas fabriquer une moyenne choisie et la présenter comme celle de l'Observatoire). « Comparer deux instituts » (1er tour) : un sujet (encore testé ou non) et deux instituts (`?sujet=&institutA=&institutB=`), les sondages de chaque institut en points reliés par date, couleurs neutres (encre et gris), sans moyenne. Le filtre et la comparaison se conservent l'un l'autre et dans la pagination. Vérifié en 1280 px, clair et sombre ; tsc et lint OK.
+
 ## 7. Plan en étapes
 
 1. Étude (ce document) et décisions de Pablo.

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { InfoDot } from "@/components/info-dot";
-import type { ChartSeries } from "@/components/poll-chart";
+import { PollChart, type ChartSeries } from "@/components/poll-chart";
 import { SourceLink } from "@/components/source-link";
 import { familyColor } from "@/lib/political-families";
 import {
@@ -187,13 +187,14 @@ export function PollList({
   cards,
   page,
   totalPages,
-  basePath,
+  hrefForPage,
   electionSlug,
 }: {
   cards: PollCard[];
   page: number;
   totalPages: number;
-  basePath: string;
+  /** Adresse d'une page de la liste, filtres conservés */
+  hrefForPage: (page: number) => string;
   electionSlug: string;
 }) {
   return (
@@ -213,7 +214,7 @@ export function PollList({
       {totalPages > 1 ? (
         <nav aria-label="Pages de la liste des sondages" className="mt-4 flex items-center gap-4 text-sm">
           {page > 1 ? (
-            <Link href={`${basePath}?page=${page - 1}#list-title`} className="text-blue underline">
+            <Link href={`${hrefForPage(page - 1)}#list-title`} className="text-blue underline">
               Plus récents
             </Link>
           ) : null}
@@ -221,7 +222,7 @@ export function PollList({
             Page {page} sur {totalPages}
           </span>
           {page < totalPages ? (
-            <Link href={`${basePath}?page=${page + 1}#list-title`} className="text-blue underline">
+            <Link href={`${hrefForPage(page + 1)}#list-title`} className="text-blue underline">
               Plus anciens
             </Link>
           ) : null}
@@ -231,10 +232,92 @@ export function PollList({
   );
 }
 
-/** Numéro de page demandé (?page=), ramené à 1 s'il est hors limites. */
-export function requestedPage(value: string | string[] | undefined, totalPages: number): number {
-  const requested = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : 1;
-  return requested >= 1 && requested <= totalPages ? requested : 1;
+/** Numéro de page demandé (?page=) ; 1 s'il est absent ou mal écrit (getPollCards ramène une page hors limites à 1). */
+export function requestedPage(value: string | string[] | undefined): number {
+  return typeof value === "string" && /^\d+$/.test(value) ? Number(value) : 1;
+}
+
+export type SearchQuery = Record<string, string | string[] | undefined>;
+
+function valuesOf(value: string | string[] | undefined): string[] {
+  if (value === undefined) return [];
+  return typeof value === "string" ? [value] : value;
+}
+
+/** Instituts cochés (?institut=… répété) parmi ceux du tour ; null : tous (aucun filtre, ou tous cochés). */
+export function selectedInstitutes(query: SearchQuery, all: readonly string[]): string[] | null {
+  const asked = new Set(valuesOf(query.institut));
+  const kept = all.filter((name) => asked.has(name));
+  return kept.length === 0 || kept.length === all.length ? null : kept;
+}
+
+/** Points limités aux instituts cochés ; la moyenne reste celle de tous les instituts (choix de Pablo du 14/12/2026, option A). */
+export function filterPoints(list: readonly SubjectSeries[], institutes: readonly string[] | null): SubjectSeries[] {
+  if (institutes === null) return [...list];
+  const kept = new Set(institutes);
+  return list.map((s) => ({ ...s, points: s.points.filter((p) => kept.has(p.institute)) }));
+}
+
+/** Adresse de la page avec ses paramètres (les valeurs multiples répètent la clé). */
+export function hrefWith(path: string, params: Record<string, string | readonly string[] | null | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === null || value === undefined) continue;
+    for (const v of typeof value === "string" ? [value] : value) search.append(key, v);
+  }
+  const text = search.toString();
+  return text ? `${path}?${text}` : path;
+}
+
+/**
+ * Filtre par institut : formulaire envoyé au serveur (fonctionne sans JavaScript), tous cochés par défaut. Les
+ * paramètres d'autres réglages de la page sont gardés en champs cachés.
+ */
+export function InstituteFilter({
+  path,
+  institutes,
+  selected,
+  keep,
+}: {
+  path: string;
+  institutes: readonly string[];
+  selected: readonly string[] | null;
+  keep: Record<string, string | null>;
+}) {
+  const checked = new Set(selected ?? institutes);
+  return (
+    <form action={path} method="get" className="mb-6 rounded-xl border border-line p-3 text-sm">
+      <fieldset>
+        <legend className="mb-2 font-semibold">Instituts affichés</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {institutes.map((name) => (
+            <label key={name} className="inline-flex items-center gap-1.5">
+              <input type="checkbox" name="institut" value={name} defaultChecked={checked.has(name)} className="accent-blue" />
+              {name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {Object.entries(keep).map(([key, value]) =>
+        value === null ? null : <input key={key} type="hidden" name={key} value={value} />,
+      )}
+      <div className="mt-3 flex items-center gap-4">
+        <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-bg">
+          Appliquer
+        </button>
+        {selected !== null ? (
+          <Link href={hrefWith(path, keep)} className="text-blue underline">
+            Tous les instituts
+          </Link>
+        ) : null}
+        <span className="text-mute">
+          {selected === null
+            ? "Tous les instituts sont affichés."
+            : `${selected.length} institut${selected.length > 1 ? "s" : ""} sur ${institutes.length} : les points et la liste sont filtrés, la courbe reste la moyenne de tous les instituts.`}
+        </span>
+      </div>
+    </form>
+  );
 }
 
 export function NoPolls() {
@@ -243,4 +326,128 @@ export function NoPolls() {
       Aucun sondage enregistré dans l&apos;Observatoire pour cette élection.
     </p>
   );
+}
+
+/** Couleurs neutres des deux instituts comparés (aucune couleur de parti). */
+const COMPARISON_COLORS = ["var(--ink)", "var(--faint)"] as const;
+
+/**
+ * Comparaison de deux instituts pour un sujet (étape 7) : les sondages de chaque institut en points reliés dans l'ordre
+ * des dates, sans moyenne. Formulaire envoyé au serveur ; le filtre par institut est gardé en champs cachés.
+ */
+export function InstituteComparison({
+  path,
+  subjects,
+  institutes,
+  subjectKey,
+  pair,
+  keep,
+  details,
+}: {
+  path: string;
+  subjects: readonly SubjectSeries[];
+  institutes: readonly string[];
+  subjectKey: string | null;
+  pair: [string, string] | null;
+  keep: readonly string[] | null;
+  details: ReadonlyMap<string, PollDetail>;
+}) {
+  const subject = subjects.find((s) => s.subject.key === subjectKey) ?? null;
+  const compared =
+    subject && pair
+      ? pair.map((institute, i) => {
+          const one = { ...subject, points: subject.points.filter((p) => p.institute === institute) };
+          const [chart] = toChartSeries([one], details);
+          const points = [...chart.points].sort((a, b) => a.x - b.x);
+          const line: ChartSeries["average"] = points.map((p, index) => ({
+            ...p,
+            label: index === points.length - 1 ? institute : undefined,
+          }));
+          return { ...chart, key: institute, name: `${subject.subject.name} · ${institute}`, color: COMPARISON_COLORS[i], points, average: line };
+        })
+      : null;
+  return (
+    <section aria-labelledby="compare-title" className="mb-10">
+      <h2 id="compare-title" className="mb-1 font-display text-[22px] font-bold">
+        Comparer deux instituts
+      </h2>
+      <p className="mb-3 text-sm text-mute">
+        Pour un candidat ou une personnalité : les sondages de chaque institut, reliés dans l&apos;ordre des dates, sans
+        moyenne.
+      </p>
+      <form action={`${path}#compare-title`} method="get" className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+        <label className="flex flex-col gap-1">
+          Sujet
+          <select name="sujet" defaultValue={subject?.subject.key ?? ""} className="rounded-lg border border-line bg-bg px-2 py-1.5">
+            <option value="" disabled>
+              Choisir
+            </option>
+            {subjects.map((s) => (
+              <option key={s.subject.key} value={s.subject.key}>
+                {s.subject.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {(["institutA", "institutB"] as const).map((name, i) => (
+          <label key={name} className="flex flex-col gap-1">
+            Institut {i + 1}
+            <select name={name} defaultValue={pair?.[i] ?? ""} className="rounded-lg border border-line bg-bg px-2 py-1.5">
+              <option value="" disabled>
+                Choisir
+              </option>
+              {institutes.map((institute) => (
+                <option key={institute} value={institute}>
+                  {institute}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        {(keep ?? []).map((institute) => (
+          <input key={institute} type="hidden" name="institut" value={institute} />
+        ))}
+        <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-bg">
+          Comparer
+        </button>
+      </form>
+      {compared ? (
+        compared.every((c) => c.points.length === 0) ? (
+          <p className="text-sm text-mute">Aucun sondage de ces deux instituts ne teste ce sujet.</p>
+        ) : (
+          <>
+            <PollChart series={compared} domain={timeDomain([subject as SubjectSeries])} height={360} yStep={5} />
+            <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+              {compared.map((c, i) => (
+                <li key={c.key} className="flex items-baseline justify-between gap-3 border-b border-line py-1">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: COMPARISON_COLORS[i] }} />
+                    {pair?.[i]}
+                  </span>
+                  <span className="tabular-nums text-mute">
+                    {c.points.length} sondage{c.points.length > 1 ? "s" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      ) : null}
+    </section>
+  );
+}
+
+/** Sujet et paire d'instituts demandés pour la comparaison (?sujet=…&institutA=…&institutB=…), s'ils existent. */
+export function comparisonRequest(
+  query: SearchQuery,
+  subjects: readonly SubjectSeries[],
+  institutes: readonly string[],
+): { subjectKey: string | null; pair: [string, string] | null } {
+  const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : null);
+  const key = one(query.sujet);
+  const a = one(query.institutA);
+  const b = one(query.institutB);
+  const subjectKey = key !== null && subjects.some((s) => s.subject.key === key) ? key : null;
+  const pair = a !== null && b !== null && a !== b && institutes.includes(a) && institutes.includes(b) ? ([a, b] as [string, string]) : null;
+  return { subjectKey, pair };
 }

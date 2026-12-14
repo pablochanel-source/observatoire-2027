@@ -3,12 +3,18 @@ import { notFound } from "next/navigation";
 import { PollChart } from "@/components/poll-chart";
 import {
   dayMonthYear,
+  filterPoints,
+  hrefWith,
+  InstituteFilter,
   LatestAverage,
+  comparisonRequest,
+  InstituteComparison,
   NoPolls,
   numberFr,
   PollList,
   PollsHeader,
   requestedPage,
+  selectedInstitutes,
   SubjectName,
   timeDomain,
   toChartSeries,
@@ -16,7 +22,7 @@ import {
 import { PollRound } from "@/generated/prisma/client";
 import { electionName, getElectionBySlug } from "@/lib/election";
 import { POLITICAL_FAMILY_NOTICE } from "@/lib/political-families";
-import { getFirstRoundView, getPollCards, POLLS_PER_PAGE } from "@/lib/polls";
+import { getFirstRoundView, getPollCards } from "@/lib/polls";
 
 type Props = {
   params: Promise<{ election: string }>;
@@ -41,9 +47,15 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
   }
   const query = await searchParams;
   const view = await getFirstRoundView(election.id);
-  const totalPages = Math.max(1, Math.ceil(view.pollCount / POLLS_PER_PAGE));
-  const page = requestedPage(query.page, totalPages);
-  const { cards } = await getPollCards(election.id, PollRound.TOUR_1, page);
+  const path = `/${election.slug}/sondages`;
+  const institutes = selectedInstitutes(query, view.institutes);
+  const { cards, page, totalPages } = await getPollCards(election.id, PollRound.TOUR_1, requestedPage(query.page), institutes);
+  const comparison = comparisonRequest(query, view.all, view.institutes);
+  const comparisonKeep = {
+    sujet: comparison.subjectKey,
+    institutA: comparison.pair?.[0] ?? null,
+    institutB: comparison.pair?.[1] ?? null,
+  };
   const lastTime = view.lastPoll?.getTime() ?? null;
 
   return (
@@ -55,9 +67,11 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
       ) : (
         <>
           <p className="mb-6 text-sm text-mute">
-            {numberFr.format(view.pollCount)} sondages de {view.instituteCount} instituts
+            {numberFr.format(view.pollCount)} sondages de {view.institutes.length} instituts
             {view.lastPoll ? ` · dernier terrain terminé le ${dayMonthYear.format(view.lastPoll)}` : ""}
           </p>
+
+          <InstituteFilter path={path} institutes={view.institutes} selected={institutes} keep={comparisonKeep} />
 
           <section aria-labelledby="chart-title" className="mb-10">
             <h2 id="chart-title" className="mb-1 font-display text-[22px] font-bold">
@@ -70,7 +84,12 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
                 : ""}
               . Chaque point est un sondage.
             </p>
-            <PollChart series={toChartSeries(view.current, view.details)} domain={timeDomain(view.current)} height={520} yStep={5} />
+            <PollChart
+              series={toChartSeries(filterPoints(view.current, institutes), view.details)}
+              domain={timeDomain(view.current)}
+              height={520}
+              yStep={5}
+            />
             <h3 className="mb-2 mt-6 text-sm font-semibold">
               {lastTime !== null ? `Au ${dayMonthYear.format(new Date(lastTime))}` : "Moyenne"}
             </h3>
@@ -92,11 +111,21 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
             ) : null}
           </section>
 
+          <InstituteComparison
+            path={path}
+            subjects={view.all}
+            institutes={view.institutes}
+            subjectKey={comparison.subjectKey}
+            pair={comparison.pair}
+            keep={institutes}
+            details={view.details}
+          />
+
           <PollList
             cards={cards}
             page={page}
             totalPages={totalPages}
-            basePath={`/${election.slug}/sondages`}
+            hrefForPage={(n) => hrefWith(path, { ...comparisonKeep, institut: institutes, page: String(n) })}
             electionSlug={election.slug}
           />
         </>
