@@ -90,7 +90,7 @@ Import idempotent par script, comme les parrainages : correspondance des 12 cand
 ## 8. Décisions à prendre (posées une par une)
 
 1. **Source des sondages 2022 pour tester** — A : NSPPolls complet (409 sondages, Licence Ouverte) + contrôle de 20 sondages contre les notices ; B : NSPPolls après la liste officielle seulement (189 sondages) ; C : ressaisie à la main depuis les notices. Reco A. **Choix de Pablo (14/12/2026) : A.**
-2. **Personnalités testées qui ne sont pas candidates** — A : un nom en texte, comme dans Alliances ; B : les créer comme candidats avec un statut « testé » ; C : ne garder que les candidats. Reco A.
+2. **Personnalités testées qui ne sont pas candidates** — A : un nom en texte, comme dans Alliances ; B : les créer comme candidats avec un statut « testé » ; C : ne garder que les candidats. Reco A. **Choix de Pablo (14/12/2026) : A.**
 3. **Calcul de la moyenne sur 30 jours** — A : un institut = une voix (son dernier sondage dans la fenêtre) ; B : tous les sondages comptent pareil ; C : pondération par taille d'échantillon et ancienneté. Reco A.
 4. **Plusieurs hypothèses dans un sondage** — A : un seul point par candidat et par sondage (moyenne de ses hypothèses) ; B : chaque hypothèse compte comme un sondage ; C : pas de courbe avant la liste officielle des candidats. Reco A.
 5. **Marge d'erreur** — A : fourchette de la notice (minimum et maximum) ; B : marge de chaque score calculée avec la formule utilisée par les notices ; C : les deux. Reco B : même calcul que les notices (niveau de confiance 95 %), possible pour 2022 comme pour 2027, comparé à la notice à chaque confirmation ; le champ `marginOfError` devient inutile.
