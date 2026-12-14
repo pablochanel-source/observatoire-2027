@@ -77,6 +77,16 @@ Page `/[election]/sondages`, deux onglets séparés « 1er tour » et « 2nd tou
 
 Import idempotent par script, comme les parrainages : correspondance des 12 candidats 2022 par nom, les autres noms en personnalités (décision 2) ; contrôles avant écriture : somme des scores de chaque hypothèse entre 98 et 102 %, aucune date de terrain après la publication, aucun doublon sur la clé d'unicité, chaque institut et commanditaire non vide ; contrôle sur échantillon : 20 sondages tirés au hasard comparés à leur notice 2022 (scores, dates, échantillon), écarts listés dans le rapport ; arrêt si un écart.
 
+### Fait le 14/12/2026 (étape 3)
+
+Script `scripts/import-sondages-2022.ts` : flux JSON NSPPolls figé au commit `52ed846` (24/04/2022 20:31:23 UTC, empreinte SHA-256 contrôlée), qui donne le lien de notice de chaque sondage. Résultat : 407 sondages, 1 320 hypothèses (1er tour 556, 2nd tour 764), 8 828 scores (7 647 des 12 candidats, 1 181 de 25 personnalités). Deux passages sans doublon (base locale).
+
+Décisions de Pablo du 14/12/2026 : anomalies (option A) : 3 fragments d'hypothèse en double écartés (Montebourg seul à 0 dans deux rolling OpinionWay de janvier 2022 ; Roussel seul dans l'hypothèse Bertrand d'Ifop, juin 2020) ; 2 rolling OpinionWay sans lien de notice écartés (19/01 et 08/04/2022) ; Redfield & Wilton d'avril 2021 gardé malgré un total de 96 %. Commanditaire absent (23 sondages : 21 Cluster17, 2 Atlas, 1 Redfield & Wilton) : vide, « Non communiqué » (option A). Échantillon : nombre + population telle que publiée (`samplePopulation`, option A) : chez NSPPolls, l'échantillon est celui de la population de référence (311 « Inscrits », 93 « Certains d'aller voter », 3 « Français de plus de 18 ans »), pas toujours le total interrogé.
+
+Choix de Claude à valider : `publishedAt` = date de la version du fichier NSPPolls (la date de première publication de chaque sondage n'y figure pas) ; candidat non nommé d'un parti (33 scores Ipsos et Ifop 2021) enregistré sous le libellé du parti tel que publié (« EE-LV », « Les Républicains », « « ext. gauche » »).
+
+Contrôle sur 20 sondages tirés au hasard (graine 20261214), comparés à leur notice sur le site actuel de la Commission (`/medias/fichiers/add/NNNN`, retrouvé par le numéro de notice) : scores publiés identiques pour 19 sur 19 vérifiables (Elabe, Harris Interactive ×4, OpinionWay ×7, Ifop ×3, Cluster17, Ipsos ; colonne « PUBLIE » pour OpinionWay) ; la notice Odoxa / L'Obs (09/2021) ne contient pas de scores. Institut et dates : identiques. Écarts de forme, sans effet sur les scores : chez NSPPolls, l'acheteur d'OpinionWay (Kea Partners) est ajouté aux commanditaires ; l'échantillon est celui de la population de référence (voir ci-dessus). Les liens de notice de NSPPolls sont les anciennes adresses du site de la Commission, qui renvoient aujourd'hui à la liste des notices (point ouvert : remplacer par les adresses actuelles).
+
 ## 7. Plan en étapes
 
 1. Étude (ce document) et décisions de Pablo.
