@@ -27,11 +27,9 @@ export type ChartSeries = {
   average: { x: number; y: number; label?: string }[];
 };
 
-/** Hauteur du graphique et marges : servent aussi à écarter les noms en bout de courbe sans qu'ils se chevauchent. */
-const HEIGHT = 520;
+/** Marges du graphique : servent aussi à écarter les noms en bout de courbe sans qu'ils se chevauchent. */
 const MARGIN = { top: 12, right: 200, bottom: 8, left: 0 };
 const X_AXIS_HEIGHT = 30;
-const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom - X_AXIS_HEIGHT;
 const LABEL_GAP = 16;
 
 type AveragePoint = ChartSeries["average"][number] & { labelShift?: number };
@@ -40,8 +38,8 @@ type AveragePoint = ChartSeries["average"][number] & { labelShift?: number };
  * Décalage vertical (en pixels) de chaque nom en bout de courbe : les noms gardent l'ordre des moyennes et sont espacés
  * d'au moins LABEL_GAP pixels, en restant dans la zone du graphique.
  */
-function labelShifts(series: ChartSeries[], yMax: number): Map<string, number> {
-  const scale = PLOT_HEIGHT / yMax;
+function labelShifts(series: ChartSeries[], yMax: number, plotHeight: number): Map<string, number> {
+  const scale = plotHeight / yMax;
   const ends = series
     .flatMap((s) => {
       const last = s.average.at(-1);
@@ -50,7 +48,7 @@ function labelShifts(series: ChartSeries[], yMax: number): Map<string, number> {
     .sort((a, b) => a.top - b.top);
   const placed = ends.map((e) => e.top);
   for (let i = 1; i < placed.length; i++) placed[i] = Math.max(placed[i], placed[i - 1] + LABEL_GAP);
-  const overflow = (placed.at(-1) ?? 0) - PLOT_HEIGHT;
+  const overflow = (placed.at(-1) ?? 0) - plotHeight;
   if (overflow > 0) {
     placed[placed.length - 1] -= overflow;
     for (let i = placed.length - 2; i >= 0; i--) placed[i] = Math.min(placed[i], placed[i + 1] - LABEL_GAP);
@@ -130,16 +128,28 @@ function PollTooltip({ active, payload }: TooltipProps) {
 }
 
 /**
- * Graphique du 1er tour (décisions de Pablo du 14/12/2026) : une courbe de moyenne par sujet, chaque sondage en point
+ * Graphique des sondages, 1er tour ou duel du 2nd tour (décisions de Pablo du 14/12/2026) : une courbe de moyenne par sujet, chaque sondage en point
  * plus pâle de la même couleur, nom au bout de la courbe. Les couleurs sont des valeurs CSS (thème clair ou sombre).
  */
-export function PollChart({ series, domain }: { series: ChartSeries[]; domain: [number, number] }) {
+type Props = {
+  series: ChartSeries[];
+  /** Intervalle de l'axe du temps (millisecondes UTC) */
+  domain: [number, number];
+  /** Hauteur en pixels */
+  height: number;
+  /** Écart entre deux graduations de l'axe des pourcentages ; l'axe part toujours de 0 */
+  yStep: number;
+  /** Haut de l'axe des pourcentages ; par défaut, la plus haute valeur arrondie à la graduation supérieure */
+  yMax?: number;
+};
+
+export function PollChart({ series, domain, height, yStep, yMax: fixedMax }: Props) {
   const highest = Math.max(1, ...series.flatMap((s) => [...s.points.map((p) => p.y), ...s.average.map((a) => a.y)]));
-  const yMax = Math.ceil(highest / 5) * 5;
-  const yTicks = Array.from({ length: yMax / 5 + 1 }, (_, i) => i * 5);
-  const shifts = labelShifts(series, yMax);
+  const yMax = fixedMax ?? Math.ceil(highest / yStep) * yStep;
+  const yTicks = Array.from({ length: Math.floor(yMax / yStep) + 1 }, (_, i) => i * yStep);
+  const shifts = labelShifts(series, yMax, height - MARGIN.top - MARGIN.bottom - X_AXIS_HEIGHT);
   return (
-    <div className="w-full" style={{ height: HEIGHT }}>
+    <div className="w-full" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={MARGIN}>
           <CartesianGrid stroke="var(--line)" vertical={false} />
