@@ -44,6 +44,8 @@ Changements, selon les décisions :
 4. **Média** : l'art. 11 exige le média de première publication ; `sponsor` (commanditaire) le donne dans la plupart des cas. Ajout d'un champ seulement si la confirmation montre des écarts.
 5. **Moyenne** : calculée à la lecture côté serveur à partir des sondages (pas de table). Si le calcul devient lent, une table de cache serait une décision à part.
 
+Fait le 14/12/2026 (étape 2) : migration `20261214130000_polls_person_group_base` (points 1 à 3 ; `intentionSampleSize` = base des intentions pour la marge 5B ; `marginOfError` supprimé).
+
 Aucune nouvelle table. Toute migration : `npx prisma generate` dans la même ligne de commande que le script suivant.
 
 ## 4. Affichage proposé
