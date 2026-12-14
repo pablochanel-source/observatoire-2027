@@ -71,9 +71,17 @@ const SCORE_SELECT = {
   candidate: { select: { fullName: true, slug: true, politicalFamily: true } },
 } as const;
 
-async function loadHypotheses(electionId: string, round: PollRound) {
+/**
+ * Filtre de la réserve électorale : pendant la plage, seuls les sondages publiés avant son début comptent
+ * (src/lib/electoral-reserve.ts). null : pas de réserve en cours.
+ */
+function reserveWhere(publishedBefore: Date | null) {
+  return publishedBefore === null ? {} : { publishedAt: { lt: publishedBefore } };
+}
+
+async function loadHypotheses(electionId: string, round: PollRound, publishedBefore: Date | null) {
   const polls = await prisma.poll.findMany({
-    where: { electionId, round },
+    where: { electionId, round, ...reserveWhere(publishedBefore) },
     select: {
       pollGroup: true,
       institute: true,
@@ -150,8 +158,8 @@ function institutesOf(points: readonly PollPoint[]): string[] {
  * sujets encore testés (choix de Claude du 14/12/2026, à valider) ; ordre : moyenne la plus récente décroissante, puis
  * dernier point, puis nom (ordre factuel, sans choix éditorial).
  */
-export async function getFirstRoundView(electionId: string): Promise<FirstRoundView> {
-  const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_1);
+export async function getFirstRoundView(electionId: string, publishedBefore: Date | null): Promise<FirstRoundView> {
+  const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_1, publishedBefore);
   const points = toPollPoints(hypotheses);
   const lastTime = points.length > 0 ? Math.max(...points.map((p) => p.fieldworkEnd.getTime())) : null;
   const all = [...subjects.values()].map((subject) => seriesOf(points, subject));
@@ -205,8 +213,8 @@ export type SecondRoundView = {
  * nombre de sondages décroissant, puis noms (ordre factuel). Le duel réel en tête après le 1er tour viendra avec les
  * résultats officiels (aucun résultat enregistré à ce jour).
  */
-export async function getSecondRoundView(electionId: string): Promise<SecondRoundView> {
-  const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_2);
+export async function getSecondRoundView(electionId: string, publishedBefore: Date | null): Promise<SecondRoundView> {
+  const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_2, publishedBefore);
   const byDuel = new Map<string, HypothesisInput[]>();
   for (const h of hypotheses) {
     const keys = [...h.scores.keys()].sort();
@@ -260,6 +268,8 @@ export type PollCard = {
   sampleSize: number;
   samplePopulation: string | null;
   noticeUrl: string;
+  /** Date de publication enregistrée (2027 : 1re publication ; 2022 : date du fichier NSPPolls, non affichée) */
+  publishedAt: Date;
   hypotheses: {
     label: string;
     scores: { subject: PollSubject; value: number; margin: number | null }[];
@@ -275,8 +285,12 @@ export async function getPollCards(
   round: PollRound,
   requestedPage: number,
   institutes: readonly string[] | null,
+  publishedBefore: Date | null,
 ): Promise<{ cards: PollCard[]; total: number; page: number; totalPages: number }> {
-  const instituteWhere = institutes === null ? {} : { institute: { in: [...institutes] } };
+  const instituteWhere = {
+    ...(institutes === null ? {} : { institute: { in: [...institutes] } }),
+    ...reserveWhere(publishedBefore),
+  };
   const groups = await prisma.poll.groupBy({
     by: ["pollGroup"],
     where: { electionId, round, ...instituteWhere },
@@ -287,7 +301,7 @@ export async function getPollCards(
   const page = requestedPage >= 1 && requestedPage <= totalPages ? requestedPage : 1;
   const pageGroups = groups.slice((page - 1) * POLLS_PER_PAGE, page * POLLS_PER_PAGE).map((g) => g.pollGroup);
   const rows = await prisma.poll.findMany({
-    where: { electionId, round, pollGroup: { in: pageGroups } },
+    where: { electionId, round, pollGroup: { in: pageGroups }, ...reserveWhere(publishedBefore) },
     select: {
       pollGroup: true,
       institute: true,
@@ -299,6 +313,7 @@ export async function getPollCards(
       samplePopulation: true,
       intentionSampleSize: true,
       noticeUrl: true,
+      publishedAt: true,
       hypothesis: true,
       scores: { select: SCORE_SELECT },
     },
@@ -318,6 +333,7 @@ export async function getPollCards(
       sampleSize: first.sampleSize,
       samplePopulation: first.samplePopulation,
       noticeUrl: first.noticeUrl,
+      publishedAt: first.publishedAt,
       hypotheses: hypotheses.map((h) => ({
         label: h.hypothesis,
         scores: h.scores
@@ -350,4 +366,13 @@ export async function getPollSources(electionId: string): Promise<{ sourceUrl: s
     ),
   );
   return rows.map((r, i) => ({ sourceUrl: r.sourceUrl, publishedAt: r.publishedAt, polls: groups[i].length }));
+}
+
+/** Élection la plus récente, autre que celle donnée, qui a des sondages (lien de la page Sondages encore vide). */
+export async function getLatestOtherElectionWithPolls(electionId: string) {
+  return prisma.election.findFirst({
+    where: { id: { not: electionId }, polls: { some: {} } },
+    orderBy: { round1Date: "desc" },
+    select: { slug: true, type: true, year: true },
+  });
 }

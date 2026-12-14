@@ -13,6 +13,7 @@ import {
   numberFr,
   PollList,
   PollsHeader,
+  ReserveBanner,
   requestedPage,
   selectedInstitutes,
   SubjectName,
@@ -21,8 +22,9 @@ import {
 } from "@/components/poll-parts";
 import { PollRound } from "@/generated/prisma/client";
 import { electionName, getElectionBySlug } from "@/lib/election";
+import { activeReserve } from "@/lib/electoral-reserve";
 import { POLITICAL_FAMILY_NOTICE } from "@/lib/political-families";
-import { getFirstRoundView, getPollCards } from "@/lib/polls";
+import { getFirstRoundView, getPollCards, getLatestOtherElectionWithPolls } from "@/lib/polls";
 
 type Props = {
   params: Promise<{ election: string }>;
@@ -46,10 +48,13 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
     notFound();
   }
   const query = await searchParams;
-  const view = await getFirstRoundView(election.id);
+  // Réserve électorale (décision 7A) : page figée sur les sondages publiés avant le début de la plage
+  const reserve = activeReserve(election, new Date());
+  const publishedBefore = reserve?.start ?? null;
+  const view = await getFirstRoundView(election.id, publishedBefore);
   const path = `/${election.slug}/sondages`;
   const institutes = selectedInstitutes(query, view.institutes);
-  const { cards, page, totalPages } = await getPollCards(election.id, PollRound.TOUR_1, requestedPage(query.page), institutes);
+  const { cards, page, totalPages } = await getPollCards(election.id, PollRound.TOUR_1, requestedPage(query.page), institutes, publishedBefore);
   const comparison = comparisonRequest(query, view.all, view.institutes);
   const comparisonKeep = {
     sujet: comparison.subjectKey,
@@ -61,9 +66,10 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
   return (
     <>
       <PollsHeader electionSlug={election.slug} round={1} />
+      {reserve ? <ReserveBanner window={reserve} /> : null}
 
       {view.pollCount === 0 ? (
-        <NoPolls />
+        <NoPolls election={election} other={await getLatestOtherElectionWithPolls(election.id)} />
       ) : (
         <>
           <p className="mb-6 text-sm text-mute">
@@ -127,6 +133,7 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
             totalPages={totalPages}
             hrefForPage={(n) => hrefWith(path, { ...comparisonKeep, institut: institutes, page: String(n) })}
             electionSlug={election.slug}
+            showPublication={reserve !== null}
           />
         </>
       )}

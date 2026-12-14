@@ -2,6 +2,9 @@ import Link from "next/link";
 import { InfoDot } from "@/components/info-dot";
 import { PollChart, type ChartSeries } from "@/components/poll-chart";
 import { SourceLink } from "@/components/source-link";
+import type { Election } from "@/generated/prisma/client";
+import { electionName } from "@/lib/election";
+import type { ReserveWindow } from "@/lib/electoral-reserve";
 import { familyColor } from "@/lib/political-families";
 import {
   POLL_LAW_RULE,
@@ -19,6 +22,8 @@ export const numberFr = new Intl.NumberFormat("fr-FR");
 export const percentFr = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const marginFr = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const dayMonthYear = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+/** Date de publication (instant) : jour et heure de Paris */
+const publicationFr = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" });
 const dayMonth = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long" });
 const dayOnly = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric" });
 
@@ -140,7 +145,15 @@ export function PollsHeader({ electionSlug, round }: { electionSlug: string; rou
   );
 }
 
-function PollCardView({ card, electionSlug }: { card: PollCard; electionSlug: string }) {
+function PollCardView({
+  card,
+  electionSlug,
+  showPublication,
+}: {
+  card: PollCard;
+  electionSlug: string;
+  showPublication: boolean;
+}) {
   return (
     <li className="rounded-xl border border-line p-4">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -156,6 +169,7 @@ function PollCardView({ card, electionSlug }: { card: PollCard; electionSlug: st
         Terrain : {fieldworkLabel(card.fieldworkStart, card.fieldworkEnd)} · Échantillon :{" "}
         {sampleLabel(card.sampleSize, card.samplePopulation)}
         {card.buyer ? ` · Acheteur : ${card.buyer}` : ""}
+        {showPublication ? ` · 1re publication : ${publicationFr.format(card.publishedAt)}` : ""}
       </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {card.hypotheses.map((h) => (
@@ -189,6 +203,7 @@ export function PollList({
   totalPages,
   hrefForPage,
   electionSlug,
+  showPublication,
 }: {
   cards: PollCard[];
   page: number;
@@ -196,6 +211,8 @@ export function PollList({
   /** Adresse d'une page de la liste, filtres conservés */
   hrefForPage: (page: number) => string;
   electionSlug: string;
+  /** Réserve électorale en cours : date de première publication affichée sur chaque sondage */
+  showPublication: boolean;
 }) {
   return (
     <section aria-labelledby="list-title">
@@ -208,7 +225,7 @@ export function PollList({
       </p>
       <ol className="space-y-3">
         {cards.map((card) => (
-          <PollCardView key={card.pollGroup} card={card} electionSlug={electionSlug} />
+          <PollCardView key={card.pollGroup} card={card} electionSlug={electionSlug} showPublication={showPublication} />
         ))}
       </ol>
       {totalPages > 1 ? (
@@ -320,11 +337,55 @@ export function InstituteFilter({
   );
 }
 
-export function NoPolls() {
+/**
+ * Page sans sondage (choix de Pablo du 14/12/2026, option A) : message explicite et lien vers les sondages de l'élection
+ * précédente qui en a.
+ */
+export function NoPolls({
+  election,
+  other,
+}: {
+  election: Pick<Election, "type" | "year">;
+  other: Pick<Election, "slug" | "type" | "year"> | null;
+}) {
   return (
     <p className="rounded-xl border border-line p-4 text-sm text-mute">
-      Aucun sondage enregistré dans l&apos;Observatoire pour cette élection.
+      Aucun sondage publié pour la {electionName(election)} pour l&apos;instant.
+      {other ? (
+        <>
+          {" "}
+          <Link href={`/${other.slug}/sondages`} className="text-blue underline">
+            Voir les sondages de la {electionName(other)}
+          </Link>
+          .
+        </>
+      ) : null}
     </p>
+  );
+}
+
+const parisDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+/**
+ * Bandeau de la réserve électorale (décision 7A) : la page reste visible, figée sur les sondages publiés avant le début
+ * de la plage.
+ */
+export function ReserveBanner({ window }: { window: ReserveWindow }) {
+  return (
+    <div role="status" className="mb-6 rounded-xl border-2 border-red p-4 text-sm">
+      <p className="mb-1 font-semibold">
+        Réserve électorale du {window.round === 1 ? "1er" : "2nd"} tour : aucun nouveau sondage n&apos;est publié ni
+        commenté du {parisDay.format(window.start)} à 0 h au {parisDay.format(window.end)} à 20 h (heure de Paris).
+      </p>
+      <p className="text-mute">
+        Page figée : moyenne et sondages publiés avant le {parisDay.format(window.start)}, avec pour chacun sa date de
+        première publication, son commanditaire et son institut.{" "}
+        <a href={POLL_LAW_RULE.source.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+          {POLL_LAW_RULE.source.label}
+          <span className="sr-only"> (nouvel onglet)</span>
+        </a>
+      </p>
+    </div>
   );
 }
 

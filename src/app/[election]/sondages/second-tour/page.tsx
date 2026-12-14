@@ -12,6 +12,7 @@ import {
   percentFr,
   PollList,
   PollsHeader,
+  ReserveBanner,
   requestedPage,
   selectedInstitutes,
   SubjectName,
@@ -20,8 +21,9 @@ import {
 } from "@/components/poll-parts";
 import { PollRound } from "@/generated/prisma/client";
 import { electionName, getElectionBySlug } from "@/lib/election";
+import { activeReserve } from "@/lib/electoral-reserve";
 import { POLITICAL_FAMILY_NOTICE } from "@/lib/political-families";
-import { getPollCards, getSecondRoundView } from "@/lib/polls";
+import { getLatestOtherElectionWithPolls, getPollCards, getSecondRoundView } from "@/lib/polls";
 
 type Props = {
   params: Promise<{ election: string }>;
@@ -49,10 +51,13 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
     notFound();
   }
   const query = await searchParams;
-  const view = await getSecondRoundView(election.id);
+  // Réserve électorale (décision 7A) : page figée sur les sondages publiés avant le début de la plage
+  const reserve = activeReserve(election, new Date());
+  const publishedBefore = reserve?.start ?? null;
+  const view = await getSecondRoundView(election.id, publishedBefore);
   const path = `/${election.slug}/sondages/second-tour`;
   const institutes = selectedInstitutes(query, view.institutes);
-  const { cards, page, totalPages } = await getPollCards(election.id, PollRound.TOUR_2, requestedPage(query.page), institutes);
+  const { cards, page, totalPages } = await getPollCards(election.id, PollRound.TOUR_2, requestedPage(query.page), institutes, publishedBefore);
   const comparisonKeep = {};
   // Choix de Pablo du 14/12/2026 (option A) : graphique seulement pour un duel qui a une moyenne (3 instituts ou plus)
   const hasAverage = (duel: (typeof view.duels)[number]) => duel.subjects.some((s) => s.average.length > 0);
@@ -62,9 +67,10 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
   return (
     <>
       <PollsHeader electionSlug={election.slug} round={2} />
+      {reserve ? <ReserveBanner window={reserve} /> : null}
 
       {view.pollCount === 0 ? (
-        <NoPolls />
+        <NoPolls election={election} other={await getLatestOtherElectionWithPolls(election.id)} />
       ) : (
         <>
           <p className="mb-2 text-sm text-mute">
@@ -166,6 +172,7 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
             totalPages={totalPages}
             hrefForPage={(n) => hrefWith(path, { ...comparisonKeep, institut: institutes, page: String(n) })}
             electionSlug={election.slug}
+            showPublication={reserve !== null}
           />
         </>
       )}
