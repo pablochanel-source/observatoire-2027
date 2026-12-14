@@ -220,41 +220,56 @@ model Candidate {
   @@unique([electionId, slug])
 }
 
+/// Une ligne = une hypothèse d'un sondage, pour un tour (cahier-des-charges/etude-sondages.md).
+/// Les hypothèses d'un même sondage partagent pollGroup : un sondage compte une fois dans la moyenne (décision 4A du 14/12/2026).
 model Poll {
-  id             String    @id @default(cuid())
-  electionId     String
-  institute      String
-  sponsor        String
-  buyer          String?
-  fieldworkStart DateTime  @db.Date
-  fieldworkEnd   DateTime  @db.Date
-  sampleSize     Int
-  marginOfError  Decimal?  @db.Decimal(4, 2)
-  round          PollRound
-  hypothesis     String
-  noticeUrl      String
-  sourceUrl      String
-  publishedAt    DateTime
-  collectedAt    DateTime  @default(now())
+  id                  String    @id @default(cuid())
+  electionId          String
+  /// Identifiant du sondage, commun à toutes ses hypothèses et à ses deux tours : numéro de notice de la Commission
+  /// des sondages (2027) ou identifiant du jeu NSPPolls (reprise 2022)
+  pollGroup           String
+  institute           String
+  sponsor             String
+  buyer               String?
+  fieldworkStart      DateTime  @db.Date
+  fieldworkEnd        DateTime  @db.Date
+  /// Nombre total de personnes interrogées, tel que publié
+  sampleSize          Int
+  /// Base des intentions de vote telle que publiée (ex. personnes certaines d'aller voter et exprimant une intention),
+  /// éventuellement pondérée donc décimale ; sert au calcul de la marge d'erreur de chaque score (décision 5B du 14/12/2026).
+  /// Vide si non communiquée : marge « Non communiqué »
+  intentionSampleSize Decimal?  @db.Decimal(8, 2)
+  round               PollRound
+  /// Libellé de l'hypothèse tel que publié ; vide si le sondage n'en teste qu'une
+  hypothesis          String
+  noticeUrl           String
+  sourceUrl           String
+  publishedAt         DateTime
+  collectedAt         DateTime  @default(now())
 
   election          Election           @relation(fields: [electionId], references: [id])
   scores            PollScore[]
   debatePollResults DebatePollResult[]
 
-  @@unique([electionId, institute, fieldworkStart, fieldworkEnd, round, hypothesis])
+  @@unique([electionId, pollGroup, round, hypothesis])
   @@index([electionId, round, fieldworkEnd])
 }
 
+/// Score d'un candidat de l'élection, ou d'une personnalité testée qui n'est pas candidate (décision 2A du 14/12/2026,
+/// comme AllianceActor) : exactement un des deux (CHECK ajouté à la main dans la migration).
 model PollScore {
   id          String  @id @default(cuid())
   pollId      String
-  candidateId String
+  candidateId String?
+  /// Personnalité testée non candidate (ou ligne « autre » de l'institut), nom tel que publié
+  personName  String?
   value       Decimal @db.Decimal(5, 2)
 
-  poll      Poll      @relation(fields: [pollId], references: [id])
-  candidate Candidate @relation(fields: [candidateId], references: [id])
+  poll      Poll       @relation(fields: [pollId], references: [id])
+  candidate Candidate? @relation(fields: [candidateId], references: [id], onDelete: Restrict)
 
   @@unique([pollId, candidateId])
+  @@unique([pollId, personName])
   @@index([candidateId])
 }
 
