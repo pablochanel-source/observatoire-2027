@@ -1,12 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  AllianceSentence,
-  AllianceSource,
-  AllianceStatusBadge,
-  eventDateLabel,
-} from "@/components/alliance-timeline";
+import { AllianceDiagram, AllianceSource, AllianceStatusBadge, eventDateLabel } from "@/components/alliance-timeline";
 import { EndorsementCard } from "@/components/endorsement-card";
 import { EndorsementMap, type MapGroup } from "@/components/endorsement-map";
 import { EndorsementRulesList } from "@/components/endorsement-rules-list";
@@ -119,11 +114,20 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
   const pageHref = (n: number) => listHref(basePath, { ...query, page: n });
   // En-tête triable : un clic trie par la colonne (croissant), un second inverse l'ordre ; recherche gardée, page 1.
   const sortHref = (key: ListSortKey) =>
-    listHref(basePath, { ...query, sort: key, order: query.sort === key && query.order === "asc" ? "desc" : "asc", page: 1 });
+    listHref(basePath, {
+      ...query,
+      sort: key,
+      order: query.sort === key && query.order === "asc" ? "desc" : "asc",
+      page: 1,
+    });
   const ariaSort = (key: ListSortKey) =>
     query.sort === key ? (query.order === "asc" ? ("ascending" as const) : ("descending" as const)) : undefined;
   const cap = ENDORSEMENT_RULES.maxRetainedPerGroup;
-  const groupOf = (code: string): MapGroup => ({ code, label: departmentLabel(code), count: countsByGroup.get(code) ?? 0 });
+  const groupOf = (code: string): MapGroup => ({
+    code,
+    label: departmentLabel(code),
+    count: countsByGroup.get(code) ?? 0,
+  });
   const mapped = new Set(DEPARTMENT_CODES);
   // Tout groupe sans contour est listé hors carte : aucune présentation ne disparaît de la carte.
   const offMap = [...new Set([...OFF_MAP_GROUPS, ...[...countsByGroup.keys()].filter((group) => !mapped.has(group))])]
@@ -132,7 +136,11 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
   // Export : nombre d'élus retenus par la recherche dans chaque zone (régions 2016 puis groupes hors carte, départements).
   const found = (code: string) => resultCountsByGroup.get(code) ?? 0;
   const exportRegions: ExportZone[] = [
-    ...REGIONS_2022.map((r) => ({ code: r.code, label: r.label, count: r.departments.reduce((sum, d) => sum + found(d), 0) })),
+    ...REGIONS_2022.map((r) => ({
+      code: r.code,
+      label: r.label,
+      count: r.departments.reduce((sum, d) => sum + found(d), 0),
+    })),
     ...offMap.map((g) => ({ code: g.code, label: g.label, count: found(g.code) })),
   ];
   const exportDepartments: ExportZone[] = DEPARTMENT_CODES.map((code) => ({
@@ -160,7 +168,9 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
           </a>
         </p>
       ) : (
-        <p className="mb-6 text-sm text-mute">Aucune publication du Conseil constitutionnel enregistrée pour cette élection.</p>
+        <p className="mb-6 text-sm text-mute">
+          Aucune publication du Conseil constitutionnel enregistrée pour cette élection.
+        </p>
       )}
 
       <EndorsementRulesList />
@@ -186,12 +196,12 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
               <ul className="flex flex-col gap-3">
                 {alliances.map((event) => (
                   <li key={event.id} className="text-sm">
-                    <p className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-mute">
+                    <p className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-mute">
                       <span className="first-letter:uppercase">{eventDateLabel(event.eventDate)}</span>
                       <span>· {ALLIANCE_TYPE_LABELS[event.type]}</span>
                       <AllianceStatusBadge status={event.status} />
                     </p>
-                    <AllianceSentence event={event} familyNoticeId={FAMILY_NOTICE_ID} />
+                    <AllianceDiagram event={event} familyNoticeId={FAMILY_NOTICE_ID} />
                     <AllianceSource event={event} />
                   </li>
                 ))}
@@ -210,8 +220,8 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
             Par parti des parrains
           </h2>
           <p className="mb-3 text-sm text-mute">
-            Nuance attribuée par le ministère de l&apos;Intérieur lors de l&apos;élection d&apos;origine de chaque élu (2017 à
-            2021). Regroupement par parti et couleurs : {POLITICAL_FAMILY_NOTICE}.
+            Nuance attribuée par le ministère de l&apos;Intérieur lors de l&apos;élection d&apos;origine de chaque élu
+            (2017 à 2021). Regroupement par parti et couleurs : {POLITICAL_FAMILY_NOTICE}.
           </p>
           {total > 0 ? (
             <ul className="flex flex-col gap-2.5">
@@ -270,8 +280,8 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                       {source.election}
                       <span className="sr-only"> (nouvel onglet)</span>
                     </a>
-                    , fichier <span className="break-all">{new URL(source.url).pathname.split("/").at(-1)}</span> mis à jour le{" "}
-                    {formatPublishedAt(source.publishedAt)}
+                    , fichier <span className="break-all">{new URL(source.url).pathname.split("/").at(-1)}</span> mis à
+                    jour le {formatPublishedAt(source.publishedAt)}
                   </li>
                 ))}
               </ul>
@@ -354,7 +364,11 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                       ] as const
                     ).map(([key, label]) => (
                       <th key={key} scope="col" aria-sort={ariaSort(key)} className="py-2 pr-3 font-semibold">
-                        <Link href={sortHref(key)} scroll={false} className="inline-flex items-center gap-1 hover:text-ink">
+                        <Link
+                          href={sortHref(key)}
+                          scroll={false}
+                          className="inline-flex items-center gap-1 hover:text-ink"
+                        >
                           {label}
                           <span aria-hidden="true" className={query.sort === key ? "text-ink" : "opacity-40"}>
                             {query.sort === key && query.order === "desc" ? "↓" : "↑"}
@@ -386,9 +400,15 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
             ) : null}
 
             {pageCount > 1 ? (
-              <nav aria-label="Pages de la liste" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+              <nav
+                aria-label="Pages de la liste"
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"
+              >
                 {page > 1 ? (
-                  <Link href={pageHref(page - 1)} className="rounded-full border border-line px-4 py-2 hover:border-ink">
+                  <Link
+                    href={pageHref(page - 1)}
+                    className="rounded-full border border-line px-4 py-2 hover:border-ink"
+                  >
                     <span aria-hidden="true">← </span>Précédente
                   </Link>
                 ) : (
@@ -398,7 +418,10 @@ export default async function CandidateEndorsementsPage({ params, searchParams }
                   Page {page} sur {pageCount}
                 </span>
                 {page < pageCount ? (
-                  <Link href={pageHref(page + 1)} className="rounded-full border border-line px-4 py-2 hover:border-ink">
+                  <Link
+                    href={pageHref(page + 1)}
+                    className="rounded-full border border-line px-4 py-2 hover:border-ink"
+                  >
                     Suivante<span aria-hidden="true"> →</span>
                   </Link>
                 ) : (

@@ -1,4 +1,5 @@
 import { AllianceStatus, DatePrecision } from "@/generated/prisma/client";
+import { AllianceActor } from "@/components/alliance-actor";
 import { formatElectionDate, formatPublishedAt } from "@/lib/election";
 import {
   ALLIANCE_STATUS_LABELS,
@@ -33,51 +34,70 @@ export function AllianceStatusBadge({ status }: { status: AllianceStatus }) {
   );
 }
 
-/** Nom d'un acteur, précédé de la couleur de famille pour un candidat (classement indicatif, mention portée par la page). */
-function ActorName({ actor, familyNoticeId }: { actor: AllianceActorView; familyNoticeId: string }) {
-  const family = actor.candidate?.politicalFamily ?? null;
+function ActorColumn({ actors, familyNoticeId }: { actors: AllianceActorView[]; familyNoticeId: string }) {
   return (
-    <span
-      className="inline-flex items-center gap-1.5 font-semibold"
-      aria-describedby={family ? familyNoticeId : undefined}
-    >
-      {family ? (
-        <span
-          aria-hidden="true"
-          className="inline-block size-2.5 flex-none rounded-full"
-          style={{ background: familyColor(family) }}
+    <div className="flex flex-col items-center gap-4">
+      {actors.map((actor) => (
+        <AllianceActor
+          key={`${actor.role}-${actor.name}`}
+          name={actor.name}
+          color={actor.candidate?.politicalFamily ? familyColor(actor.candidate.politicalFamily) : null}
+          photoUrl={actor.candidate?.photoUrl ?? null}
+          photoCredit={actor.candidate?.photoCredit ?? null}
+          photoLicense={actor.candidate?.photoLicense ?? null}
+          photoSourceUrl={actor.candidate?.photoSourceUrl ?? null}
+          familyNoticeId={familyNoticeId}
         />
-      ) : null}
-      {actor.name}
-    </span>
-  );
-}
-
-function ActorList({ actors, familyNoticeId }: { actors: AllianceActorView[]; familyNoticeId: string }) {
-  return (
-    <>
-      {actors.map((actor, index) => (
-        <span key={`${actor.role}-${actor.name}`}>
-          {index > 0 ? (index === actors.length - 1 ? " et " : ", ") : null}
-          <ActorName actor={actor} familyNoticeId={familyNoticeId} />
-        </span>
       ))}
-    </>
+    </div>
   );
 }
 
-/** Phrase « émetteurs + verbe + bénéficiaires ». */
-export function AllianceSentence({ event, familyNoticeId }: { event: AllianceEventView; familyNoticeId: string }) {
+/**
+ * Schéma d'un événement : photos des émetteurs, flèche portant le verbe (« soutient »), photos des bénéficiaires.
+ * Sans bénéficiaire (retrait sans consigne), le verbe suit la photo sans flèche. Démenti : flèche en pointillés, atténuée.
+ * La phrase complète est donnée aux lecteurs d'écran ; le schéma lui-même est décoratif pour eux, sauf les crédits.
+ */
+export function AllianceDiagram({ event, familyNoticeId }: { event: AllianceEventView; familyNoticeId: string }) {
+  const denied = event.status === AllianceStatus.DEMENTI;
+  const sentence = `${event.emitters.map((a) => a.name).join(", ")} ${allianceVerb(event)}${
+    event.beneficiaries.length > 0 ? ` ${event.beneficiaries.map((a) => a.name).join(", ")}` : ""
+  }`;
   return (
-    <p className="leading-relaxed">
-      <ActorList actors={event.emitters} familyNoticeId={familyNoticeId} /> {allianceVerb(event)}
-      {event.beneficiaries.length > 0 ? (
-        <>
-          {" "}
-          <ActorList actors={event.beneficiaries} familyNoticeId={familyNoticeId} />
-        </>
-      ) : null}
-    </p>
+    <div className={denied ? "opacity-60" : undefined}>
+      <p className="sr-only">{sentence}</p>
+      <div className="flex items-start justify-center gap-2">
+        <ActorColumn actors={event.emitters} familyNoticeId={familyNoticeId} />
+        <div
+          aria-hidden="true"
+          className={`flex flex-col items-center pt-3.5 ${
+            event.beneficiaries.length > 0 ? "min-w-[90px] max-w-[260px] flex-1" : "self-center pt-0"
+          }`}
+        >
+          <span className="mb-1 text-center text-[13px] font-semibold uppercase tracking-wide text-ink">
+            {allianceVerb(event)}
+          </span>
+          {event.beneficiaries.length > 0 ? (
+            <svg viewBox="0 0 100 16" preserveAspectRatio="none" className="h-4 w-full overflow-visible text-ink">
+              <line
+                x1="0"
+                y1="8"
+                x2="92"
+                y2="8"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeDasharray={denied ? "6 5" : undefined}
+                vectorEffect="non-scaling-stroke"
+              />
+              <path d="M88 1 L100 8 L88 15 Z" fill="currentColor" />
+            </svg>
+          ) : null}
+        </div>
+        {event.beneficiaries.length > 0 ? (
+          <ActorColumn actors={event.beneficiaries} familyNoticeId={familyNoticeId} />
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -123,7 +143,7 @@ export function AllianceTimeline({ events, familyNoticeId }: Props) {
           <h3 className="mb-3 font-display text-[17px] font-bold first-letter:uppercase">
             <time dateTime={key}>{eventDateLabel(dayEvents[0].eventDate)}</time>
           </h3>
-          <ul className="flex flex-col gap-3">
+          <ul className="grid gap-3 md:grid-cols-2">
             {dayEvents.map((event) => (
               <li
                 key={event.id}
@@ -136,10 +156,8 @@ export function AllianceTimeline({ events, familyNoticeId }: Props) {
                   </span>
                   <AllianceStatusBadge status={event.status} />
                 </p>
-                <div className={event.status === AllianceStatus.DEMENTI ? "text-mute" : undefined}>
-                  <AllianceSentence event={event} familyNoticeId={familyNoticeId} />
-                </div>
-                {event.summary ? <p className="mt-1 text-sm text-mute">{event.summary}</p> : null}
+                <AllianceDiagram event={event} familyNoticeId={familyNoticeId} />
+                {event.summary ? <p className="mt-3 text-center text-sm text-mute">{event.summary}</p> : null}
                 {event.previous ? (
                   <p className="mt-2 text-[13px]">
                     Fait suite à{" "}

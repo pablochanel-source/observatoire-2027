@@ -33,8 +33,15 @@ export type AllianceActorView = {
   role: AllianceRole;
   /** Nom affiché : nom officiel du candidat ou nom du parti saisi */
   name: string;
-  /** Candidat de l'élection (lien vers sa page de parrainages) ; null pour un parti */
-  candidate: { slug: string; politicalFamily: PoliticalFamily | null } | null;
+  /** Candidat de l'élection, avec sa photo (miniature Wikimedia et crédit) ; null pour un parti */
+  candidate: {
+    slug: string;
+    politicalFamily: PoliticalFamily | null;
+    photoUrl: string | null;
+    photoCredit: string | null;
+    photoLicense: string | null;
+    photoSourceUrl: string | null;
+  } | null;
 };
 
 export type AllianceEventView = {
@@ -69,7 +76,19 @@ export async function getAllianceEvents(electionId: string, candidateSlug?: stri
     include: {
       actors: {
         orderBy: { id: "asc" },
-        include: { candidate: { select: { slug: true, fullName: true, politicalFamily: true } } },
+        include: {
+          candidate: {
+            select: {
+              slug: true,
+              fullName: true,
+              politicalFamily: true,
+              photoUrl: true,
+              photoCredit: true,
+              photoLicense: true,
+              photoSourceUrl: true,
+            },
+          },
+        },
       },
       previousEvent: historyLink,
       nextEvents: { ...historyLink, orderBy: { eventDate: "asc" } },
@@ -81,9 +100,7 @@ export async function getAllianceEvents(electionId: string, candidateSlug?: stri
       role: actor.role,
       // La contrainte CHECK de la migration garantit qu'un seul des deux est rempli.
       name: actor.candidate?.fullName ?? actor.partyName ?? "",
-      candidate: actor.candidate
-        ? { slug: actor.candidate.slug, politicalFamily: actor.candidate.politicalFamily }
-        : null,
+      candidate: actor.candidate,
     }));
     return {
       id: row.id,

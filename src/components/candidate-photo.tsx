@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useState } from "react";
 
-/** Initiales du prénom et du nom (« Nicolas DUPONT-AIGNAN » → « ND »). */
-function initials(fullName: string): string {
+/** Initiales du premier et du dernier mot (« Nicolas DUPONT-AIGNAN » → « ND », « Les Républicains » → « LR »). */
+export function initials(fullName: string): string {
   const words = fullName.trim().split(/\s+/);
   const first = words[0]?.charAt(0) ?? "";
   const last = words.length > 1 ? words[words.length - 1].charAt(0) : "";
