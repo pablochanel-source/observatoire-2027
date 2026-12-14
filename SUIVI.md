@@ -206,6 +206,7 @@
 | 2026-12-14 | Communication réseaux sociaux (Facebook, Instagram, LinkedIn), anonyme : nom affiché « Observatoire Électoral » (sans année), pour servir les élections suivantes et l'Europe. Stratégie : https://claude.ai/artifact/994LVXriomv6ZhLYLVZGnW ; décisions suivantes posées une par une (cadre juridique de l'éditeur, date du 1er post, réseaux au départ) | Décision de Pablo |
 | 2026-12-14 | Communication, cadre juridique de l'éditeur : micro-entreprise. Conséquence acceptée : le nom de Pablo figure dans les mentions légales du site (obligation d'un éditeur professionnel) ; il reste absent des pages Facebook, Instagram et LinkedIn | Décision de Pablo |
 | 2026-12-14 | Communication, premier post : dès maintenant (avant la mise en ligne de l'app), avec des posts sur les règles et un compte à rebours jusqu'à l'ouverture des parrainages le 1/01/2027 ; aucun post ne promet un lien vers l'app tant qu'elle n'est pas en ligne | Décision de Pablo |
+| 2026-12-14 | Communication, réseaux au départ : les trois (Facebook et Instagram gérés ensemble dans Meta Business Suite, LinkedIn page entreprise) | Décision de Pablo |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** module « Alliances et ralliements », 18 décisions de Pablo appliquées le 14/12/2026 sur la branche `claude/project-thread-i5et8w` (PR #2), en attente de sa relecture puis de la fusion ; page « Sources et crédits » ajoutée pour toute l'app. Après fusion : mettre à jour les copies de référence (décision 17).
