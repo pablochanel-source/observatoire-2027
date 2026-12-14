@@ -572,19 +572,23 @@ const monthYear = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "sh
 export function SubjectCards({
   series,
   lastTime,
-  electionSlug,
   path,
   selected,
   keep,
+  selectHref,
+  allHref,
 }: {
   series: readonly SubjectSeries[];
   lastTime: number | null;
-  electionSlug: string;
-  /** Adresse de la page : la sélection de candidats à comparer est envoyée au serveur (?candidat=…, 3 au plus) */
+  /** Adresse de la page : la sélection de candidats à comparer est envoyée au serveur (?candidat=…) */
   path: string;
   selected: readonly string[];
   /** Autres réglages de la page, gardés en champs cachés */
   keep: Record<string, string | readonly string[] | null>;
+  /** Lien qui sélectionne un seul sujet : son historique et son évolution (demande de Pablo du 14/12/2026) */
+  selectHref: (key: string) => string;
+  /** Lien qui sélectionne tous les sujets */
+  allHref: string;
 }) {
   const checked = new Set(selected);
   const from = (lastTime ?? 0) - 182 * 24 * 60 * 60 * 1000;
@@ -610,12 +614,24 @@ export function SubjectCards({
         <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-bg">
           Comparer les candidats cochés
         </button>
-        <span className="text-mute">3 au maximum.</span>
+        <Link href={allHref} className="text-blue underline">
+          Comparer tous les candidats
+        </Link>
+        <span className="text-mute">Cliquez sur un nom pour voir ses sondages et son évolution.</span>
       </div>
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {series.map((s) => {
           const summary = summaryOf(s, lastTime);
-          const name = <SubjectName subject={s.subject} electionSlug={electionSlug} />;
+          const name = (
+            <Link href={selectHref(s.subject.key)} className="inline-flex items-center gap-1.5 hover:underline">
+              <span
+                aria-hidden="true"
+                className="inline-block size-2.5 flex-none rounded-full"
+                style={{ background: colorOf(s.subject) }}
+              />
+              <span className={s.subject.kind === "person" ? "italic text-mute" : undefined}>{s.subject.name}</span>
+            </Link>
+          );
           return (
             <li key={s.subject.key} className="flex flex-col gap-2 rounded-2xl border border-line p-4">
               {s.subject.kind === "candidate" ? (
@@ -714,6 +730,8 @@ export function PollTable({
   hrefForPage,
   electionSlug,
   showPublication,
+  titleId = "list-title",
+  title = "Tous les sondages",
 }: {
   cards: PollCard[];
   columns: readonly PollSubject[];
@@ -722,6 +740,8 @@ export function PollTable({
   hrefForPage: (page: number) => string;
   electionSlug: string;
   showPublication: boolean;
+  titleId?: string;
+  title?: string;
 }) {
   const valueOf = (card: PollCard, key: string) => {
     const values = card.hypotheses.flatMap((h) => h.scores.filter((s) => s.subject.key === key).map((s) => s.value));
@@ -729,9 +749,9 @@ export function PollTable({
   };
   const shortName = (subject: PollSubject) => subject.name.split(" ").slice(1).join(" ") || subject.name;
   return (
-    <section aria-labelledby="list-title">
-      <h2 id="list-title" className="mb-1 font-display text-[22px] font-bold">
-        Tous les sondages
+    <section aria-labelledby={titleId}>
+      <h2 id={titleId} className="mb-1 scroll-mt-4 font-display text-[22px] font-bold">
+        {title}
       </h2>
       <p className="mb-4 text-sm text-mute">
         Du plus récent au plus ancien ; scores en %, moyenne des hypothèses quand il y en a plusieurs. « Détail » donne le
@@ -739,11 +759,11 @@ export function PollTable({
         des sondages.
       </p>
       <div className="overflow-x-auto">
-        <div className="min-w-[760px] text-sm">
+        <div className="text-sm" style={{ minWidth: Math.max(760, 440 + columns.length * 84) }}>
           <div
             aria-hidden="true"
             className="grid gap-3 border-b border-line py-2 text-xs text-mute"
-            style={{ gridTemplateColumns: `180px 190px repeat(${columns.length}, minmax(56px, 1fr)) 64px` }}
+            style={{ gridTemplateColumns: `180px 190px repeat(${columns.length}, minmax(72px, 1fr)) 64px` }}
           >
             <span>Institut</span>
             <span>Terrain</span>
@@ -758,7 +778,7 @@ export function PollTable({
             <details key={card.pollGroup} className="group border-b border-soft">
               <summary
                 className="grid cursor-pointer list-none items-baseline gap-3 py-2 [&::-webkit-details-marker]:hidden"
-                style={{ gridTemplateColumns: `180px 190px repeat(${columns.length}, minmax(56px, 1fr)) 64px` }}
+                style={{ gridTemplateColumns: `180px 190px repeat(${columns.length}, minmax(72px, 1fr)) 64px` }}
               >
                 <span className="font-semibold">{card.institute}</span>
                 <span className="text-mute">{fieldworkLabel(card.fieldworkStart, card.fieldworkEnd)}</span>
@@ -785,20 +805,18 @@ export function PollTable({
   );
 }
 
-/** Nombre de sondages montrés en colonnes dans la comparaison de candidats. */
-const POLL_COLUMNS_COUNT = 12;
-
-/** Nombre maximal de candidats comparés (demande de Pablo du 14/12/2026). */
-export const MAX_COMPARED_SUBJECTS = 3;
-
-/** Candidats cochés (?candidat=… répété) parmi les sujets affichés, dans l'ordre des cartes, 3 au plus. */
-export function selectedSubjects(query: SearchQuery, subjects: readonly SubjectSeries[]): { keys: string[]; tooMany: boolean } {
-  const asked = new Set(valuesOf(query.candidat));
-  const keys = subjects.filter((s) => asked.has(s.subject.key)).map((s) => s.subject.key);
-  return { keys: keys.slice(0, MAX_COMPARED_SUBJECTS), tooMany: keys.length > MAX_COMPARED_SUBJECTS };
+/** Nombre de sondages montrés en colonnes : 12 pour 3 sujets au plus, 6 au-delà pour rester lisible. */
+function pollColumnsCount(subjects: number): number {
+  return subjects <= 3 ? 12 : 6;
 }
 
-/** Couleurs neutres utilisées quand deux candidats comparés ont la même couleur de famille. */
+/** Sujets cochés (?candidat=… répété) parmi les sujets affichés, dans l'ordre des cartes, sans limite (demande du 14/12/2026). */
+export function selectedSubjects(query: SearchQuery, subjects: readonly SubjectSeries[]): string[] {
+  const asked = new Set(valuesOf(query.candidat));
+  return subjects.filter((s) => asked.has(s.subject.key)).map((s) => s.subject.key);
+}
+
+/** Couleurs neutres quand deux des 3 sujets comparés au plus ont la même couleur de famille ; au-delà, couleurs de famille. */
 const NEUTRAL_COLORS = ["var(--ink)", "var(--mute)", "var(--faint)"] as const;
 
 /** Types de graphique de la comparaison de candidats (?graphe=, demande de Pablo du 14/12/2026), colonnes par défaut. */
@@ -821,7 +839,6 @@ export function comparisonChartType(query: SearchQuery): ComparisonChartType {
  */
 export function SubjectComparison({
   subjects,
-  tooMany,
   clearHref,
   electionSlug,
   details,
@@ -829,9 +846,9 @@ export function SubjectComparison({
   period,
   chartType,
   hrefForChartType,
+  children,
 }: {
   subjects: readonly SubjectSeries[];
-  tooMany: boolean;
   clearHref: string;
   electionSlug: string;
   details: ReadonlyMap<string, PollDetail>;
@@ -839,9 +856,15 @@ export function SubjectComparison({
   period: ChartPeriod;
   chartType: ComparisonChartType;
   hrefForChartType: (type: ComparisonChartType) => string;
+  /** Historique des sondages des sujets comparés, affiché sous le graphique */
+  children?: React.ReactNode;
 }) {
   const familyColors = subjects.map((s) => colorOf(s.subject));
-  const colors = new Set(familyColors).size === familyColors.length ? familyColors : subjects.map((_, i) => NEUTRAL_COLORS[i]);
+  const colors =
+    subjects.length > NEUTRAL_COLORS.length || new Set(familyColors).size === familyColors.length
+      ? familyColors
+      : subjects.map((_, i) => NEUTRAL_COLORS[i]);
+  const columnsCount = pollColumnsCount(subjects.length);
   const polls = new Map<string, PollColumnsRow>();
   for (const s of subjects) {
     for (const p of s.points) {
@@ -861,20 +884,19 @@ export function SubjectComparison({
   }
   const averages = subjects.map((s) => summaryOf(s, lastTime).average);
   const windowed = chartWindow(subjects, period, lastTime, chartType.value === "points");
-  const rows = [...polls.values()].sort((a, b) => b.time - a.time || a.label.localeCompare(b.label, "fr")).slice(0, POLL_COLUMNS_COUNT).reverse();
+  const rows = [...polls.values()].sort((a, b) => b.time - a.time || a.label.localeCompare(b.label, "fr")).slice(0, columnsCount).reverse();
   return (
     <section id="compare-subjects" aria-labelledby="compare-subjects-title" className="mb-10 scroll-mt-4 rounded-2xl border border-line p-5">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="compare-subjects-title" className="font-display text-[22px] font-bold">
-          {chartType.value === "colonnes" ? `Leurs ${rows.length} derniers sondages` : `Leur évolution (${period.label.toLowerCase()})`}
+          {chartType.value === "colonnes"
+            ? `${subjects.length === 1 ? "Ses" : "Leurs"} ${rows.length} derniers sondages`
+            : `${subjects.length === 1 ? "Son" : "Leur"} évolution (${period.label.toLowerCase()})`}
         </h2>
         <Link href={clearHref} className="text-sm text-blue underline">
           Effacer la sélection
         </Link>
       </div>
-      {tooMany ? (
-        <p className="mb-3 text-sm text-mute">3 candidats au maximum : seuls les 3 premiers cochés sont gardés.</p>
-      ) : null}
       <ul className="mb-4 flex flex-wrap gap-6">
         {subjects.map((s, i) => (
           <li key={s.subject.key} className="flex items-center gap-2">
@@ -920,10 +942,11 @@ export function SubjectComparison({
       )}
       <p className="mt-2 text-sm text-mute">
         {chartType.value === "colonnes"
-          ? `Une colonne par candidat et par sondage, du plus ancien au plus récent ; survol : institut, commanditaire, dates. Sondages des ${POLL_COLUMNS_COUNT} plus récents qui testent au moins l'un d'eux.`
+          ? `Une colonne par candidat et par sondage, du plus ancien au plus récent ; survol : institut, commanditaire, dates. Sondages des ${columnsCount} plus récents qui testent au moins l'un d'eux.`
           : `Moyenne glissante sur 30 jours${chartType.value === "points" ? ", et chaque sondage en point ; survol : institut, dates, échantillon" : ""}. Période réglée avec le graphique « Évolution ».`}{" "}
         Moyenne actuelle à droite de chaque nom ; tous instituts, quels que soient ceux cochés plus bas.
       </p>
+      {children ? <div className="mt-8">{children}</div> : null}
     </section>
   );
 }

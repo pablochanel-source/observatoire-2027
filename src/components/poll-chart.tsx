@@ -254,7 +254,7 @@ type Props = {
   domain: [number, number];
   /** Hauteur en pixels */
   height: number;
-  /** Écart entre deux graduations de l'axe des pourcentages ; l'axe part toujours de 0 */
+  /** Écart entre deux graduations quand yMax est imposé ; sinon l'axe, qui part toujours de 0, s'ajuste (percentAxis) */
   yStep: number;
   /** Haut de l'axe des pourcentages ; par défaut, la plus haute valeur arrondie à la graduation supérieure */
   yMax?: number;
@@ -265,14 +265,27 @@ type Props = {
   toggleable?: boolean;
 };
 
-/** Graduations possibles quand l'axe se resserre : la plus fine qui donne au plus 8 intervalles. */
-const ZOOM_STEPS = [1, 2, 5, 10] as const;
+/** Graduations possibles de l'axe des pourcentages : la plus fine qui donne au plus 8 intervalles. */
+const AXIS_STEPS = [1, 2, 5, 10] as const;
+
+/** Axe des pourcentages, toujours depuis 0, ajusté à la plus haute valeur affichée. */
+export function percentAxis(highest: number): {
+  yMax: number;
+  yTicks: number[];
+} {
+  const step = AXIS_STEPS.find((s) => Math.ceil(highest / s) <= 8) ?? 10;
+  const yMax = Math.max(1, Math.ceil(highest / step)) * step;
+  return {
+    yMax,
+    yTicks: Array.from({ length: yMax / step + 1 }, (_, i) => i * step),
+  };
+}
 
 export function PollChart({
   series,
   domain,
   height,
-  yStep: baseStep,
+  yStep,
   yMax: fixedMax,
   toggleable = false,
 }: Props) {
@@ -287,16 +300,17 @@ export function PollChart({
       ...s.average.map((a) => a.y),
     ]),
   );
-  const yStep = zoomed
-    ? (ZOOM_STEPS.find((step) => Math.ceil(highest / step) <= 8) ?? baseStep)
-    : baseStep;
-  const yMax = zoomed
-    ? Math.ceil(highest / yStep) * yStep
-    : (fixedMax ?? Math.ceil(highest / yStep) * yStep);
-  const yTicks = Array.from(
-    { length: Math.floor(yMax / yStep) + 1 },
-    (_, i) => i * yStep,
-  );
+  const fixedAxis =
+    fixedMax === undefined
+      ? null
+      : {
+          yMax: fixedMax,
+          yTicks: Array.from(
+            { length: Math.floor(fixedMax / yStep) + 1 },
+            (_, i) => i * yStep,
+          ),
+        };
+  const { yMax, yTicks } = fixedAxis ?? percentAxis(highest);
   const plotHeight = height - MARGIN.top - MARGIN.bottom - X_AXIS_HEIGHT;
   const shifts = labelShifts(shown, yMax, plotHeight);
   const toggle = (key: string) => {
