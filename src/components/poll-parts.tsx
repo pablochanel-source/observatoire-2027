@@ -1,7 +1,12 @@
 import Link from "next/link";
+import { CandidatePhotoBlock } from "@/components/candidate-photo";
 import { InfoDot } from "@/components/info-dot";
 import { PollChart, type ChartSeries } from "@/components/poll-chart";
+import { PollColumns, type PollColumnsRow } from "@/components/poll-columns";
 import { SourceLink } from "@/components/source-link";
+import type { Election } from "@/generated/prisma/client";
+import { electionName } from "@/lib/election";
+import type { ReserveWindow } from "@/lib/electoral-reserve";
 import { familyColor } from "@/lib/political-families";
 import {
   POLL_LAW_RULE,
@@ -10,6 +15,7 @@ import {
   type PollDetail,
   type PollSubject,
   type SubjectSeries,
+  summaryOf,
 } from "@/lib/polls";
 import { SOURCE_ANCHORS, sourcesHref } from "@/lib/sources";
 
@@ -19,6 +25,8 @@ export const numberFr = new Intl.NumberFormat("fr-FR");
 export const percentFr = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const marginFr = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const dayMonthYear = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+/** Date de publication (instant) : jour et heure de Paris */
+const publicationFr = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" });
 const dayMonth = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long" });
 const dayOnly = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric" });
 
@@ -73,9 +81,12 @@ export function toChartSeries(list: readonly SubjectSeries[], details: ReadonlyM
   });
 }
 
-/** Intervalle de l'axe du temps : du premier au dernier sondage des séries. */
+/** Intervalle de l'axe du temps : du premier au dernier sondage ou jour de moyenne des séries. */
 export function timeDomain(list: readonly SubjectSeries[]): [number, number] {
-  const times = list.flatMap((s) => s.points.map((p) => p.fieldworkEnd.getTime()));
+  const times = list.flatMap((s) => [
+    ...s.points.map((p) => p.fieldworkEnd.getTime()),
+    ...s.average.map((a) => a.date.getTime()),
+  ]);
   return times.length > 0 ? [Math.min(...times), Math.max(...times)] : [0, 1];
 }
 
@@ -140,7 +151,15 @@ export function PollsHeader({ electionSlug, round }: { electionSlug: string; rou
   );
 }
 
-function PollCardView({ card, electionSlug }: { card: PollCard; electionSlug: string }) {
+function PollCardView({
+  card,
+  electionSlug,
+  showPublication,
+}: {
+  card: PollCard;
+  electionSlug: string;
+  showPublication: boolean;
+}) {
   return (
     <li className="rounded-xl border border-line p-4">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -156,6 +175,7 @@ function PollCardView({ card, electionSlug }: { card: PollCard; electionSlug: st
         Terrain : {fieldworkLabel(card.fieldworkStart, card.fieldworkEnd)} · Échantillon :{" "}
         {sampleLabel(card.sampleSize, card.samplePopulation)}
         {card.buyer ? ` · Acheteur : ${card.buyer}` : ""}
+        {showPublication ? ` · 1re publication : ${publicationFr.format(card.publishedAt)}` : ""}
       </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {card.hypotheses.map((h) => (
@@ -182,6 +202,36 @@ function PollCardView({ card, electionSlug }: { card: PollCard; electionSlug: st
   );
 }
 
+
+function Pagination({
+  page,
+  totalPages,
+  hrefForPage,
+}: {
+  page: number;
+  totalPages: number;
+  hrefForPage: (page: number) => string;
+}) {
+  if (totalPages <= 1) return null;
+  return (
+    <nav aria-label="Pages de la liste des sondages" className="mt-4 flex items-center gap-4 text-sm">
+      {page > 1 ? (
+        <Link href={`${hrefForPage(page - 1)}#list-title`} className="text-blue underline">
+          Plus récents
+        </Link>
+      ) : null}
+      <span className="text-mute">
+        Page {page} sur {totalPages}
+      </span>
+      {page < totalPages ? (
+        <Link href={`${hrefForPage(page + 1)}#list-title`} className="text-blue underline">
+          Plus anciens
+        </Link>
+      ) : null}
+    </nav>
+  );
+}
+
 /** « Tous les sondages » du tour, du plus récent au plus ancien, paginés (?page=). */
 export function PollList({
   cards,
@@ -189,6 +239,7 @@ export function PollList({
   totalPages,
   hrefForPage,
   electionSlug,
+  showPublication,
 }: {
   cards: PollCard[];
   page: number;
@@ -196,6 +247,8 @@ export function PollList({
   /** Adresse d'une page de la liste, filtres conservés */
   hrefForPage: (page: number) => string;
   electionSlug: string;
+  /** Réserve électorale en cours : date de première publication affichée sur chaque sondage */
+  showPublication: boolean;
 }) {
   return (
     <section aria-labelledby="list-title">
@@ -208,26 +261,10 @@ export function PollList({
       </p>
       <ol className="space-y-3">
         {cards.map((card) => (
-          <PollCardView key={card.pollGroup} card={card} electionSlug={electionSlug} />
+          <PollCardView key={card.pollGroup} card={card} electionSlug={electionSlug} showPublication={showPublication} />
         ))}
       </ol>
-      {totalPages > 1 ? (
-        <nav aria-label="Pages de la liste des sondages" className="mt-4 flex items-center gap-4 text-sm">
-          {page > 1 ? (
-            <Link href={`${hrefForPage(page - 1)}#list-title`} className="text-blue underline">
-              Plus récents
-            </Link>
-          ) : null}
-          <span className="text-mute">
-            Page {page} sur {totalPages}
-          </span>
-          {page < totalPages ? (
-            <Link href={`${hrefForPage(page + 1)}#list-title`} className="text-blue underline">
-              Plus anciens
-            </Link>
-          ) : null}
-        </nav>
-      ) : null}
+      <Pagination page={page} totalPages={totalPages} hrefForPage={hrefForPage} />
     </section>
   );
 }
@@ -282,7 +319,7 @@ export function InstituteFilter({
   path: string;
   institutes: readonly string[];
   selected: readonly string[] | null;
-  keep: Record<string, string | null>;
+  keep: Record<string, string | readonly string[] | null>;
 }) {
   const checked = new Set(selected ?? institutes);
   return (
@@ -298,8 +335,12 @@ export function InstituteFilter({
           ))}
         </div>
       </fieldset>
-      {Object.entries(keep).map(([key, value]) =>
-        value === null ? null : <input key={key} type="hidden" name={key} value={value} />,
+      {Object.entries(keep).flatMap(([key, value]) =>
+        value === null
+          ? []
+          : (typeof value === "string" ? [value] : value).map((v) => (
+              <input key={`${key}-${v}`} type="hidden" name={key} value={v} />
+            )),
       )}
       <div className="mt-3 flex items-center gap-4">
         <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-bg">
@@ -320,11 +361,55 @@ export function InstituteFilter({
   );
 }
 
-export function NoPolls() {
+/**
+ * Page sans sondage (choix de Pablo du 14/12/2026, option A) : message explicite et lien vers les sondages de l'élection
+ * précédente qui en a.
+ */
+export function NoPolls({
+  election,
+  other,
+}: {
+  election: Pick<Election, "type" | "year">;
+  other: Pick<Election, "slug" | "type" | "year"> | null;
+}) {
   return (
     <p className="rounded-xl border border-line p-4 text-sm text-mute">
-      Aucun sondage enregistré dans l&apos;Observatoire pour cette élection.
+      Aucun sondage publié pour la {electionName(election)} pour l&apos;instant.
+      {other ? (
+        <>
+          {" "}
+          <Link href={`/${other.slug}/sondages`} className="text-blue underline">
+            Voir les sondages de la {electionName(other)}
+          </Link>
+          .
+        </>
+      ) : null}
     </p>
+  );
+}
+
+const parisDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+/**
+ * Bandeau de la réserve électorale (décision 7A) : la page reste visible, figée sur les sondages publiés avant le début
+ * de la plage.
+ */
+export function ReserveBanner({ window }: { window: ReserveWindow }) {
+  return (
+    <div role="status" className="mb-6 rounded-xl border-2 border-red p-4 text-sm">
+      <p className="mb-1 font-semibold">
+        Réserve électorale du {window.round === 1 ? "1er" : "2nd"} tour : aucun nouveau sondage n&apos;est publié ni
+        commenté du {parisDay.format(window.start)} à 0 h au {parisDay.format(window.end)} à 20 h (heure de Paris).
+      </p>
+      <p className="text-mute">
+        Page figée : moyenne et sondages publiés avant le {parisDay.format(window.start)}, avec pour chacun sa date de
+        première publication, son commanditaire et son institut.{" "}
+        <a href={POLL_LAW_RULE.source.url} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+          {POLL_LAW_RULE.source.label}
+          <span className="sr-only"> (nouvel onglet)</span>
+        </a>
+      </p>
+    </div>
   );
 }
 
@@ -367,10 +452,7 @@ export function InstituteComparison({
         })
       : null;
   return (
-    <section aria-labelledby="compare-title" className="mb-10">
-      <h2 id="compare-title" className="mb-1 font-display text-[22px] font-bold">
-        Comparer deux instituts
-      </h2>
+    <div id="compare-title" className="scroll-mt-4">
       <p className="mb-3 text-sm text-mute">
         Pour un candidat ou une personnalité : les sondages de chaque institut, reliés dans l&apos;ordre des dates, sans
         moyenne.
@@ -433,7 +515,7 @@ export function InstituteComparison({
           </>
         )
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -451,3 +533,399 @@ export function comparisonRequest(
   const pair = a !== null && b !== null && a !== b && institutes.includes(a) && institutes.includes(b) ? ([a, b] as [string, string]) : null;
   return { subjectKey, pair };
 }
+
+/** Variation en points (« +6,5 pts », « −0,8 pt », « stable »). */
+export function changeLabel(change: number | null): string {
+  if (change === null) return "—";
+  if (Math.abs(change) < 0.05) return "stable";
+  const sign = change > 0 ? "+" : "−";
+  const value = Math.abs(change);
+  return `${sign}${percentFr.format(value)} pt${value >= 2 ? "s" : ""}`;
+}
+
+/** Petite courbe de la moyenne, à l'échelle propre du sujet (du plus bas au plus haut de la période, plus une marge). */
+function Sparkline({ series, color, from }: { series: SubjectSeries; color: string; from: number }) {
+  const values = series.average.filter((a) => a.date.getTime() >= from);
+  if (values.length < 2) return <div className="h-[72px]" />;
+  const low = Math.min(...values.map((a) => a.value));
+  const high = Math.max(...values.map((a) => a.value));
+  const pad = Math.max((high - low) * 0.15, 0.5);
+  const bottom = low - pad;
+  const span = high + pad - bottom;
+  const points = values
+    .map((a, i) => `${((i * 252) / (values.length - 1)).toFixed(1)},${(90 - ((a.value - bottom) * 90) / span).toFixed(1)}`)
+    .join(" ");
+  return (
+    <svg viewBox="0 0 252 90" preserveAspectRatio="none" aria-hidden="true" className="h-[72px] w-full">
+      <polyline points={points} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+const monthYear = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "short", year: "numeric" });
+
+/**
+ * Piste B (choix de Pablo du 14/12/2026) : une carte par sujet encore testé, dans l'ordre des moyennes (ordre factuel) :
+ * photo, moyenne, variation sur 30 jours, petite courbe des 6 derniers mois à sa propre échelle, plus bas et plus haut
+ * des sondages des 30 derniers jours.
+ */
+export function SubjectCards({
+  series,
+  lastTime,
+  electionSlug,
+  path,
+  selected,
+  keep,
+}: {
+  series: readonly SubjectSeries[];
+  lastTime: number | null;
+  electionSlug: string;
+  /** Adresse de la page : la sélection de candidats à comparer est envoyée au serveur (?candidat=…, 3 au plus) */
+  path: string;
+  selected: readonly string[];
+  /** Autres réglages de la page, gardés en champs cachés */
+  keep: Record<string, string | readonly string[] | null>;
+}) {
+  const checked = new Set(selected);
+  const from = (lastTime ?? 0) - 182 * 24 * 60 * 60 * 1000;
+  const firstDay = series.flatMap((s) => s.average.filter((a) => a.date.getTime() >= from)).map((a) => a.date.getTime());
+  const fromLabel = firstDay.length > 0 ? monthYear.format(new Date(Math.min(...firstDay))) : null;
+  return (
+    <section aria-labelledby="cards-title" className="mb-10">
+      <h2 id="cards-title" className="mb-1 font-display text-[22px] font-bold">
+        Moyenne sur 30 jours
+      </h2>
+      <p className="mb-4 text-sm text-mute">
+        Une carte par candidat, de la plus haute à la plus basse moyenne. Chaque petite courbe
+        {fromLabel && lastTime !== null ? ` (${fromLabel} → ${monthYear.format(new Date(lastTime))})` : ""} a sa propre
+        échelle : on compare les candidats par le chiffre, pas par la hauteur de la courbe.
+      </p>
+      <form action={`${path}#compare-subjects`} method="get">
+      {Object.entries(keep).flatMap(([key, value]) =>
+        value === null ? [] : (typeof value === "string" ? [value] : value).map((v) => (
+          <input key={`${key}-${v}`} type="hidden" name={key} value={v} />
+        )),
+      )}
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+        <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-bg">
+          Comparer les candidats cochés
+        </button>
+        <span className="text-mute">3 au maximum.</span>
+      </div>
+      <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {series.map((s) => {
+          const summary = summaryOf(s, lastTime);
+          const name = <SubjectName subject={s.subject} electionSlug={electionSlug} />;
+          return (
+            <li key={s.subject.key} className="flex flex-col gap-2 rounded-2xl border border-line p-4">
+              {s.subject.kind === "candidate" ? (
+                <CandidatePhotoBlock fullName={s.subject.name} photoUrl={s.subject.photoUrl} size="small">
+                  <span className="text-sm font-semibold leading-snug">{name}</span>
+                </CandidatePhotoBlock>
+              ) : (
+                <span className="text-sm font-semibold">{name}</span>
+              )}
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-display text-[34px] font-extrabold leading-none tabular-nums">
+                  {summary.average ? `${percentFr.format(summary.average.value)} %` : "—"}
+                </span>
+                <span className="text-right text-[13px] text-mute">
+                  {summary.average ? `${changeLabel(summary.change30)} / 30 j` : "pas de moyenne (moins de 3 instituts)"}
+                </span>
+              </div>
+              <Sparkline series={s} color={colorOf(s.subject)} from={from} />
+              <label className="mt-1 inline-flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="candidat"
+                  value={s.subject.key}
+                  defaultChecked={checked.has(s.subject.key)}
+                  className="size-4 accent-blue"
+                />
+                Comparer<span className="sr-only"> {s.subject.name}</span>
+              </label>
+              <span className="text-xs text-mute">
+                Sondages des 30 derniers jours :{" "}
+                {summary.recentRange
+                  ? `${percentFr.format(summary.recentRange.min)} – ${percentFr.format(summary.recentRange.max)} %`
+                  : "aucun"}
+                {summary.average ? ` · ${summary.average.institutes} instituts` : ""}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      </form>
+    </section>
+  );
+}
+
+/** Périodes du graphique (?periode=), 3 mois par défaut (piste A). */
+export const CHART_PERIODS = [
+  { value: "3m", label: "3 mois", days: 91 },
+  { value: "6m", label: "6 mois", days: 182 },
+  { value: "tout", label: "Toute la campagne", days: null },
+] as const;
+export type ChartPeriod = (typeof CHART_PERIODS)[number];
+
+export function chartPeriod(query: SearchQuery): ChartPeriod {
+  return CHART_PERIODS.find((p) => p.value === query.periode) ?? CHART_PERIODS[0];
+}
+
+/** Séries limitées à la période ; points de chaque sondage seulement si demandés (?points=1). */
+export function chartWindow(
+  list: readonly SubjectSeries[],
+  period: ChartPeriod,
+  lastTime: number | null,
+  withPoints: boolean,
+): SubjectSeries[] {
+  const from = period.days === null || lastTime === null ? -Infinity : lastTime - period.days * 24 * 60 * 60 * 1000;
+  return list.map((s) => ({
+    ...s,
+    points: withPoints ? s.points.filter((p) => p.fieldworkEnd.getTime() >= from) : [],
+    average: s.average.filter((a) => a.date.getTime() >= from),
+  }));
+}
+
+/** Pastille de choix (lien) : période, points. */
+export function Pill({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "true" : undefined}
+      className={`rounded-full border px-4 py-2 text-[13px] ${
+        active ? "border-ink bg-ink font-semibold text-bg" : "border-line font-medium hover:border-mute"
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * Liste compacte du 1er tour (piste A) : une ligne par sondage avec les scores des premiers sujets en colonnes (moyenne
+ * des hypothèses, décision 4A) ; « Détail » déplie la fiche complète (mentions, marges, notice, hypothèses).
+ */
+export function PollTable({
+  cards,
+  columns,
+  page,
+  totalPages,
+  hrefForPage,
+  electionSlug,
+  showPublication,
+}: {
+  cards: PollCard[];
+  columns: readonly PollSubject[];
+  page: number;
+  totalPages: number;
+  hrefForPage: (page: number) => string;
+  electionSlug: string;
+  showPublication: boolean;
+}) {
+  const valueOf = (card: PollCard, key: string) => {
+    const values = card.hypotheses.flatMap((h) => h.scores.filter((s) => s.subject.key === key).map((s) => s.value));
+    return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
+  };
+  const shortName = (subject: PollSubject) => subject.name.split(" ").slice(1).join(" ") || subject.name;
+  return (
+    <section aria-labelledby="list-title">
+      <h2 id="list-title" className="mb-1 font-display text-[22px] font-bold">
+        Tous les sondages
+      </h2>
+      <p className="mb-4 text-sm text-mute">
+        Du plus récent au plus ancien ; scores en %, moyenne des hypothèses quand il y en a plusieurs. « Détail » donne le
+        commanditaire, l&apos;échantillon, les marges d&apos;erreur (95 %), chaque hypothèse et la notice de la Commission
+        des sondages.
+      </p>
+      <div className="overflow-x-auto">
+        <div className="min-w-[760px] text-sm">
+          <div
+            aria-hidden="true"
+            className="grid gap-3 border-b border-line py-2 text-xs text-mute"
+            style={{ gridTemplateColumns: `180px 190px repeat(${columns.length}, minmax(56px, 1fr)) 64px` }}
+          >
+            <span>Institut</span>
+            <span>Terrain</span>
+            {columns.map((c) => (
+              <span key={c.key} className="text-right">
+                {shortName(c)}
+              </span>
+            ))}
+            <span />
+          </div>
+          {cards.map((card) => (
+            <details key={card.pollGroup} className="group border-b border-soft">
+              <summary
+                className="grid cursor-pointer list-none items-baseline gap-3 py-2 [&::-webkit-details-marker]:hidden"
+                style={{ gridTemplateColumns: `180px 190px repeat(${columns.length}, minmax(56px, 1fr)) 64px` }}
+              >
+                <span className="font-semibold">{card.institute}</span>
+                <span className="text-mute">{fieldworkLabel(card.fieldworkStart, card.fieldworkEnd)}</span>
+                {columns.map((c) => {
+                  const value = valueOf(card, c.key);
+                  return (
+                    <span key={c.key} className="text-right tabular-nums">
+                      <span className="sr-only">{c.name} : </span>
+                      {value === null ? <span className="text-mute">—</span> : `${percentFr.format(value)}`}
+                    </span>
+                  );
+                })}
+                <span className="text-right text-blue underline group-open:no-underline">Détail</span>
+              </summary>
+              <ul className="pb-3">
+                <PollCardView card={card} electionSlug={electionSlug} showPublication={showPublication} />
+              </ul>
+            </details>
+          ))}
+        </div>
+      </div>
+      <Pagination page={page} totalPages={totalPages} hrefForPage={hrefForPage} />
+    </section>
+  );
+}
+
+/** Nombre de sondages montrés en colonnes dans la comparaison de candidats. */
+const POLL_COLUMNS_COUNT = 12;
+
+/** Nombre maximal de candidats comparés (demande de Pablo du 14/12/2026). */
+export const MAX_COMPARED_SUBJECTS = 3;
+
+/** Candidats cochés (?candidat=… répété) parmi les sujets affichés, dans l'ordre des cartes, 3 au plus. */
+export function selectedSubjects(query: SearchQuery, subjects: readonly SubjectSeries[]): { keys: string[]; tooMany: boolean } {
+  const asked = new Set(valuesOf(query.candidat));
+  const keys = subjects.filter((s) => asked.has(s.subject.key)).map((s) => s.subject.key);
+  return { keys: keys.slice(0, MAX_COMPARED_SUBJECTS), tooMany: keys.length > MAX_COMPARED_SUBJECTS };
+}
+
+/** Couleurs neutres utilisées quand deux candidats comparés ont la même couleur de famille. */
+const NEUTRAL_COLORS = ["var(--ink)", "var(--mute)", "var(--faint)"] as const;
+
+/** Types de graphique de la comparaison de candidats (?graphe=, demande de Pablo du 14/12/2026), colonnes par défaut. */
+export const COMPARISON_CHART_TYPES = [
+  { value: "colonnes", label: "Colonnes" },
+  { value: "courbes", label: "Courbes" },
+  { value: "points", label: "Points" },
+] as const;
+export type ComparisonChartType = (typeof COMPARISON_CHART_TYPES)[number];
+
+export function comparisonChartType(query: SearchQuery): ComparisonChartType {
+  return COMPARISON_CHART_TYPES.find((t) => t.value === query.graphe) ?? COMPARISON_CHART_TYPES[0];
+}
+
+/**
+ * Comparaison de 1 à 3 candidats (demande de Pablo du 14/12/2026) : photos et moyenne actuelle, puis, au choix, leurs
+ * scores dans les derniers sondages qui testent au moins l'un d'eux en colonnes groupées par sondage (moyenne des
+ * hypothèses, décision 4A), leurs courbes de moyenne, ou leurs courbes avec chaque sondage en point, sur la période
+ * choisie pour le graphique « Évolution ».
+ */
+export function SubjectComparison({
+  subjects,
+  tooMany,
+  clearHref,
+  electionSlug,
+  details,
+  lastTime,
+  period,
+  chartType,
+  hrefForChartType,
+}: {
+  subjects: readonly SubjectSeries[];
+  tooMany: boolean;
+  clearHref: string;
+  electionSlug: string;
+  details: ReadonlyMap<string, PollDetail>;
+  lastTime: number | null;
+  period: ChartPeriod;
+  chartType: ComparisonChartType;
+  hrefForChartType: (type: ComparisonChartType) => string;
+}) {
+  const familyColors = subjects.map((s) => colorOf(s.subject));
+  const colors = new Set(familyColors).size === familyColors.length ? familyColors : subjects.map((_, i) => NEUTRAL_COLORS[i]);
+  const polls = new Map<string, PollColumnsRow>();
+  for (const s of subjects) {
+    for (const p of s.points) {
+      const value = p.values.get(s.subject.key);
+      if (value === undefined) continue;
+      const detail = details.get(p.pollGroup);
+      const row = polls.get(p.pollGroup) ?? {
+        key: p.pollGroup,
+        time: p.fieldworkEnd.getTime(),
+        label: `${p.institute} · ${shortDay.format(p.fieldworkEnd)}`,
+        title: `${p.institute}${detail?.sponsor ? ` pour ${detail.sponsor}` : ""}, terrain ${detail ? fieldworkLabel(detail.fieldworkStart, p.fieldworkEnd) : dayMonthYear.format(p.fieldworkEnd)}`,
+        values: {},
+      };
+      row.values[s.subject.key] = value;
+      polls.set(p.pollGroup, row);
+    }
+  }
+  const averages = subjects.map((s) => summaryOf(s, lastTime).average);
+  const windowed = chartWindow(subjects, period, lastTime, chartType.value === "points");
+  const rows = [...polls.values()].sort((a, b) => b.time - a.time || a.label.localeCompare(b.label, "fr")).slice(0, POLL_COLUMNS_COUNT).reverse();
+  return (
+    <section id="compare-subjects" aria-labelledby="compare-subjects-title" className="mb-10 scroll-mt-4 rounded-2xl border border-line p-5">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="compare-subjects-title" className="font-display text-[22px] font-bold">
+          {chartType.value === "colonnes" ? `Leurs ${rows.length} derniers sondages` : `Leur évolution (${period.label.toLowerCase()})`}
+        </h2>
+        <Link href={clearHref} className="text-sm text-blue underline">
+          Effacer la sélection
+        </Link>
+      </div>
+      {tooMany ? (
+        <p className="mb-3 text-sm text-mute">3 candidats au maximum : seuls les 3 premiers cochés sont gardés.</p>
+      ) : null}
+      <ul className="mb-4 flex flex-wrap gap-6">
+        {subjects.map((s, i) => (
+          <li key={s.subject.key} className="flex items-center gap-2">
+            <span aria-hidden="true" className="inline-block h-3 w-6 rounded-sm" style={{ background: colors[i] }} />
+            {s.subject.kind === "candidate" ? (
+              <CandidatePhotoBlock fullName={s.subject.name} photoUrl={s.subject.photoUrl}>
+                <Link href={`/${electionSlug}/parrainages/${s.subject.slug}`} className="font-semibold hover:underline">
+                  {s.subject.name}
+                </Link>
+              </CandidatePhotoBlock>
+            ) : (
+              <SubjectName subject={s.subject} electionSlug={electionSlug} />
+            )}
+            <span className="font-display text-xl font-bold tabular-nums">
+              {averages[i] ? (
+                `${percentFr.format(averages[i].value)} %`
+              ) : (
+                <span className="text-sm font-normal text-mute">pas de moyenne</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div role="group" aria-label="Type de graphique" className="mb-4 flex flex-wrap gap-2">
+        {COMPARISON_CHART_TYPES.map((t) => (
+          <Pill key={t.value} href={hrefForChartType(t)} active={t.value === chartType.value}>
+            {t.label}
+          </Pill>
+        ))}
+      </div>
+      {chartType.value === "colonnes" ? (
+        <PollColumns
+          rows={rows}
+          bars={subjects.map((s, i) => ({ key: s.subject.key, name: s.subject.name, color: colors[i] }))}
+        />
+      ) : (
+        <PollChart
+          series={toChartSeries(windowed, details).map((s, i) => ({ ...s, color: colors[i] }))}
+          domain={timeDomain(windowed)}
+          height={380}
+          yStep={5}
+        />
+      )}
+      <p className="mt-2 text-sm text-mute">
+        {chartType.value === "colonnes"
+          ? `Une colonne par candidat et par sondage, du plus ancien au plus récent ; survol : institut, commanditaire, dates. Sondages des ${POLL_COLUMNS_COUNT} plus récents qui testent au moins l'un d'eux.`
+          : `Moyenne glissante sur 30 jours${chartType.value === "points" ? ", et chaque sondage en point ; survol : institut, dates, échantillon" : ""}. Période réglée avec le graphique « Évolution ».`}{" "}
+        Moyenne actuelle à droite de chaque nom ; tous instituts, quels que soient ceux cochés plus bas.
+      </p>
+    </section>
+  );
+}
+
+const shortDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short" });

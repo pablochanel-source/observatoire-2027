@@ -1,6 +1,7 @@
 "use client";
 
-import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { useState, type PointerEvent } from "react";
+import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, XAxis, YAxis, ZAxis } from "recharts";
 
 export type ChartPoint = {
   /** Fin de terrain, millisecondes UTC */
@@ -31,6 +32,8 @@ export type ChartSeries = {
 const MARGIN = { top: 12, right: 200, bottom: 8, left: 0 };
 const X_AXIS_HEIGHT = 30;
 const LABEL_GAP = 16;
+const Y_AXIS_WIDTH = 48;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 type AveragePoint = ChartSeries["average"][number] & { labelShift?: number };
 
@@ -92,38 +95,71 @@ const dateFr = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "short
 const dayFr = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 const percentFr = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-type TooltipProps = {
-  active?: boolean;
-  payload?: readonly { payload?: unknown }[];
+/** Lecture au survol : le jour sous le curseur, avec la moyenne de chaque sujet et les sondages terminés ce jour-là. */
+type Reading = {
+  day: number;
+  left: number;
+  plotWidth: number;
+  rows: { key: string; name: string; color: string; y: number; top: number }[];
+  polls: { key: string; subjectKey: string; name: string; color: string; point: ChartPoint }[];
 };
 
-function PollTooltip({ active, payload }: TooltipProps) {
-  const item = payload?.[0];
-  if (!active || !item) return null;
-  const point = item.payload as Partial<ChartPoint> & { x: number; y: number; subject: string };
-  const isPoll = typeof point.institute === "string";
+function ReadingBox({ reading, top, plotHeight }: { reading: Reading; top: number; plotHeight: number }) {
+  const onRight = reading.left < reading.plotWidth * 0.6;
   return (
-    <div className="rounded-lg border border-line bg-bg px-3 py-2 text-sm shadow-sm">
-      <p className="font-semibold">{point.subject}</p>
-      {isPoll ? (
-        <>
-          <p>
-            {point.institute} pour {point.sponsor ?? "commanditaire non communiqué"}
+    <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute w-px bg-mute"
+        style={{ left: Y_AXIS_WIDTH + reading.left, top, height: plotHeight }}
+      />
+      {reading.rows.map((r) => (
+        <span
+          key={r.key}
+          aria-hidden="true"
+          className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg"
+          style={{ left: Y_AXIS_WIDTH + reading.left, top: r.top, background: r.color }}
+        />
+      ))}
+      <div
+        role="status"
+        className="pointer-events-none absolute z-10 w-max max-w-[320px] rounded-lg border border-line bg-bg px-3 py-2 text-sm shadow-sm"
+        style={
+          onRight
+            ? { left: Y_AXIS_WIDTH + reading.left + 12, top }
+            : { right: `calc(100% - ${Y_AXIS_WIDTH + reading.left - 12}px)`, top }
+        }
+      >
+        <p className="mb-1 font-semibold">{dayFr.format(new Date(reading.day))}</p>
+        {reading.rows.length > 0 ? <p className="text-xs text-mute">Moyenne sur 30 jours</p> : null}
+        {reading.rows.map((r) => (
+          <p key={r.key} className="flex items-center gap-2">
+            <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: r.color }} />
+            <span>{r.name}</span>
+            <span className="ml-auto pl-3 font-semibold tabular-nums">{percentFr.format(r.y)} %</span>
           </p>
-          <p>Terrain : {point.fieldwork}</p>
-          <p>Échantillon : {point.sample}</p>
-          <p>
-            {percentFr.format(point.y)} %
-            {(point.hypotheses ?? 1) > 1 ? ` (moyenne de ses ${point.hypotheses} hypothèses)` : ""}
-          </p>
-          <p className="text-mute">Marges d&apos;erreur et notice : liste des sondages sous le graphique.</p>
-        </>
-      ) : (
-        <p>
-          Moyenne au {dayFr.format(new Date(point.x))} : {percentFr.format(point.y)} %
-        </p>
-      )}
-    </div>
+        ))}
+        {reading.polls.length > 0 ? (
+          <>
+            <p className="mt-2 text-xs text-mute">Sondages terminés ce jour-là ({reading.polls[0].name})</p>
+            {reading.polls.map((p) => (
+              <p key={p.key} className="flex items-start gap-2">
+                <span aria-hidden="true" className="mt-1.5 inline-block size-2.5 flex-none rounded-full opacity-40" style={{ background: p.color }} />
+                <span>
+                  {p.point.institute}
+                  {p.point.sponsor ? ` pour ${p.point.sponsor}` : ""}
+                  {p.point.hypotheses > 1 ? ` (moyenne de ${p.point.hypotheses} hypothèses)` : ""}
+                  <span className="block text-xs text-mute">
+                    Terrain : {p.point.fieldwork} · échantillon : {p.point.sample}
+                  </span>
+                </span>
+                <span className="ml-auto whitespace-nowrap pl-3 font-semibold tabular-nums">{percentFr.format(p.point.y)} %</span>
+              </p>
+            ))}
+          </>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -147,9 +183,53 @@ export function PollChart({ series, domain, height, yStep, yMax: fixedMax }: Pro
   const highest = Math.max(1, ...series.flatMap((s) => [...s.points.map((p) => p.y), ...s.average.map((a) => a.y)]));
   const yMax = fixedMax ?? Math.ceil(highest / yStep) * yStep;
   const yTicks = Array.from({ length: Math.floor(yMax / yStep) + 1 }, (_, i) => i * yStep);
-  const shifts = labelShifts(series, yMax, height - MARGIN.top - MARGIN.bottom - X_AXIS_HEIGHT);
+  const plotHeight = height - MARGIN.top - MARGIN.bottom - X_AXIS_HEIGHT;
+  const shifts = labelShifts(series, yMax, plotHeight);
+  const [reading, setReading] = useState<Reading | null>(null);
+
+  // Le jour sous le curseur, arrondi au jour le plus proche, puis les valeurs de chaque série ce jour-là
+  const read = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const plotWidth = box.width - MARGIN.left - Y_AXIS_WIDTH - MARGIN.right;
+    const left = event.clientX - box.left - MARGIN.left - Y_AXIS_WIDTH;
+    const y = event.clientY - box.top - MARGIN.top;
+    if (plotWidth <= 0 || left < 0 || left > plotWidth || y < 0 || y > plotHeight) {
+      setReading(null);
+      return;
+    }
+    const time = domain[0] + (left / plotWidth) * (domain[1] - domain[0]);
+    const day = Math.round(time / MS_PER_DAY) * MS_PER_DAY;
+    const dayLeft = ((day - domain[0]) / (domain[1] - domain[0])) * plotWidth;
+    const rows = series
+      .flatMap((s) => {
+        const a = s.average.find((p) => p.x === day);
+        return a ? [{ key: s.key, name: s.name, color: s.color, y: a.y, top: MARGIN.top + (1 - a.y / yMax) * plotHeight }] : [];
+      })
+      .sort((a, b) => b.y - a.y);
+    // Sondages du jour : seulement ceux du sujet dont un sondage est le plus proche du curseur, pour rester lisible
+    const dayPolls = series.flatMap((s) =>
+      s.points
+        .map((point, i) => ({ key: `${s.key}-${i}`, subjectKey: s.key, name: s.name, color: s.color, point }))
+        .filter((p) => Math.round(p.point.x / MS_PER_DAY) * MS_PER_DAY === day),
+    );
+    const cursorValue = (1 - y / plotHeight) * yMax;
+    const nearest = dayPolls.reduce<(typeof dayPolls)[number] | null>(
+      (best, p) => (best === null || Math.abs(p.point.y - cursorValue) < Math.abs(best.point.y - cursorValue) ? p : best),
+      null,
+    );
+    const polls = nearest === null ? [] : dayPolls.filter((p) => p.subjectKey === nearest.subjectKey);
+    setReading(rows.length + polls.length > 0 ? { day, left: Math.min(Math.max(dayLeft, 0), plotWidth), plotWidth, rows, polls } : null);
+  };
+
   return (
-    <div className="w-full" style={{ height }}>
+    <div
+      className="relative w-full"
+      style={{ height }}
+      onPointerMove={read}
+      onPointerDown={read}
+      onPointerLeave={() => setReading(null)}
+    >
+      {reading ? <ReadingBox reading={reading} top={MARGIN.top} plotHeight={plotHeight} /> : null}
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={MARGIN}>
           <CartesianGrid stroke="var(--line)" vertical={false} />
@@ -172,15 +252,14 @@ export function PollChart({ series, domain, height, yStep, yMax: fixedMax }: Pro
             ticks={yTicks}
             stroke="var(--mute)"
             tick={{ fill: "var(--mute)", fontSize: 12 }}
-            width={48}
+            width={Y_AXIS_WIDTH}
           />
           <ZAxis range={[22, 22]} />
-          <Tooltip content={<PollTooltip />} cursor={false} isAnimationActive={false} />
           {series.map((s) => (
             <Scatter
               key={`${s.key}-points`}
               name={s.name}
-              data={s.points.map((p) => ({ ...p, subject: s.name }))}
+              data={s.points}
               fill={s.color}
               fillOpacity={0.3}
               shape="circle"
@@ -191,9 +270,8 @@ export function PollChart({ series, domain, height, yStep, yMax: fixedMax }: Pro
             <Scatter
               key={`${s.key}-average`}
               name={s.name}
-              data={s.average.map((a): AveragePoint & { subject: string } => ({
+              data={s.average.map((a): AveragePoint => ({
                 ...a,
-                subject: s.name,
                 labelShift: a.label ? shifts.get(s.key) : undefined,
               }))}
               fill={s.color}

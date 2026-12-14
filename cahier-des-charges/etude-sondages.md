@@ -103,6 +103,26 @@ Onglets « 1er tour » (`/[election]/sondages`) et « 2nd tour » (`/[election]/
 
 Filtre « Instituts affichés » sur les deux onglets : cases (toutes cochées par défaut), formulaire envoyé au serveur (`?institut=` répété), sans JavaScript ; il filtre les points des graphiques, les duels peu testés et la liste des sondages, mais pas la courbe : la moyenne reste celle de tous les instituts, et c'est écrit à côté du filtre (choix de Pablo du 14/12/2026, option A, pour qu'on ne puisse pas fabriquer une moyenne choisie et la présenter comme celle de l'Observatoire). « Comparer deux instituts » (1er tour) : un sujet (encore testé ou non) et deux instituts (`?sujet=&institutA=&institutB=`), les sondages de chaque institut en points reliés par date, couleurs neutres (encre et gris), sans moyenne. Le filtre et la comparaison se conservent l'un l'autre et dans la pagination. Vérifié en 1280 px, clair et sombre ; tsc et lint OK.
 
+### Fait le 14/12/2026 (étape 8)
+
+`src/lib/electoral-reserve.ts` : plages de réserve calculées depuis `Election.round1Date` / `round2Date` (samedi 0 h → dimanche 20 h, heure de Paris, changement d'heure compris) ; aucune plage si la date n'est connue qu'au mois près. Plages vérifiées : 2022 = 8/04 22:00 UTC → 10/04 18:00 UTC et 22/04 22:00 → 24/04 18:00 ; 2027 = 16/04 22:00 → 18/04 18:00 et 30/04 22:00 → 02/05 18:00 ; bornes testées à la seconde (début inclus, fin exclue). Pendant une plage, les deux onglets ne lisent que les sondages publiés avant son début (`Poll.publishedAt`) : moyenne et liste figées, bandeau rouge (dates de la plage, lien Légifrance), date de 1re publication affichée sur chaque sondage. Test visuel avec une date simulée et des dates de publication fictives sur la base locale (non commités). Limite : pour 2022, `publishedAt` est la date du fichier NSPPolls (décision du 14/12/2026), sans effet puisque la réserve 2022 est passée ; pour 2027, `publishedAt` devra être la date de 1re publication (étape 9). Aucun titre ni alerte sur les sondages n'existe encore ; ils devront appliquer la même règle. Page sans sondage : « Aucun sondage publié pour la Présidentielle 2027 pour l'instant » et lien vers les sondages de la dernière élection qui en a (choix de Pablo du 14/12/2026, option A).
+
+### Refonte du 1er tour (14/12/2026, piste B)
+
+Pablo a jugé la page trop brute. Trois pistes ont été maquettées sur les chiffres 2022 (https://claude.ai/artifact/N49fKSV5Gu8NnBbXmYqJiN). Il a d'abord choisi A, puis B (une carte par candidat), en ajoutant deux demandes : comparer jusqu'à 3 candidats, et voir leurs sondages en colonnes avec leur photo.
+
+Ce qui est fait, de haut en bas de la page :
+
+- **Cartes** : une carte par sujet encore testé, de la plus haute à la plus basse moyenne. Chaque carte montre la photo, la moyenne, la variation sur 30 jours, la petite courbe des 6 derniers mois à son échelle propre, le plus bas et le plus haut des sondages des 30 derniers jours, et le nombre d'instituts.
+- **Comparer des candidats** : une case « Comparer » sur chaque carte (`?candidat=`, 3 au maximum, l'excédent est ignoré avec une mention). La sélection donne les photos, puis les scores dans les 12 derniers sondages qui testent au moins l'un d'eux, en colonnes groupées par sondage. Les couleurs sont celles des familles, ou des gris neutres si deux candidats ont la même.
+- **Comparaison, ajout du 14/12 (demande de Pablo)** : la moyenne actuelle en % s'affiche à droite de chaque nom sélectionné (« pas de moyenne » sinon), et trois types de graphique au choix (`?graphe=`) : colonnes (par défaut), courbes (moyennes seules) ou points (moyennes et chaque sondage), sur la période réglée pour « Évolution ».
+- **Lecture au survol (14/12, demande de Pablo)** : sur tous les graphiques à courbes (1er tour, comparaison, 2nd tour), le survol de n'importe quel endroit affiche la date pointée, la moyenne de chaque sujet ce jour-là, et les sondages terminés ce jour-là pour le sujet le plus proche du curseur (institut, commanditaire, terrain, échantillon, score).
+- **Évolution** : graphique commun limité à 3 mois par défaut (`?periode=6m|tout`), courbes seules. Les points des sondages n'apparaissent que sur demande (`?points=1`). Le filtre par institut est replié.
+- **Comparer deux instituts** : repliée.
+- **Tous les sondages** : liste compacte, une ligne par sondage avec les 5 premiers sujets en colonnes. « Détail » déplie la fiche complète.
+
+Le 2nd tour est inchangé.
+
 ## 7. Plan en étapes
 
 1. Étude (ce document) et décisions de Pablo.
