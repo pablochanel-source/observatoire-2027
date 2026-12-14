@@ -228,6 +228,7 @@
 | 2026-12-14 | Sondages, page sans sondage : message « Aucun sondage publié pour la Présidentielle 2027 pour l'instant » + lien vers les sondages de la dernière élection qui en a (option A) | Décision de Pablo |
 | 2026-12-14 | Sondages, étape 8 : réserve électorale automatique (`src/lib/electoral-reserve.ts`), plages 2022 et 2027 vérifiées, pages figées sur les sondages publiés avant le samedi 0 h, bandeau et date de 1re publication ; détails dans `etude-sondages.md` §6 | Détails de Claude |
 | 2026-12-14 | Sondages, refonte du 1er tour : piste B « une carte par candidat » (Pablo a d'abord choisi A sur la carte, puis B), avec comparaison de 3 candidats au plus, photos et graphique en colonnes de leurs derniers sondages (demande de Pablo) ; graphique commun 3 mois par défaut, points sur demande, liste compacte dépliable ; détails dans `etude-sondages.md` §6 | Décision de Pablo ; détails de Claude |
+| 2026-12-14 | Sondages, comparaison de candidats : moyenne actuelle en % à droite de chaque nom sélectionné, et choix du type de graphique (colonnes par défaut, courbes, points ; `?graphe=`) | Demande de Pablo ; détails de Claude |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** module « Alliances et ralliements », 18 décisions de Pablo appliquées le 14/12/2026 sur la branche `claude/project-thread-i5et8w` (PR #2), en attente de sa relecture puis de la fusion ; page « Sources et crédits » ajoutée pour toute l'app. Après fusion : mettre à jour les copies de référence (décision 17).

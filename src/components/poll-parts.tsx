@@ -801,9 +801,23 @@ export function selectedSubjects(query: SearchQuery, subjects: readonly SubjectS
 /** Couleurs neutres utilisées quand deux candidats comparés ont la même couleur de famille. */
 const NEUTRAL_COLORS = ["var(--ink)", "var(--mute)", "var(--faint)"] as const;
 
+/** Types de graphique de la comparaison de candidats (?graphe=, demande de Pablo du 14/12/2026), colonnes par défaut. */
+export const COMPARISON_CHART_TYPES = [
+  { value: "colonnes", label: "Colonnes" },
+  { value: "courbes", label: "Courbes" },
+  { value: "points", label: "Points" },
+] as const;
+export type ComparisonChartType = (typeof COMPARISON_CHART_TYPES)[number];
+
+export function comparisonChartType(query: SearchQuery): ComparisonChartType {
+  return COMPARISON_CHART_TYPES.find((t) => t.value === query.graphe) ?? COMPARISON_CHART_TYPES[0];
+}
+
 /**
- * Comparaison de 1 à 3 candidats (demande de Pablo du 14/12/2026) : photos, puis leurs scores dans les derniers
- * sondages qui testent au moins l'un d'eux, en colonnes groupées par sondage (moyenne des hypothèses, décision 4A).
+ * Comparaison de 1 à 3 candidats (demande de Pablo du 14/12/2026) : photos et moyenne actuelle, puis, au choix, leurs
+ * scores dans les derniers sondages qui testent au moins l'un d'eux en colonnes groupées par sondage (moyenne des
+ * hypothèses, décision 4A), leurs courbes de moyenne, ou leurs courbes avec chaque sondage en point, sur la période
+ * choisie pour le graphique « Évolution ».
  */
 export function SubjectComparison({
   subjects,
@@ -811,12 +825,20 @@ export function SubjectComparison({
   clearHref,
   electionSlug,
   details,
+  lastTime,
+  period,
+  chartType,
+  hrefForChartType,
 }: {
   subjects: readonly SubjectSeries[];
   tooMany: boolean;
   clearHref: string;
   electionSlug: string;
   details: ReadonlyMap<string, PollDetail>;
+  lastTime: number | null;
+  period: ChartPeriod;
+  chartType: ComparisonChartType;
+  hrefForChartType: (type: ComparisonChartType) => string;
 }) {
   const familyColors = subjects.map((s) => colorOf(s.subject));
   const colors = new Set(familyColors).size === familyColors.length ? familyColors : subjects.map((_, i) => NEUTRAL_COLORS[i]);
@@ -837,12 +859,14 @@ export function SubjectComparison({
       polls.set(p.pollGroup, row);
     }
   }
+  const averages = subjects.map((s) => summaryOf(s, lastTime).average);
+  const windowed = chartWindow(subjects, period, lastTime, chartType.value === "points");
   const rows = [...polls.values()].sort((a, b) => b.time - a.time || a.label.localeCompare(b.label, "fr")).slice(0, POLL_COLUMNS_COUNT).reverse();
   return (
     <section id="compare-subjects" aria-labelledby="compare-subjects-title" className="mb-10 scroll-mt-4 rounded-2xl border border-line p-5">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="compare-subjects-title" className="font-display text-[22px] font-bold">
-          Leurs {rows.length} derniers sondages
+          {chartType.value === "colonnes" ? `Leurs ${rows.length} derniers sondages` : `Leur évolution (${period.label.toLowerCase()})`}
         </h2>
         <Link href={clearHref} className="text-sm text-blue underline">
           Effacer la sélection
@@ -864,17 +888,41 @@ export function SubjectComparison({
             ) : (
               <SubjectName subject={s.subject} electionSlug={electionSlug} />
             )}
+            <span className="font-display text-xl font-bold tabular-nums">
+              {averages[i] ? (
+                `${percentFr.format(averages[i].value)} %`
+              ) : (
+                <span className="text-sm font-normal text-mute">pas de moyenne</span>
+              )}
+            </span>
           </li>
         ))}
       </ul>
-      <PollColumns
-        rows={rows}
-        bars={subjects.map((s, i) => ({ key: s.subject.key, name: s.subject.name, color: colors[i] }))}
-      />
+      <div role="group" aria-label="Type de graphique" className="mb-4 flex flex-wrap gap-2">
+        {COMPARISON_CHART_TYPES.map((t) => (
+          <Pill key={t.value} href={hrefForChartType(t)} active={t.value === chartType.value}>
+            {t.label}
+          </Pill>
+        ))}
+      </div>
+      {chartType.value === "colonnes" ? (
+        <PollColumns
+          rows={rows}
+          bars={subjects.map((s, i) => ({ key: s.subject.key, name: s.subject.name, color: colors[i] }))}
+        />
+      ) : (
+        <PollChart
+          series={toChartSeries(windowed, details).map((s, i) => ({ ...s, color: colors[i] }))}
+          domain={timeDomain(windowed)}
+          height={380}
+          yStep={5}
+        />
+      )}
       <p className="mt-2 text-sm text-mute">
-        Une colonne par candidat et par sondage, du plus ancien au plus récent ; survol : institut, commanditaire, dates.
-        Sondages des {POLL_COLUMNS_COUNT} plus récents qui testent au moins l&apos;un d&apos;eux, quels que soient les
-        instituts cochés plus bas.
+        {chartType.value === "colonnes"
+          ? `Une colonne par candidat et par sondage, du plus ancien au plus récent ; survol : institut, commanditaire, dates. Sondages des ${POLL_COLUMNS_COUNT} plus récents qui testent au moins l'un d'eux.`
+          : `Moyenne glissante sur 30 jours${chartType.value === "points" ? ", et chaque sondage en point ; survol : institut, dates, échantillon" : ""}. Période réglée avec le graphique « Évolution ».`}{" "}
+        Moyenne actuelle à droite de chaque nom ; tous instituts, quels que soient ceux cochés plus bas.
       </p>
     </section>
   );

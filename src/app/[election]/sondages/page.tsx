@@ -21,6 +21,8 @@ import {
   selectedInstitutes,
   SubjectCards,
   SubjectComparison,
+  COMPARISON_CHART_TYPES,
+  comparisonChartType,
   selectedSubjects,
   timeDomain,
   toChartSeries,
@@ -71,6 +73,7 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
   const period = chartPeriod(query);
   const withPoints = query.points === "1";
   const compared = selectedSubjects(query, view.current);
+  const compareChart = comparisonChartType(query);
   // Réglages de la page, gardés d'un lien et d'un formulaire à l'autre
   const settings = {
     periode: period.value === CHART_PERIODS[0].value ? null : period.value,
@@ -79,6 +82,7 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
     institutA: comparison.pair?.[0] ?? null,
     institutB: comparison.pair?.[1] ?? null,
     candidat: compared.keys,
+    graphe: compareChart.value === COMPARISON_CHART_TYPES[0].value ? null : compareChart.value,
   };
   const href = (changes: Record<string, string | readonly string[] | null>, anchor: string) =>
     `${hrefWith(path, { ...settings, institut: institutes, ...changes })}#${anchor}`;
@@ -121,6 +125,12 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
               clearHref={href({ candidat: null }, "cards-title")}
               electionSlug={election.slug}
               details={view.details}
+              lastTime={lastTime}
+              period={period}
+              chartType={compareChart}
+              hrefForChartType={(t) =>
+                href({ graphe: t.value === COMPARISON_CHART_TYPES[0].value ? null : t.value }, "compare-subjects")
+              }
             />
           ) : null}
 

@@ -115,6 +115,7 @@ Ce qui est fait, de haut en bas de la page :
 
 - **Cartes** : une carte par sujet encore testé, de la plus haute à la plus basse moyenne. Chaque carte montre la photo, la moyenne, la variation sur 30 jours, la petite courbe des 6 derniers mois à son échelle propre, le plus bas et le plus haut des sondages des 30 derniers jours, et le nombre d'instituts.
 - **Comparer des candidats** : une case « Comparer » sur chaque carte (`?candidat=`, 3 au maximum, l'excédent est ignoré avec une mention). La sélection donne les photos, puis les scores dans les 12 derniers sondages qui testent au moins l'un d'eux, en colonnes groupées par sondage. Les couleurs sont celles des familles, ou des gris neutres si deux candidats ont la même.
+- **Comparaison, ajout du 14/12 (demande de Pablo)** : la moyenne actuelle en % s'affiche à droite de chaque nom sélectionné (« pas de moyenne » sinon), et trois types de graphique au choix (`?graphe=`) : colonnes (par défaut), courbes (moyennes seules) ou points (moyennes et chaque sondage), sur la période réglée pour « Évolution ».
 - **Évolution** : graphique commun limité à 3 mois par défaut (`?periode=6m|tout`), courbes seules. Les points des sondages n'apparaissent que sur demande (`?points=1`). Le filtre par institut est replié.
 - **Comparer deux instituts** : repliée.
 - **Tous les sondages** : liste compacte, une ligne par sondage avec les 5 premiers sujets en colonnes. « Détail » déplie la fiche complète.
