@@ -1,0 +1,108 @@
+# Étude : module Sondages (14 déc. 2026, sans code)
+
+Étape 1 seulement : étude, aucune ligne de code, aucune migration. Les décisions de Pablo (§8) sont posées une par une ; rien n'est construit avant ses choix.
+
+Rappel des décisions déjà acquises (cahier §2, `etude-veille.md` décision 2A du 14/12/2026) : **tous** les sondages publiés sont affichés, sans sélection d'instituts ; une courbe de moyenne par candidat, chaque sondage en point ; filtre par institut ; comparaison de deux instituts ; pastille « i » sur la méthode ; 1er et 2nd tours strictement séparés ; aucun nouveau sondage publié la veille et le jour de chaque tour ; source = notices de la Commission des sondages, chaque sondage 2027 confirmé par Pablo avant d'entrer en base.
+
+## 1. Règles légales (vérifiées le 14/12/2026)
+
+Texte : loi n° 77-808 du 19 juillet 1977 modifiée (Légifrance, version en vigueur, lue via copie du 02/12/2026 ; https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000522846). Copie de la Commission : https://commission-des-sondages.fr/files/pdf/Loi77.pdf.
+
+| Règle | Contenu | Conséquence pour l'app |
+|---|---|---|
+| Art. 1 | Les **simulations de vote réalisées à partir de sondages** liés au débat électoral sont assimilées à des sondages. | Notre moyenne peut être vue comme une simulation : on lui applique toutes les règles des sondages (mentions, réserve). Statut à faire confirmer par écrit par la Commission (déjà noté au cahier §6). |
+| Art. 2 | Première publication : institut ; commanditaire **et acheteur s'il diffère** ; nombre de personnes interrogées ; dates de terrain ; texte intégral des questions ; mention « tout sondage est affecté de marges d'erreur » ; **marges d'erreur** ; droit de consulter la notice. Les questions et les marges peuvent être sur un site dont l'adresse est donnée. | Chaque sondage affiché porte ces mentions ou un lien direct vers sa notice. |
+| Loi organique n° 2021-335 (présidentielle) | Les marges d'erreur doivent figurer à **toute** publication ou diffusion d'un sondage sur la présidentielle, pas seulement la première (rapport Sénat n° 354, 2020-2021, art. 3 bis : https://www.senat.fr/rap/l20-354/l20-35411.html). Texte exact à relire sur Légifrance au moment du code. | Marge d'erreur visible à côté de chaque score (décision 5). |
+| Art. 3 | Notice déposée à la Commission **avant** publication, consultable par tous dès la publication. | Source fiable : on n'entre un sondage qu'une fois sa notice en ligne. |
+| Art. 11 | La veille et le jour de chaque tour, interdits « par quelque moyen que ce soit » : publication, diffusion **et commentaire** de tout sondage. Présidentielle : à partir du **samedi 0 h** jusqu'à la fermeture du dernier bureau de métropole (20 h). Exception : les données mises en ligne avant peuvent rester en ligne et être commentées **si sont indiqués la date de première publication, le média et l'institut**. | 2027 : du samedi 17 avril 0 h au dimanche 18 avril 20 h, et du samedi 1er mai 0 h au dimanche 2 mai 20 h (heure de Paris). 2022 (test) : 9-10 avril et 23-24 avril 2022. En 2022, le communiqué de la Commission du 3 avril 2022 annonçait la même plage (« vendredi minuit »). |
+| Art. 12 | Amende jusqu'à 75 000 €. Mise au point publique ordonnée par la Commission (art. 9). | Aucune tolérance : contrôles automatiques, pas de saisie libre. |
+
+Remarque : l'ancien texte disait que l'interdiction visait aussi les sondages publiés avant la veille ; il a été remplacé (loi n° 2016-508) par l'exception ci-dessus. Seule la version en vigueur fait foi.
+
+## 2. Source
+
+**2027.** Notices de la Commission des sondages, thème « 2027 - Présidentielle » : https://commission-des-sondages.fr/notices/tag/14/2027-Presidentielle (293 notices au 14/12/2026, une page HTML par notice, `/notices/add/NNNN`). Le thème mélange intentions de vote et autres enquêtes (« Baromètre des personnalités », « Les Occitans et la laïcité ») : seules les **intentions de vote** entrent. Exemple vérifié : notice OpinionWay du 10/12/2026 (https://commission-des-sondages.fr/notices/add/2455) : institut, commanditaire, acheteur, terrain 8-9/12/2026, 944 inscrits sur 1 014, méthode, tableau des marges (± 1,4 à ± 3,2 points), **3 hypothèses de 1er tour avec les scores**. La notice suffit donc comme source unique (pas besoin de l'article du média). Aucun jeu officiel structuré.
+
+Circuit 2027 (déjà décidé, `etude-veille.md`) : la veille lit la liste, ouvre chaque nouvelle notice, extrait mentions et scores, Pablo confirme, un script idempotent enregistre. Construit à la fin du module (étape 9 du §7), démarre à la mise en ligne (décision 6B).
+
+**2022 (test).** Notices 2022 : https://commission-des-sondages.fr/notices/year/2022 (fichiers `/medias/fichiers/add/NNNN`, environ 380 sur l'année, tous thèmes ; les pages par thème 2022 renvoient 0 résultat). Les ressaisir à la main serait long. Jeu citoyen **NSPPolls** : data.gouv.fr (https://www.data.gouv.fr/datasets/intention-de-vote-election-presidentielle/, Licence Ouverte, « d'après les notices de la Commission des sondages ») ; fichier complet : https://raw.githubusercontent.com/nsppolls/nsppolls/master/presidentielle.csv, lu le 14/12/2026 :
+- 8 863 lignes, **409 sondages** du 19/06/2020 au 22/04/2022, 12 instituts ;
+- 1er tour : 558 hypothèses ; 2nd tour : 767 hypothèses (dont des duels avant le 1er tour : Macron/Le Pen, Macron/Pécresse…) ;
+- colonnes : candidat, parti, intentions, erreur_sup, erreur_inf, id, institut, commanditaire, début et fin de terrain, échantillon, population, rolling, media, tour, hypothèse, sous_echantillon ;
+- **pas de lien vers la notice** de chaque sondage, pas d'acheteur ;
+- 35 noms au 1er tour, dont des personnalités jamais candidates ou retirées (Bertrand, Barnier, Montebourg, Taubira, Hollande…) et une ligne « autre » ;
+- 182 sondages « rolling » (vagues quotidiennes qui se chevauchent : OpinionWay, Ifop) ; après la liste officielle (07/03/2022) : 189 sondages dont **64 OpinionWay** contre 11 Elabe ou 7 BVA.
+
+## 3. Modèle de données (existant et changements à prévoir)
+
+Tables déjà là (schéma, migration `init`) : `Poll` (un enregistrement = **une hypothèse** d'un sondage : institut, commanditaire, acheteur, terrain, échantillon, `marginOfError`, tour, `hypothesis`, `noticeUrl`, `sourceUrl`, `publishedAt` ; unicité élection + institut + terrain + tour + hypothèse) et `PollScore` (score d'un candidat, `candidateId` obligatoire). `DebatePollResult` (sondages flash après débat) relève du module Face-à-Face, hors périmètre.
+
+Changements, selon les décisions :
+1. **Personnalités testées non candidates** (décision 2) : `PollScore.candidateId` devient facultatif, ajout de `personName`, CHECK « exactement un des deux », comme `AllianceActor` (décision 5 Alliances du 14/12/2026).
+2. **Marge d'erreur** (décision 5) : `marginOfError` (une seule valeur) ne suffit pas, la notice donne une fourchette selon le score.
+3. **Regrouper les hypothèses d'un même sondage** : clé commune `pollGroup` (texte, par exemple le numéro de notice) pour compter « un sondage » et non « une hypothèse » dans la moyenne et dans les compteurs. Champ simple sur `Poll`, pas de nouvelle table.
+4. **Média** : l'art. 11 exige le média de première publication ; `sponsor` (commanditaire) le donne dans la plupart des cas. Ajout d'un champ seulement si la confirmation montre des écarts.
+5. **Moyenne** : calculée à la lecture côté serveur à partir des sondages (pas de table). Si le calcul devient lent, une table de cache serait une décision à part.
+
+Aucune nouvelle table. Toute migration : `npx prisma generate` dans la même ligne de commande que le script suivant.
+
+## 4. Affichage proposé
+
+Page `/[election]/sondages`, deux onglets séparés « 1er tour » et « 2nd tour » (jamais mélangés, jamais sur le même graphique).
+
+- **En-tête** : nombre de sondages et d'instituts, date du dernier sondage, pastille « i » sur la méthode de la moyenne (texte unique dans `src/lib`, comme `ALLIANCE_METHOD_RULE`, `kind="method"`), pastille « i » règle officielle sur les mentions et sur la réserve (lien Légifrance).
+- **Graphique 1er tour** : une courbe de moyenne par candidat, chaque sondage en point (même couleur, plus pâle), axe du temps, nom du candidat au bout de sa courbe (pas de légende à décoder). Survol ou toucher d'un point : institut, commanditaire, dates, échantillon, score, marge, lien notice. Ordre de la liste des candidats : par moyenne décroissante, égalités par ordre alphabétique (ordre factuel, pas de choix éditorial).
+- **Filtre par institut** (cases, tous cochés par défaut) et **comparaison de deux instituts** : pour un candidat choisi, deux séries de points côte à côte, sans moyenne générale.
+- **Hypothèses** : chaque hypothèse reste visible dans la fiche du sondage (« avec Philippe », « sans Attal »…), libellé tel que la notice l'écrit.
+- **2nd tour** : un graphique par duel testé (liste des duels triée par nombre de sondages), deux courbes qui se complètent ; après le 1er tour, seul le duel réel reste en tête.
+- **Liste de tous les sondages** (sous le graphique) : un bloc par sondage avec les mentions de l'art. 2 et ses scores, du plus récent au plus ancien. Rien n'est masqué ou trié selon un parti.
+- Paywall : aperçu public (compteurs, date de mise à jour, 2 premières lignes), données complètes filtrées côté serveur (règle CLAUDE.md §4).
+- Graphique : Recharts, dans la stack imposée (CLAUDE.md §3) mais pas encore installé : installation annoncée dans la consigne de l'étape 5.
+- Moyenne affichée seulement si au moins 3 instituts différents dans la fenêtre ; sinon « Pas assez de sondages pour une moyenne » (points seuls). Seuil proposé, à confirmer avec la décision 3.
+
+## 5. Neutralité : risques repérés
+
+| Risque | Exemple | Parade |
+|---|---|---|
+| Un institut très fréquent pèse plus que les autres | 64 vagues OpinionWay contre 11 Elabe après le 07/03/2022 | Décision 3 |
+| Un sondage à nombreuses hypothèses pèse plus | 3 hypothèses dans la notice OpinionWay du 10/12/2026 | Décision 4 |
+| Retirer des personnalités testées efface une partie de l'opinion | Bertrand, Montebourg en 2021 ; Philippe, Attal en 2026 | Décision 2 |
+| Couleurs qui suggèrent un camp | Deux candidats de la même famille, même couleur | Décision 6 |
+| Sélection ou mise en avant | « Sondage du jour » choisi par nous | Aucune mise en avant : ordre chronologique et ordre des moyennes seulement |
+| Commentaire pendant la réserve | Titre généré (`Headline`) sur un sondage la veille du vote | Réserve : aucun titre, aucune alerte sur les sondages pendant la plage (décision 7) |
+
+## 6. Reprise 2022 pour tester (selon la décision 1)
+
+Import idempotent par script, comme les parrainages : correspondance des 12 candidats 2022 par nom, les autres noms en personnalités (décision 2) ; contrôles avant écriture : somme des scores de chaque hypothèse entre 98 et 102 %, aucune date de terrain après la publication, aucun doublon sur la clé d'unicité, chaque institut et commanditaire non vide ; contrôle sur échantillon : 20 sondages tirés au hasard comparés à leur notice 2022 (scores, dates, échantillon), écarts listés dans le rapport ; arrêt si un écart.
+
+## 7. Plan en étapes
+
+1. Étude (ce document) et décisions de Pablo.
+2. Migration (décisions 2, 5, regroupement des hypothèses).
+3. Import 2022 et contrôles.
+4. Calcul de la moyenne (`src/lib`), avec vérification à la main sur 3 dates et 3 candidats.
+5. Écran 1er tour (graphique, liste des sondages, pastilles).
+6. Écran 2nd tour (duels).
+7. Filtre et comparaison d'instituts.
+8. Réserve légale (décision 7) et test des plages 2022 et 2027.
+9. Branchement 2027 : lecture des notices par la veille, confirmation par Pablo, script d'enregistrement.
+
+## 8. Décisions à prendre (posées une par une)
+
+1. **Source des sondages 2022 pour tester** — A : NSPPolls complet (409 sondages, Licence Ouverte) + contrôle de 20 sondages contre les notices ; B : NSPPolls après la liste officielle seulement (189 sondages) ; C : ressaisie à la main depuis les notices. Reco A.
+2. **Personnalités testées qui ne sont pas candidates** — A : un nom en texte, comme dans Alliances ; B : les créer comme candidats avec un statut « testé » ; C : ne garder que les candidats. Reco A.
+3. **Calcul de la moyenne sur 30 jours** — A : un institut = une voix (son dernier sondage dans la fenêtre) ; B : tous les sondages comptent pareil ; C : pondération par taille d'échantillon et ancienneté. Reco A.
+4. **Plusieurs hypothèses dans un sondage** — A : un seul point par candidat et par sondage (moyenne de ses hypothèses) ; B : chaque hypothèse compte comme un sondage ; C : pas de courbe avant la liste officielle des candidats. Reco A.
+5. **Marge d'erreur** — A : fourchette de la notice (minimum et maximum) ; B : marge de chaque score calculée avec la formule utilisée par les notices ; C : les deux. Reco B : même calcul que les notices (niveau de confiance 95 %), possible pour 2022 comme pour 2027, comparé à la notice à chaque confirmation ; le champ `marginOfError` devient inutile.
+6. **Couleurs des courbes** — A : couleur de famille (comme Parrainages) + nom au bout de la courbe ; B : toutes grises, couleur seulement pour le candidat choisi ; C : palette neutre sans lien politique. Reco A : même code couleur que le reste de l'app (classement indicatif déjà validé), le nom au bout de la courbe distingue deux candidats de la même famille.
+7. **Réserve légale (samedi 0 h → dimanche 20 h)** — A : page visible mais figée automatiquement selon les dates, avec la date de dernière mise à jour et la mention de la loi ; B : module masqué pendant la plage ; C : interrupteur manuel (`ELECTORAL_RESERVE_MODE`). Reco A, plus une demande écrite à la Commission sur le statut de la moyenne.
+
+## Sources consultées le 14/12/2026
+
+- Loi n° 77-808, version en vigueur : https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000522846
+- Commentaire des règles 2022 (art. 2, 3, 11, 12 ; communiqué du 3 avril 2022) : https://www.actu-juridique.fr/ntic-medias-presse/election-presidentielle-gare-au-respect-des-regles-en-matiere-de-sondages/
+- Marges d'erreur à la présidentielle (loi organique n° 2021-335) : https://www.senat.fr/rap/l20-354/l20-35411.html
+- Notices 2027 : https://commission-des-sondages.fr/notices/tag/14/2027-Presidentielle ; exemple : https://commission-des-sondages.fr/notices/add/2455
+- Notices 2022 : https://commission-des-sondages.fr/notices/year/2022
+- NSPPolls : https://www.data.gouv.fr/datasets/intention-de-vote-election-presidentielle/ et https://raw.githubusercontent.com/nsppolls/nsppolls/master/presidentielle.csv
+- Exemple d'agrégateur 2027 (méthode, hypothèses) : https://about.contexte.com/qui-sommes-nous/notre-actualite/comment-nous-avons-bati-notre-agregateur-de-sondages-de-la-presidentielle-2027
