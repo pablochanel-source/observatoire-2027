@@ -229,12 +229,16 @@ model Poll {
   /// des sondages (2027) ou identifiant du jeu NSPPolls (reprise 2022)
   pollGroup           String
   institute           String
-  sponsor             String
+  /// Commanditaire tel que publié ; vide si la source n'en donne pas (« Non communiqué » à l'écran)
+  sponsor             String?
   buyer               String?
   fieldworkStart      DateTime  @db.Date
   fieldworkEnd        DateTime  @db.Date
-  /// Nombre total de personnes interrogées, tel que publié
+  /// Nombre de personnes de la population décrite par samplePopulation, tel que publié
   sampleSize          Int
+  /// Population à laquelle se rapporte sampleSize, telle que publiée (ex. « Inscrits sur les listes électorales »,
+  /// « Certains d'aller voter ») ; vide si la source ne la précise pas
+  samplePopulation    String?
   /// Base des intentions de vote telle que publiée (ex. personnes certaines d'aller voter et exprimant une intention),
   /// éventuellement pondérée donc décimale ; sert au calcul de la marge d'erreur de chaque score (décision 5B du 14/12/2026).
   /// Vide si non communiquée : marge « Non communiqué »
