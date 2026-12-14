@@ -206,6 +206,7 @@
 | 2026-12-14 | Module Sondages choisi comme module suivant (option A). Étape 1 : étude sans code `cahier-des-charges/etude-sondages.md` (règles légales vérifiées, source, reprise 2022 via NSPPolls, modèle, affichage, plan en 9 étapes) ; 7 décisions à poser une par une à Pablo | Choix de Pablo ; étude de Claude |
 | 2026-12-14 | Sondages, décision 1 (option A) : reprise 2022 = jeu NSPPolls complet (409 sondages, Licence Ouverte), 20 sondages tirés au hasard comparés à leur notice, arrêt au moindre écart | Décision de Pablo |
 | 2026-12-14 | Sondages, décision 2 (option A) : personnalité testée non candidate = nom en texte (`PollScore.personName`, `candidateId` facultatif, exactement un des deux), comme `AllianceActor` ; scores conservés et affichés à part des candidats | Décision de Pablo |
+| 2026-12-14 | Sondages, décision 3 (option A) : moyenne sur 30 jours, un institut = une voix (seul le dernier sondage de chaque institut dans la fenêtre compte) ; tous les sondages restent affichés en points | Décision de Pablo |
 
 ## 2. Où on en est exactement
 - **Tâche en cours :** module « Alliances et ralliements », 18 décisions de Pablo appliquées le 14/12/2026 sur la branche `claude/project-thread-i5et8w` (PR #2), en attente de sa relecture puis de la fusion ; page « Sources et crédits » ajoutée pour toute l'app. Après fusion : mettre à jour les copies de référence (décision 17).
