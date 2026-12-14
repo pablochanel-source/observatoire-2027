@@ -30,7 +30,7 @@ Thème (décision du 11/12/2026) : bouton dans l'en-tête de toutes les pages (i
 
 **Priorité 1**
 - Tableau de bord (compteurs, dernière mise à jour).
-- Sondages : moyenne glissante 30 j, filtres institut/hypothèse, 1er et 2nd tours strictement séparés. Neutralité (décision du 14/12/2026) : **tous** les sondages publiés sont affichés (aucune sélection d'instituts) ; une courbe de moyenne par candidat, chaque sondage en point ; filtre par institut ; comparaison de deux instituts ; pastille « i » expliquant la méthode de la moyenne ; aucun nouveau sondage publié la veille et le jour de chaque tour (`ELECTORAL_RESERVE_MODE`, §6). Source : notices de la Commission des sondages, chaque sondage confirmé par Pablo avant d'entrer en base (`etude-veille.md`).
+- Sondages : moyenne glissante 30 j, filtres institut/hypothèse, 1er et 2nd tours strictement séparés. Neutralité (décision du 14/12/2026) : **tous** les sondages publiés sont affichés (aucune sélection d'instituts) ; une courbe de moyenne par candidat, chaque sondage en point ; filtre par institut ; comparaison de deux instituts ; pastille « i » expliquant la méthode de la moyenne ; aucun nouveau sondage publié la veille et le jour de chaque tour (`ELECTORAL_RESERVE_MODE`, §6). Source : notices de la Commission des sondages, chaque sondage confirmé par Pablo avant d'entrer en base (`etude-veille.md`). Méthode (décisions du 14/12/2026, `etude-sondages.md` §8) : test sur les 409 sondages 2022 de NSPPolls ; personnalité testée non candidate = nom en texte ; moyenne sur 30 jours, un institut = une voix ; un point par candidat et par sondage (moyenne de ses hypothèses) ; marge d'erreur calculée pour chaque score ; couleur de famille + nom au bout de la courbe.
 - Parrainages : compteur national, carte par département, double jauge (500 signatures, 30 départements, plafond 50 retenues par département).
 - Recherche par commune : maire, nuance politique (RNE), parrainage 2027 et historique 2017/2022.
 - Agenda TV/radio/meetings : statuts Annoncé / Confirmé ; un passage diffusé n'a plus de statut, seulement un lien replay.
@@ -116,7 +116,7 @@ Règles : liens externes uniquement, ouverts dans un nouvel onglet, jamais de fo
 ## 6. Conformité
 
 - **Mentions des sondages** : institut, commanditaire **et acheteur s'il diffère**, dates de terrain, échantillon, **marge d'erreur**, rappel que la notice est consultable auprès de la Commission des sondages (lien). Amende jusqu'à 75 000 €.
-- **Réserve électorale** : `ELECTORAL_RESERVE_MODE` gèle publication et mise à jour des sondages les 17–18 avril et 1er–2 mai 2027. Statut juridique de notre propre moyenne à faire confirmer par la Commission des sondages.
+- **Réserve électorale** (loi n° 77-808, art. 11) : gel automatique selon les dates de l'élection, du samedi 0 h au dimanche 20 h (2027 : 17–18 avril et 1er–2 mai) ; page visible mais figée (décision 7A du 14/12/2026, `etude-sondages.md`). Statut juridique de notre propre moyenne à faire confirmer par la Commission des sondages.
 - **Zéro donnée inventée** : valeur absente de la source → `null`, affichée « Non communiqué ».
 - **Open data** : Licence Ouverte 2.0, citer la source. Ne pas dépendre du jeu « Repère 2027 » (plus mis à jour depuis le 25/10/2026).
 - ~~**Google News RSS** : usage commercial non garanti, risque pour le module agenda.~~ Retiré le 14/12/2026 : seules les sources d'actualité validées sont suivies (§7).
