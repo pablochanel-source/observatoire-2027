@@ -66,3 +66,12 @@ export function activeReserve(
   const time = now.getTime();
   return reserveWindows(election).find((w) => time >= w.start.getTime() && time < w.end.getTime()) ?? null;
 }
+
+/** Le 1er tour est voté (dimanche 20 h, heure de Paris, passé) ; false si la date n'est pas connue au jour près. */
+export function firstRoundClosed(
+  election: { round1Date: Date; round2Date: Date | null; datePrecision: DatePrecision },
+  now: Date,
+): boolean {
+  const first = reserveWindows(election).find((w) => w.round === 1);
+  return first !== undefined && now.getTime() >= first.end.getTime();
+}

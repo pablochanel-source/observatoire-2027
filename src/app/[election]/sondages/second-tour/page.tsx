@@ -22,7 +22,7 @@ import {
 } from "@/components/poll-parts";
 import { PollRound } from "@/generated/prisma/client";
 import { electionName, getElectionBySlug } from "@/lib/election";
-import { activeReserve } from "@/lib/electoral-reserve";
+import { activeReserve, firstRoundClosed } from "@/lib/electoral-reserve";
 import { POLITICAL_FAMILY_NOTICE } from "@/lib/political-families";
 import { getLatestOtherElectionWithPolls, getPollCards, getSecondRoundView } from "@/lib/polls";
 
@@ -55,17 +55,31 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
   const view = await getSecondRoundView(election.id, publishedBefore);
   const path = `/${election.slug}/sondages/second-tour`;
   const institutes = selectedInstitutes(query, view.institutes);
-  const duel = view.duels.find((d) => d.key === query.duel) ?? view.duels[0] ?? null;
+  // Après le 1er tour (décision de Pablo du 15/12/2026, option A) : le vrai duel est le seul dont un sondage a fini son
+  // terrain après le jour du vote ; il passe seul en tête, les duels testés avant restent consultables dans une section repliée.
+  // Sans duel unique de ce type (soir du vote, anomalie), tous les duels restent affichés comme avant le 1er tour.
+  const afterVote = firstRoundClosed(election, new Date())
+    ? view.duels.filter((d) =>
+        d.subjects[0].points.some((p) => p.fieldworkEnd.getTime() > election.round1Date.getTime()),
+      )
+    : [];
+  const finalDuel = afterVote.length === 1 ? afterVote[0] : null;
+  const mainDuels = finalDuel === null ? view.duels : [finalDuel];
+  const earlierDuels = finalDuel === null ? [] : view.duels.filter((d) => d !== finalDuel);
+  const defaultDuel = mainDuels[0] ?? null;
+  const duel = view.duels.find((d) => d.key === query.duel) ?? defaultDuel;
   const period = chartPeriod(query);
   const chartType = comparisonChartType(query);
   // Réglages de la page, gardés d'un lien et d'un formulaire à l'autre
   const settings = {
-    duel: duel !== null && duel !== view.duels[0] ? duel.key : null,
+    duel: duel !== null && duel !== defaultDuel ? duel.key : null,
     periode: period.value === CHART_PERIODS[0].value ? null : period.value,
     graphe: chartType.value === COMPARISON_CHART_TYPES[0].value ? null : chartType.value,
   };
   const href = (changes: Record<string, string | readonly string[] | null>, anchor: string) =>
     `${hrefWith(path, { ...settings, institut: institutes, ...changes })}#${anchor}`;
+  const selectDuel = (key: string) =>
+    href({ duel: defaultDuel !== null && key === defaultDuel.key ? null : key, hpage: null }, "compare-subjects");
   const { cards, page, totalPages } = await getPollCards(
     election.id,
     PollRound.TOUR_2,
@@ -106,10 +120,32 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
           </p>
 
           <DuelCards
-            duels={view.duels}
+            duels={mainDuels}
+            title={finalDuel === null ? "Duels testés" : "Le duel du 2nd tour"}
+            intro={
+              finalDuel === null
+                ? "Du plus testé au moins testé ; chaque duel est calculé sur ses seuls sondages. Avant le 1er tour, les instituts testent plusieurs duels possibles. Cliquez sur un duel pour voir ses sondages et son évolution."
+                : "Les deux candidats qualifiés au 1er tour ; la courbe reprend aussi les sondages de ce duel publiés avant le 1er tour."
+            }
             selectedKey={duel.key}
-            selectHref={(key) => href({ duel: key === view.duels[0].key ? null : key, hpage: null }, "compare-subjects")}
+            selectHref={selectDuel}
           />
+          {earlierDuels.length > 0 ? (
+            <details className="-mt-6 mb-10" open={earlierDuels.includes(duel)}>
+              <summary className="cursor-pointer text-sm font-semibold">
+                Duels testés avant le 1er tour ({earlierDuels.length})
+              </summary>
+              <div className="mt-4">
+                <DuelCards
+                  duels={earlierDuels}
+                  title={null}
+                  intro="Duels hypothétiques publiés pendant la campagne du 1er tour, du plus testé au moins testé."
+                  selectedKey={duel.key}
+                  selectHref={selectDuel}
+                />
+              </div>
+            </details>
+          ) : null}
 
           <details className="mb-4" open={institutes !== null}>
             <summary className="cursor-pointer text-sm font-semibold">
