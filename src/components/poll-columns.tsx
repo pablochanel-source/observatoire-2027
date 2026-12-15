@@ -1,7 +1,7 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { percentAxis } from "@/components/poll-chart";
+import { percentAxis } from "@/lib/percent-axis";
 
 export type PollColumnsRow = {
   key: string;
