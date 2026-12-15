@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
   // Graphiques en image de l'export Excel des sondages (décision de Pablo du 15/12/2026) : @resvg/resvg-js charge un
   // module natif propre à chaque système, à laisser hors du bundle ; ses polices sont lues sur le disque, à embarquer.
   serverExternalPackages: ["@resvg/resvg-js"],
-  outputFileTracingIncludes: { "/api/sondages/export": ["./src/app/fonts/inter-latin-*.ttf"] },
+  outputFileTracingIncludes: { "/api/sondages/export": ["./src/app/fonts/*.ttf"] },
 };
 
 export default nextConfig;
