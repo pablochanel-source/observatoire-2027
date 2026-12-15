@@ -11,6 +11,7 @@ import { familyColor } from "@/lib/political-families";
 import {
   POLL_LAW_RULE,
   POLL_METHOD_RULE,
+  type DuelSeries,
   type PollCard,
   type PollDetail,
   type PollSubject,
@@ -103,15 +104,6 @@ export function SubjectName({ subject, electionSlug }: { subject: PollSubject; e
       )}
     </span>
   );
-}
-
-/** Moyenne au dernier jour, ou mention qu'il n'y en a pas (seuil de 3 instituts). */
-export function LatestAverage({ series, lastTime }: { series: SubjectSeries; lastTime: number | null }) {
-  const avg = series.average.at(-1);
-  if (avg === undefined || avg.date.getTime() !== lastTime) {
-    return <span className="text-mute">pas de moyenne (moins de 3 instituts)</span>;
-  }
-  return <>{`${percentFr.format(avg.value)} % (${avg.institutes} instituts)`}</>;
 }
 
 /** Titre, pastilles « i », icône source et onglets des deux tours (jamais mélangés). */
@@ -229,43 +221,6 @@ function Pagination({
         </Link>
       ) : null}
     </nav>
-  );
-}
-
-/** « Tous les sondages » du tour, du plus récent au plus ancien, paginés (?page=). */
-export function PollList({
-  cards,
-  page,
-  totalPages,
-  hrefForPage,
-  electionSlug,
-  showPublication,
-}: {
-  cards: PollCard[];
-  page: number;
-  totalPages: number;
-  /** Adresse d'une page de la liste, filtres conservés */
-  hrefForPage: (page: number) => string;
-  electionSlug: string;
-  /** Réserve électorale en cours : date de première publication affichée sur chaque sondage */
-  showPublication: boolean;
-}) {
-  return (
-    <section aria-labelledby="list-title">
-      <h2 id="list-title" className="mb-1 font-display text-[22px] font-bold">
-        Tous les sondages
-      </h2>
-      <p className="mb-4 text-sm text-mute">
-        Du plus récent au plus ancien. Tout sondage est affecté de marges d&apos;erreur (± points, à 95 %). La notice de
-        chaque sondage est consultable auprès de la Commission des sondages.
-      </p>
-      <ol className="space-y-3">
-        {cards.map((card) => (
-          <PollCardView key={card.pollGroup} card={card} electionSlug={electionSlug} showPublication={showPublication} />
-        ))}
-      </ol>
-      <Pagination page={page} totalPages={totalPages} hrefForPage={hrefForPage} />
-    </section>
   );
 }
 
@@ -543,21 +498,34 @@ export function changeLabel(change: number | null): string {
   return `${sign}${percentFr.format(value)} pt${value >= 2 ? "s" : ""}`;
 }
 
-/** Petite courbe de la moyenne, à l'échelle propre du sujet (du plus bas au plus haut de la période, plus une marge). */
-function Sparkline({ series, color, from }: { series: SubjectSeries; color: string; from: number }) {
-  const values = series.average.filter((a) => a.date.getTime() >= from);
-  if (values.length < 2) return <div className="h-[72px]" />;
-  const low = Math.min(...values.map((a) => a.value));
-  const high = Math.max(...values.map((a) => a.value));
+/**
+ * Petite courbe de la moyenne d'un ou plusieurs sujets (duel du 2nd tour), sur une échelle commune propre à la carte
+ * (du plus bas au plus haut de la période, plus une marge) et un axe du temps réel.
+ */
+function Sparkline({ lines, from }: { lines: { series: SubjectSeries; color: string }[]; from: number }) {
+  const kept = lines.map((l) => ({ color: l.color, values: l.series.average.filter((a) => a.date.getTime() >= from) }));
+  const all = kept.flatMap((l) => l.values);
+  if (all.length < 2) return <div className="h-[72px]" />;
+  const low = Math.min(...all.map((a) => a.value));
+  const high = Math.max(...all.map((a) => a.value));
+  const start = Math.min(...all.map((a) => a.date.getTime()));
+  const end = Math.max(...all.map((a) => a.date.getTime()));
   const pad = Math.max((high - low) * 0.15, 0.5);
   const bottom = low - pad;
   const span = high + pad - bottom;
-  const points = values
-    .map((a, i) => `${((i * 252) / (values.length - 1)).toFixed(1)},${(90 - ((a.value - bottom) * 90) / span).toFixed(1)}`)
-    .join(" ");
+  const x = (time: number) => (end === start ? 0 : ((time - start) * 252) / (end - start));
   return (
     <svg viewBox="0 0 252 90" preserveAspectRatio="none" aria-hidden="true" className="h-[72px] w-full">
-      <polyline points={points} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      {kept.map((l, i) => (
+        <polyline
+          key={i}
+          points={l.values.map((a) => `${x(a.date.getTime()).toFixed(1)},${(90 - ((a.value - bottom) * 90) / span).toFixed(1)}`).join(" ")}
+          fill="none"
+          stroke={l.color}
+          strokeWidth={2}
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
     </svg>
   );
 }
@@ -649,7 +617,7 @@ export function SubjectCards({
                   {summary.average ? `${changeLabel(summary.change30)} / 30 j` : "pas de moyenne (moins de 3 instituts)"}
                 </span>
               </div>
-              <Sparkline series={s} color={colorOf(s.subject)} from={from} />
+              <Sparkline lines={[{ series: s, color: colorOf(s.subject) }]} from={from} />
               <label className="mt-1 inline-flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -732,6 +700,7 @@ export function PollTable({
   showPublication,
   titleId = "list-title",
   title = "Tous les sondages",
+  duels = false,
 }: {
   cards: PollCard[];
   columns: readonly PollSubject[];
@@ -742,12 +711,36 @@ export function PollTable({
   showPublication: boolean;
   titleId?: string;
   title?: string;
+  /**
+   * 2nd tour : une hypothèse = un duel. Les colonnes ne lisent que les hypothèses qui opposent exactement les sujets
+   * des colonnes, et la colonne « Résultats » donne chaque duel du sondage.
+   */
+  duels?: boolean;
 }) {
+  const columnKeys = new Set(columns.map((c) => c.key));
+  const counted = (h: PollCard["hypotheses"][number]) =>
+    !duels || (h.scores.length === columnKeys.size && h.scores.every((sc) => columnKeys.has(sc.subject.key)));
   const valueOf = (card: PollCard, key: string) => {
-    const values = card.hypotheses.flatMap((h) => h.scores.filter((s) => s.subject.key === key).map((s) => s.value));
+    const values = card.hypotheses
+      .filter(counted)
+      .flatMap((h) => h.scores.filter((s) => s.subject.key === key).map((s) => s.value));
     return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
   };
   const shortName = (subject: PollSubject) => subject.name.split(" ").slice(1).join(" ") || subject.name;
+  // Sujets d'un sondage avec leur score (moyenne des hypothèses qui les testent), du plus haut au plus bas
+  const resultsOf = (card: PollCard) => {
+    const bySubject = new Map<string, { subject: PollSubject; values: number[] }>();
+    for (const score of card.hypotheses.flatMap((h) => h.scores)) {
+      const entry = bySubject.get(score.subject.key) ?? { subject: score.subject, values: [] };
+      entry.values.push(score.value);
+      bySubject.set(score.subject.key, entry);
+    }
+    return [...bySubject.values()]
+      .map((e) => ({ subject: e.subject, value: e.values.reduce((a, b) => a + b, 0) / e.values.length }))
+      .sort((a, b) => b.value - a.value);
+  };
+  const grid =
+    columns.length === 0 ? "180px 190px 1fr 64px" : `180px 190px repeat(${columns.length}, minmax(72px, 1fr)) 64px`;
   return (
     <section aria-labelledby={titleId}>
       <h2 id={titleId} className="mb-1 scroll-mt-4 font-display text-[22px] font-bold">
@@ -760,13 +753,15 @@ export function PollTable({
       </p>
       <div className="overflow-x-auto">
         <div className="text-sm" style={{ minWidth: Math.max(760, 440 + columns.length * 84) }}>
+          {/* Sans colonnes (tous les sondages du 2nd tour) : une colonne « Résultats » avec les sujets de chaque sondage */}
           <div
             aria-hidden="true"
             className="grid gap-3 border-b border-line py-2 text-xs text-mute"
-            style={{ gridTemplateColumns: `180px 190px repeat(${columns.length}, minmax(72px, 1fr)) 64px` }}
+            style={{ gridTemplateColumns: grid }}
           >
             <span>Institut</span>
             <span>Terrain</span>
+            {columns.length === 0 ? <span>Résultats (%)</span> : null}
             {columns.map((c) => (
               <span key={c.key} className="text-right">
                 {shortName(c)}
@@ -778,10 +773,26 @@ export function PollTable({
             <details key={card.pollGroup} className="group border-b border-soft">
               <summary
                 className="grid cursor-pointer list-none items-baseline gap-3 py-2 [&::-webkit-details-marker]:hidden"
-                style={{ gridTemplateColumns: `180px 190px repeat(${columns.length}, minmax(72px, 1fr)) 64px` }}
+                style={{ gridTemplateColumns: grid }}
               >
                 <span className="font-semibold">{card.institute}</span>
                 <span className="text-mute">{fieldworkLabel(card.fieldworkStart, card.fieldworkEnd)}</span>
+                {columns.length === 0 ? (
+                  <span className="tabular-nums">
+                    {duels
+                      ? card.hypotheses
+                          .map((h) =>
+                            [...h.scores]
+                              .sort((a, b) => b.value - a.value)
+                              .map((sc) => `${sc.subject.name} ${percentFr.format(sc.value)}`)
+                              .join(" – "),
+                          )
+                          .join(" ; ")
+                      : resultsOf(card)
+                          .map((r) => `${r.subject.name} ${percentFr.format(r.value)}`)
+                          .join(" · ")}
+                  </span>
+                ) : null}
                 {columns.map((c) => {
                   const value = valueOf(card, c.key);
                   return (
@@ -847,9 +858,12 @@ export function SubjectComparison({
   chartType,
   hrefForChartType,
   children,
+  title,
+  periodHref,
 }: {
   subjects: readonly SubjectSeries[];
-  clearHref: string;
+  /** Lien « Effacer la sélection » ; null : pas de lien (duel du 2nd tour) */
+  clearHref: string | null;
   electionSlug: string;
   details: ReadonlyMap<string, PollDetail>;
   lastTime: number | null;
@@ -858,6 +872,10 @@ export function SubjectComparison({
   hrefForChartType: (type: ComparisonChartType) => string;
   /** Historique des sondages des sujets comparés, affiché sous le graphique */
   children?: React.ReactNode;
+  /** Début du titre (« Emmanuel MACRON – Marine LE PEN ») ; sinon « Leurs… » */
+  title?: string;
+  /** Pastilles de période propres à la section (2nd tour) ; sinon la période est celle du graphique « Évolution » */
+  periodHref?: (period: ChartPeriod) => string;
 }) {
   const familyColors = subjects.map((s) => colorOf(s.subject));
   const colors =
@@ -889,13 +907,17 @@ export function SubjectComparison({
     <section id="compare-subjects" aria-labelledby="compare-subjects-title" className="mb-10 scroll-mt-4 rounded-2xl border border-line p-5">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="compare-subjects-title" className="font-display text-[22px] font-bold">
-          {chartType.value === "colonnes"
-            ? `${subjects.length === 1 ? "Ses" : "Leurs"} ${rows.length} derniers sondages`
-            : `${subjects.length === 1 ? "Son" : "Leur"} évolution (${period.label.toLowerCase()})`}
+          {title !== undefined
+            ? `${title} : ${chartType.value === "colonnes" ? `${rows.length} derniers sondages` : `évolution (${period.label.toLowerCase()})`}`
+            : chartType.value === "colonnes"
+              ? `${subjects.length === 1 ? "Ses" : "Leurs"} ${rows.length} derniers sondages`
+              : `${subjects.length === 1 ? "Son" : "Leur"} évolution (${period.label.toLowerCase()})`}
         </h2>
-        <Link href={clearHref} className="text-sm text-blue underline">
-          Effacer la sélection
-        </Link>
+        {clearHref !== null ? (
+          <Link href={clearHref} className="text-sm text-blue underline">
+            Effacer la sélection
+          </Link>
+        ) : null}
       </div>
       <ul className="mb-4 flex flex-wrap gap-6">
         {subjects.map((s, i) => (
@@ -926,6 +948,16 @@ export function SubjectComparison({
             {t.label}
           </Pill>
         ))}
+        {periodHref && chartType.value !== "colonnes" ? (
+          <>
+            <span className="mx-2 h-6 w-px self-center bg-line" aria-hidden="true" />
+            {CHART_PERIODS.map((p) => (
+              <Pill key={p.value} href={periodHref(p)} active={p.value === period.value}>
+                {p.label}
+              </Pill>
+            ))}
+          </>
+        ) : null}
       </div>
       {chartType.value === "colonnes" ? (
         <PollColumns
@@ -943,8 +975,9 @@ export function SubjectComparison({
       <p className="mt-2 text-sm text-mute">
         {chartType.value === "colonnes"
           ? `Une colonne par candidat et par sondage, du plus ancien au plus récent ; survol : institut, commanditaire, dates. Sondages des ${columnsCount} plus récents qui testent au moins l'un d'eux.`
-          : `Moyenne glissante sur 30 jours${chartType.value === "points" ? ", et chaque sondage en point ; survol : institut, dates, échantillon" : ""}. Période réglée avec le graphique « Évolution ».`}{" "}
-        Moyenne actuelle à droite de chaque nom ; tous instituts, quels que soient ceux cochés plus bas.
+          : `Moyenne glissante sur 30 jours${chartType.value === "points" ? ", et chaque sondage en point ; survol : institut, dates, échantillon" : ""}${periodHref ? "" : ". Période réglée avec le graphique « Évolution »"}.`}{" "}
+        {title !== undefined ? "Dernière moyenne" : "Moyenne actuelle"} à droite de chaque nom ; tous instituts, quels que soient
+        ceux cochés plus bas.
       </p>
       {children ? <div className="mt-8">{children}</div> : null}
     </section>
@@ -952,3 +985,96 @@ export function SubjectComparison({
 }
 
 const shortDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short" });
+
+/** Fin de terrain du dernier sondage d'un duel (millisecondes UTC). */
+export function duelLastTime(duel: DuelSeries): number {
+  return Math.max(...duel.subjects.flatMap((s) => s.points.map((p) => p.fieldworkEnd.getTime())));
+}
+
+/**
+ * Cartes des duels du 2nd tour (même présentation que le 1er tour, demande de Pablo du 15/12/2026), du plus testé au
+ * moins testé : dernière moyenne de chaque candidat du duel, variation sur 30 jours, petite courbe commune des 6 derniers
+ * mois de test ; un duel sans moyenne (moins de 3 instituts) montre son dernier sondage. Un clic ouvre le duel.
+ */
+export function DuelCards({
+  duels,
+  selectedKey,
+  selectHref,
+}: {
+  duels: readonly DuelSeries[];
+  selectedKey: string | null;
+  selectHref: (key: string) => string;
+}) {
+  return (
+    <section aria-labelledby="duels-title" className="mb-10">
+      <h2 id="duels-title" className="mb-1 font-display text-[22px] font-bold">
+        Duels testés
+      </h2>
+      <p className="mb-4 text-sm text-mute">
+        Du plus testé au moins testé ; chaque duel est calculé sur ses seuls sondages. Cliquez sur un duel pour voir ses
+        sondages et son évolution.
+      </p>
+      <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {duels.map((duel) => {
+          const lastTime = duelLastTime(duel);
+          const summaries = duel.subjects.map((s) => summaryOf(s, lastTime));
+          const hasAverage = summaries.some((sm) => sm.average !== null);
+          const last = duel.subjects[0].points.reduce((a, b) => (b.fieldworkEnd.getTime() > a.fieldworkEnd.getTime() ? b : a));
+          const selected = duel.key === selectedKey;
+          return (
+            <li
+              key={duel.key}
+              className={`flex flex-col gap-2 rounded-2xl border p-4 ${selected ? "border-ink" : "border-line"}`}
+            >
+              <Link
+                href={selectHref(duel.key)}
+                aria-current={selected ? "true" : undefined}
+                className="flex flex-col gap-2 hover:[&_.duel-name]:underline"
+              >
+                {duel.subjects.map((s, i) => (
+                  <span key={s.subject.key} className="flex items-center justify-between gap-2">
+                    {s.subject.kind === "candidate" ? (
+                      <CandidatePhotoBlock fullName={s.subject.name} photoUrl={s.subject.photoUrl} size="small">
+                        <span className="duel-name text-sm font-semibold leading-snug">{s.subject.name}</span>
+                      </CandidatePhotoBlock>
+                    ) : (
+                      <span className="duel-name text-sm font-semibold italic text-mute">{s.subject.name}</span>
+                    )}
+                    <span className="font-display text-[26px] font-extrabold leading-none tabular-nums" style={{ color: colorOf(s.subject) }}>
+                      {summaries[i].average ? `${percentFr.format(summaries[i].average.value)} %` : ""}
+                    </span>
+                  </span>
+                ))}
+              </Link>
+              {hasAverage ? (
+                <>
+                  <Sparkline
+                    lines={duel.subjects.map((s) => ({ series: s, color: colorOf(s.subject) }))}
+                    from={lastTime - 182 * 24 * 60 * 60 * 1000}
+                  />
+                  <span className="text-[13px] text-mute">
+                    {duel.subjects[0].subject.name.split(" ").slice(1).join(" ")} {changeLabel(summaries[0].change30)} / 30 j
+                  </span>
+                </>
+              ) : (
+                <span className="text-[13px] text-mute">
+                  Pas de moyenne (moins de 3 instituts). Dernier sondage : {last.institute},{" "}
+                  {duel.subjects
+                    .map((s) => {
+                      const value = last.values.get(s.subject.key);
+                      return `${s.subject.name.split(" ").slice(1).join(" ")} ${value === undefined ? "non communiqué" : `${percentFr.format(value)} %`}`;
+                    })
+                    .join(" – ")}
+                </span>
+              )}
+              <span className="mt-auto text-xs text-mute">
+                {numberFr.format(duel.polls)} sondage{duel.polls > 1 ? "s" : ""} · dernier terrain terminé le{" "}
+                {dayMonthYear.format(new Date(lastTime))}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
