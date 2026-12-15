@@ -8,7 +8,7 @@
 // réserve électorale que la page. Fichier généré côté serveur avec write-excel-file, comme l'export des parrainages.
 // Ouvert à tous tant que l'authentification n'existe pas ; à rebrancher sur le Pass Pro (SUIVI.md §4, CLAUDE.md §3).
 import type { NextRequest } from "next/server";
-import writeExcelFile, { type Cell, type Row } from "write-excel-file/node";
+import writeExcelFile, { type Row } from "write-excel-file/node";
 import { PollRound } from "@/generated/prisma/client";
 import { electionName, getElectionBySlug } from "@/lib/election";
 import { activeReserve } from "@/lib/electoral-reserve";
@@ -36,28 +36,25 @@ import {
   type SubjectSeries,
   summaryOf,
 } from "@/lib/polls";
+import {
+  type Column,
+  date,
+  evolutionSheet,
+  firstRoundPollsSheet,
+  header,
+  instituteSheet,
+  NOT_GIVEN,
+  percent,
+  type ReadableSheet,
+  secondRoundPollsSheet,
+} from "@/lib/poll-export-sheets";
 
-const NOT_GIVEN = "Non communiqué";
 /** Mention des familles en milieu de phrase (« classement indicatif de l'Observatoire »). */
 const FAMILY_NOTICE_IN_SENTENCE = POLITICAL_FAMILY_NOTICE.charAt(0).toLowerCase() + POLITICAL_FAMILY_NOTICE.slice(1);
-const DATE_FORMAT = "dd/mm/yyyy";
-const PERCENT_FORMAT = "0.0";
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const POSITIVE = "#1A7A3C";
 const NEGATIVE = "#D0202F";
 
-const header = (labels: string[]): Row =>
-  labels.map((value) => ({
-    value,
-    fontWeight: "bold",
-    textColor: "#FFFFFF",
-    backgroundColor: "#1F2430",
-    wrap: true,
-    alignVertical: "center",
-  }));
-const date = (value: Date): Cell => ({ value, format: DATE_FORMAT });
-const percent = (value: number | null): Cell =>
-  value === null ? null : { value: Math.round(value * 10) / 10, format: PERCENT_FORMAT };
 const lastName = (subject: PollSubject) =>
   subject.kind === "candidate" ? subject.name.split(" ").slice(1).join(" ") || subject.name : subject.name;
 const widths = (list: number[]) => list.map((width) => ({ width }));
@@ -105,86 +102,6 @@ function synthesisCells(series: SubjectSeries, lastTime: number): Row {
   ];
 }
 
-/** Moyennes jour par jour : une ligne par date (de la plus récente à la plus ancienne), une colonne par série. */
-function evolutionRows(columns: { label: string; series: SubjectSeries }[]): Row[] {
-  const byDay = columns.map((c) => new Map(c.series.average.map((a) => [a.date.getTime(), a.value])));
-  const days = [...new Set(columns.flatMap((c) => c.series.average.map((a) => a.date.getTime())))].sort(
-    (a, b) => b - a,
-  );
-  return [
-    header(["Date", ...columns.map((c) => c.label)]),
-    ...days.map((day) => [date(new Date(day)), ...byDay.map((m) => percent(m.get(day) ?? null))]),
-  ];
-}
-
-type Column = { label: string; series: SubjectSeries };
-
-const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-const signed = (value: number): Cell => ({
-  value: Math.round(value * 10) / 10,
-  format: "+0.0;-0.0;0.0",
-});
-
-/**
- * Onglet Instituts : pour chaque institut, écart moyen (en points) entre ses scores et la moyenne de l'Observatoire le
- * jour de la fin de son terrain (sondages où la moyenne existe ce jour-là), puis son dernier score publié.
- * `keep` : instituts retenus par le filtre de la page (null = tous). Renvoie les lignes et les plages des écarts.
- */
-function instituteSheet(columns: Column[], keep: string[] | null): { rows: Row[]; gapRange: [number, number] } {
-  const averages = columns.map((c) => new Map(c.series.average.map((a) => [utcDay(a.date), a.value])));
-  const names = [...new Set(columns.flatMap((c) => c.series.points.map((p) => p.institute)))]
-    .filter((name) => keep === null || keep.includes(name))
-    .sort((a, b) => a.localeCompare(b, "fr"));
-  const labels = columns.map((c) => c.label);
-  const gapRows: Row[] = [];
-  const lastRows: Row[] = [];
-  for (const name of names) {
-    const polls = new Set<string>();
-    let lastPoll = 0;
-    const gaps = columns.map((c, i) => {
-      const list: number[] = [];
-      for (const p of c.series.points) {
-        const value = p.values.get(c.series.subject.key);
-        if (p.institute !== name || value === undefined) continue;
-        polls.add(p.pollGroup);
-        lastPoll = Math.max(lastPoll, p.fieldworkEnd.getTime());
-        const average = averages[i].get(utcDay(p.fieldworkEnd));
-        if (average !== undefined) list.push(value - average);
-      }
-      return list.length === 0 ? null : signed(list.reduce((a, b) => a + b, 0) / list.length);
-    });
-    const lasts = columns.map((c) => {
-      const latest = c.series.points
-        .filter((p) => p.institute === name && p.values.has(c.series.subject.key))
-        .reduce<
-          (typeof c.series.points)[number] | null
-        >((best, p) => (best === null || p.fieldworkEnd > best.fieldworkEnd ? p : best), null);
-      return latest === null ? null : percent(latest.values.get(c.series.subject.key) ?? null);
-    });
-    gapRows.push([name, polls.size, ...gaps]);
-    lastRows.push([name, lastPoll === 0 ? null : date(new Date(lastPoll)), ...lasts]);
-  }
-  const bold = (value: string): Cell => ({
-    value,
-    fontWeight: "bold",
-    fontSize: 12,
-  });
-  const rows: Row[] = [
-    [bold("Écart moyen de chaque institut à la moyenne de l'Observatoire (en points)")],
-    [
-      "Score de l'institut moins la moyenne de l'Observatoire le jour de la fin de son terrain, en moyenne sur tous ses sondages du tour. Positif : l'institut mesure ce candidat plus haut que la moyenne ; négatif : plus bas. Ce n'est pas un jugement sur la qualité de l'institut.",
-    ],
-    [],
-    header(["Institut", "Sondages", ...labels]),
-    ...gapRows,
-    [],
-    [bold("Dernier score publié par chaque institut (%)")],
-    header(["Institut", "Fin du dernier terrain", ...labels]),
-    ...lastRows,
-  ];
-  return { rows, gapRange: [5, 4 + gapRows.length] };
-}
-
 /** Sommaire des onglets : page de garde (nom + phrase courte) et onglet Méthode (nom + explication). */
 const SHEET_GUIDE = [
   {
@@ -194,18 +111,18 @@ const SHEET_GUIDE = [
   },
   {
     name: "Évolution",
-    short: "Moyenne jour par jour, un candidat par colonne",
-    long: "moyenne jour par jour, une colonne par candidat ; sélectionner le tableau puis Insertion > Graphique en courbes.",
+    short: "Graphique de toute la période, moyenne semaine par semaine en couleurs",
+    long: "graphique de la moyenne sur toute la période, puis la moyenne semaine par semaine (valeur du lundi), une colonne par candidat, case plus foncée quand le score est plus haut.",
   },
   {
     name: "Sondages",
-    short: "Un sondage par ligne, avec filtres",
-    long: "un sondage par ligne (2nd tour : un duel par ligne), avec filtres ; scores en %, moyenne des hypothèses quand il y en a plusieurs.",
+    short: "Nuage des sondages, puis un sondage par ligne regroupé par mois",
+    long: "graphique de tous les sondages avec la moyenne, puis un sondage par ligne (2nd tour : un duel par ligne), regroupés par mois ; scores en %, moyenne des hypothèses quand il y en a plusieurs.",
   },
   {
     name: "Instituts",
-    short: "Écart de chaque institut à la moyenne, dernier score publié",
-    long: "écart moyen de chaque institut à la moyenne de l'Observatoire le jour de la fin de son terrain, et son dernier score publié.",
+    short: "Écart de chaque institut à la moyenne (graphique et couleurs), dernier score",
+    long: "graphique et tableau en couleurs de l'écart moyen de chaque institut à la moyenne de l'Observatoire le jour de la fin de son terrain, et son dernier score publié.",
   },
   {
     name: "Détail",
@@ -259,103 +176,6 @@ function detailCells(r: PollExportRow): Row {
   ];
 }
 
-const POLL_INFO_HEADERS = [
-  "Institut",
-  "Commanditaire",
-  "Début du terrain",
-  "Fin du terrain",
-  "Échantillon",
-  "Population de l'échantillon",
-];
-
-function pollInfoCells(r: PollExportRow): Row {
-  return [
-    r.institute,
-    r.sponsor ?? NOT_GIVEN,
-    date(r.fieldworkStart),
-    date(r.fieldworkEnd),
-    r.sampleSize,
-    r.samplePopulation ?? NOT_GIVEN,
-  ];
-}
-
-/** 1er tour : un sondage par ligne, un sujet par colonne (moyenne de ses hypothèses, décision 4A). */
-function firstRoundPollRows(rows: PollExportRow[], subjects: PollSubject[]): Row[] {
-  const known = new Set(subjects.map((s) => s.key));
-  const extra = [
-    ...new Map(rows.filter((r) => !known.has(r.subject.key)).map((r) => [r.subject.key, r.subject])).values(),
-  ];
-  const columns = [...subjects, ...extra];
-  const polls = new Map<
-    string,
-    {
-      info: PollExportRow;
-      hypotheses: Set<string>;
-      values: Map<string, number[]>;
-    }
-  >();
-  for (const r of rows) {
-    const poll = polls.get(r.pollGroup) ?? {
-      info: r,
-      hypotheses: new Set<string>(),
-      values: new Map<string, number[]>(),
-    };
-    poll.hypotheses.add(r.hypothesis);
-    poll.values.set(r.subject.key, [...(poll.values.get(r.subject.key) ?? []), r.value]);
-    polls.set(r.pollGroup, poll);
-  }
-  return [
-    header([...POLL_INFO_HEADERS, ...columns.map((s) => s.name), "Hypothèses", "Notice de la Commission des sondages"]),
-    ...[...polls.values()].map(({ info, hypotheses, values }) => [
-      ...pollInfoCells(info),
-      ...columns.map((s) => {
-        const list = values.get(s.key);
-        return list ? percent(list.reduce((a, b) => a + b, 0) / list.length) : null;
-      }),
-      hypotheses.size,
-      info.noticeUrl,
-    ]),
-  ];
-}
-
-/** 2nd tour : une ligne par duel testé dans un sondage, les candidats dans l'ordre de la page. */
-function secondRoundPollRows(rows: PollExportRow[], duels: readonly DuelSeries[]): Row[] {
-  const rank = new Map(duels.flatMap((d) => d.subjects.map((s, i) => [`${d.key}#${s.subject.key}`, i] as const)));
-  const byHypothesis = new Map<string, PollExportRow[]>();
-  for (const r of rows) {
-    const key = `${r.pollGroup}#${r.hypothesis}`;
-    byHypothesis.set(key, [...(byHypothesis.get(key) ?? []), r]);
-  }
-  return [
-    header([
-      ...POLL_INFO_HEADERS,
-      "Duel",
-      "Candidat 1",
-      "Score 1 (%)",
-      "Candidat 2",
-      "Score 2 (%)",
-      "Notice de la Commission des sondages",
-    ]),
-    ...[...byHypothesis.values()].map((pair) => {
-      const duelKey = pair
-        .map((r) => r.subject.key)
-        .sort()
-        .join("|");
-      const rankOf = (r: PollExportRow) => rank.get(`${duelKey}#${r.subject.key}`);
-      const [a, b] = [...pair].sort((x, y) => (rankOf(x) ?? 0) - (rankOf(y) ?? 0));
-      return [
-        ...pollInfoCells(a),
-        `${a.subject.name} – ${b.subject.name}`,
-        a.subject.name,
-        a.value,
-        b.subject.name,
-        b.value,
-        a.noticeUrl,
-      ];
-    }),
-  ];
-}
-
 const averageLine = (series: SubjectSeries, name: string): ImageLine => ({
   name,
   color: imageColor(series.subject),
@@ -389,8 +209,8 @@ export async function GET(request: NextRequest): Promise<Response> {
   let perimeter: string;
   let situation: string;
   let synthesis: Row[];
-  let evolution: Row[];
-  let polls: Row[];
+  let evolution: ReadableSheet;
+  let polls: ReadableSheet;
   let detail: PollExportRow[];
   let columns: Column[];
   let charts: ChartImage[];
@@ -420,7 +240,7 @@ export async function GET(request: NextRequest): Promise<Response> {
       ...(lastTime === null ? [] : shown.map((s) => synthesisCells(s, lastTime))),
     ];
     columns = shown.map((s) => ({ label: s.subject.name, series: s }));
-    evolution = evolutionRows(columns);
+    evolution = evolutionSheet(columns, shown, "Évolution de la moyenne sur 30 jours");
     const ranked = shown.flatMap((s) => {
       const average = lastTime === null ? null : summaryOf(s, lastTime).average;
       return average === null
@@ -454,10 +274,7 @@ export async function GET(request: NextRequest): Promise<Response> {
                   ),
                 ]),
           ];
-    polls = firstRoundPollRows(
-      detail,
-      shown.map((s) => s.subject),
-    );
+    polls = firstRoundPollsSheet(detail, shown);
   } else {
     const view = await getSecondRoundView(election.id, publishedBefore);
     institutes = keepInstitutes(view.institutes);
@@ -489,8 +306,12 @@ export async function GET(request: NextRequest): Promise<Response> {
         series: s,
       })),
     );
-    evolution = evolutionRows(columns);
     const featured = duel ?? view.duels[0] ?? null;
+    evolution = evolutionSheet(
+      columns,
+      featured?.subjects ?? [],
+      featured === null ? "Évolution de la moyenne" : `Évolution de la moyenne · ${duelName(featured)}`,
+    );
     const duelBars = duels.flatMap((d) => {
       const [a, b] = d.subjects.map((s) => ({
         s,
@@ -537,7 +358,7 @@ export async function GET(request: NextRequest): Promise<Response> {
             ),
           ]),
     ];
-    polls = secondRoundPollRows(detail, duels);
+    polls = secondRoundPollsSheet(detail, duels, featured);
   }
 
   const generatedAt = new Intl.DateTimeFormat("fr-FR", {
@@ -634,6 +455,22 @@ export async function GET(request: NextRequest): Promise<Response> {
     [scope],
   ];
 
+  // Graphique en tête d'onglet, sous le titre et l'explication (lignes 1 et 2)
+  const chartOf = (sheet: ReadableSheet, title: string) =>
+    sheet.image === null
+      ? []
+      : [
+          {
+            content: sheet.image.content,
+            contentType: "image/png",
+            width: sheet.image.width,
+            height: sheet.image.height,
+            dpi: 96,
+            anchor: { row: 4, column: 1 },
+            title,
+          },
+        ];
+
   const buffer = await writeExcelFile([
     {
       sheet: "Page de garde",
@@ -677,39 +514,23 @@ export async function GET(request: NextRequest): Promise<Response> {
     },
     {
       sheet: "Évolution",
-      data: evolution,
-      columns: widths([12, ...Array.from({ length: evolution[0].length - 1 }, () => 16)]),
-      stickyRowsCount: 1,
-      stickyColumnsCount: 1,
+      data: evolution.data,
+      columns: widths([13, ...columns.map(() => 13)]),
+      images: chartOf(evolution, "Graphique d'évolution"),
     },
     {
       sheet: "Sondages",
-      data: polls,
-      columns: widths([20, 32, 12, 12, 11, 30, ...Array.from({ length: polls[0].length - 6 }, () => 14)]),
-      stickyRowsCount: 1,
-      autoFilter: true,
+      data: polls.data,
+      columns: widths(
+        tour === "1" ? [24, 28, 12, 11, ...columns.map(() => 10), 50] : [24, 28, 12, 11, 24, 8, 24, 8, 50],
+      ),
+      images: chartOf(polls, "Graphique des sondages"),
     },
     {
       sheet: "Instituts",
-      data: instituteData.rows,
-      columns: widths([24, 12, ...Array.from({ length: columns.length }, () => 16)]),
-      conditionalFormatting:
-        instituteData.gapRange[1] >= instituteData.gapRange[0]
-          ? [
-              { operator: ">" as const, color: POSITIVE },
-              { operator: "<" as const, color: NEGATIVE },
-            ].map(({ operator, color }) => ({
-              cellRange: {
-                from: { row: instituteData.gapRange[0], column: 3 },
-                to: {
-                  row: instituteData.gapRange[1],
-                  column: 2 + columns.length,
-                },
-              },
-              condition: { operator, value: 0 },
-              style: { textColor: color },
-            }))
-          : [],
+      data: instituteData.data,
+      columns: widths([26, 12, ...columns.map(() => 13)]),
+      images: chartOf(instituteData, "Graphique des écarts des instituts"),
     },
     {
       sheet: "Détail",
