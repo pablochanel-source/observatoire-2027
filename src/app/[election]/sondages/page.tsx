@@ -15,6 +15,7 @@ import {
   NoPolls,
   numberFr,
   Pill,
+  PollExportLink,
   PollTable,
   PollsHeader,
   ReserveBanner,
@@ -117,7 +118,11 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
         <NoPolls election={election} other={await getLatestOtherElectionWithPolls(election.id)} />
       ) : (
         <>
-          <p className="mb-6 text-sm text-mute">
+          <PollExportLink
+            href={hrefWith("/api/sondages/export", { election: election.slug, tour: "1", candidat: compared, institut: institutes })}
+            selection={`${compared.length === 0 ? "tous les candidats" : compared.length === 1 ? "candidat sélectionné" : `${compared.length} candidats sélectionnés`}${institutes === null ? "" : `, ${institutes.length} instituts`} ; sondages et moyennes`}
+          />
+          <p className="-mt-4 mb-6 text-sm text-mute">
             {numberFr.format(view.pollCount)} sondages de {view.institutes.length} instituts
             {view.lastPoll ? ` · dernier terrain terminé le ${dayMonthYear.format(view.lastPoll)}` : ""}
           </p>

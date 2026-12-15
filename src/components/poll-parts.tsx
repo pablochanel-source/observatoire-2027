@@ -1078,3 +1078,35 @@ export function DuelCards({
     </section>
   );
 }
+
+/**
+ * Lien de téléchargement de l'export Excel des sondages (décision de Pablo du 15/12/2026) : le fichier suit la sélection
+ * en cours (candidats ou duel, instituts). Ouvert à tous tant que l'authentification n'existe pas (Pass Pro à brancher).
+ */
+export function PollExportLink({
+  href,
+  selection,
+  all,
+}: {
+  href: string;
+  selection: string;
+  /** Second lien, sans la sélection (2nd tour : tous les duels) */
+  all?: { href: string; label: string };
+}) {
+  return (
+    <p className="mb-6 text-sm">
+      <a href={href} download className="font-semibold text-blue underline">
+        Télécharger les données (Excel)
+      </a>
+      <span className="text-mute"> · {selection}</span>
+      {all ? (
+        <>
+          {" · "}
+          <a href={all.href} download className="text-blue underline">
+            {all.label}
+          </a>
+        </>
+      ) : null}
+    </p>
+  );
+}
