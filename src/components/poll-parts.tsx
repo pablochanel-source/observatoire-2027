@@ -998,22 +998,22 @@ export function duelLastTime(duel: DuelSeries): number {
  */
 export function DuelCards({
   duels,
+  title,
+  intro,
   selectedKey,
   selectHref,
 }: {
   duels: readonly DuelSeries[];
+  /** Titre de la section ; null : pas de titre (cartes dans une section repliée) */
+  title: string | null;
+  intro: string;
   selectedKey: string | null;
   selectHref: (key: string) => string;
 }) {
   return (
-    <section aria-labelledby="duels-title" className="mb-10">
-      <h2 id="duels-title" className="mb-1 font-display text-[22px] font-bold">
-        Duels testés
-      </h2>
-      <p className="mb-4 text-sm text-mute">
-        Du plus testé au moins testé ; chaque duel est calculé sur ses seuls sondages. Cliquez sur un duel pour voir ses
-        sondages et son évolution.
-      </p>
+    <section aria-label={title ?? undefined} className="mb-10">
+      {title !== null ? <h2 className="mb-1 font-display text-[22px] font-bold">{title}</h2> : null}
+      <p className="mb-4 text-sm text-mute">{intro}</p>
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {duels.map((duel) => {
           const lastTime = duelLastTime(duel);
