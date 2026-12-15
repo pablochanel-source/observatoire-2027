@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PollChart } from "@/components/poll-chart";
 import {
   CHART_PERIODS,
@@ -24,6 +24,7 @@ import {
   SubjectCards,
   SubjectComparison,
   COMPARISON_CHART_TYPES,
+  DOWNLOAD_PARAM,
   comparisonChartType,
   selectedSubjects,
   timeDomain,
@@ -76,6 +77,14 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
   const withPoints = query.points === "1";
   const compared = selectedSubjects(query, view.current);
   const compareChart = comparisonChartType(query);
+  const exportHref = hrefWith("/api/sondages/export", {
+    election: election.slug,
+    tour: "1",
+    candidat: compared,
+    institut: institutes,
+  });
+  // Bouton « Télécharger les candidats cochés » des cartes : le fichier suit les cases cochées
+  if (query[DOWNLOAD_PARAM] === "excel") redirect(exportHref);
   // Réglages de la page, gardés d'un lien et d'un formulaire à l'autre
   const settings = {
     periode: period.value === CHART_PERIODS[0].value ? null : period.value,
@@ -119,7 +128,7 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
       ) : (
         <>
           <PollExportLink
-            href={hrefWith("/api/sondages/export", { election: election.slug, tour: "1", candidat: compared, institut: institutes })}
+            href={exportHref}
             selection={`${compared.length === 0 ? "tous les candidats" : compared.length === 1 ? "candidat sélectionné" : `${compared.length} candidats sélectionnés`}${institutes === null ? "" : `, ${institutes.length} instituts`} ; sondages et moyennes`}
           />
           <p className="-mt-4 mb-6 text-sm text-mute">

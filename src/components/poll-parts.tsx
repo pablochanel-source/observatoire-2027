@@ -582,6 +582,16 @@ export function SubjectCards({
         <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-bg">
           Comparer les candidats cochés
         </button>
+        {/* Export des cases cochées, même sans avoir cliqué « Comparer » (bug signalé par Pablo le 15/12/2026) : la page
+            renvoie vers /api/sondages/export avec ces candidats (paramètre telecharger=excel). */}
+        <button
+          type="submit"
+          name={DOWNLOAD_PARAM}
+          value="excel"
+          className="rounded-lg border border-ink px-3 py-1.5 font-semibold"
+        >
+          Télécharger les candidats cochés (Excel)
+        </button>
         <Link href={allHref} className="text-blue underline">
           Comparer tous les candidats
         </Link>
@@ -822,6 +832,9 @@ function pollColumnsCount(subjects: number): number {
 }
 
 /** Sujets cochés (?candidat=… répété) parmi les sujets affichés, dans l'ordre des cartes, sans limite (demande du 14/12/2026). */
+/** Paramètre du bouton « Télécharger les candidats cochés » : la page redirige vers l'export Excel. */
+export const DOWNLOAD_PARAM = "telecharger";
+
 export function selectedSubjects(query: SearchQuery, subjects: readonly SubjectSeries[]): string[] {
   const asked = new Set(valuesOf(query.candidat));
   return subjects.filter((s) => asked.has(s.subject.key)).map((s) => s.subject.key);
