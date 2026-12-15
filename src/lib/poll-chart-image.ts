@@ -1,6 +1,7 @@
 // Graphiques en image (PNG) de l'export Excel des sondages (décision de Pablo du 15/12/2026 : « Graphiques + onglet
 // Instituts »). Le graphique est dessiné en SVG puis converti en PNG côté serveur par @resvg/resvg-js, avec la police
-// Inter du site (instances statiques 400 et 700 tirées de src/app/fonts/inter-latin-wght.woff2, licence OFL).
+// Inter du site (instances statiques 400 et 700 tirées de src/app/fonts/inter-latin-wght.woff2, licence OFL) et, pour
+// la page de garde, Archivo 800 du logo (tirée de archivo-latin-wght.woff2, licence OFL).
 // Couleurs : couleur claire de la famille politique (FAMILY_STYLES), gris pour les personnalités non candidates
 // (décision 6A) ; le nom en bout de courbe distingue deux sujets de la même famille, comme sur la page.
 import path from "node:path";
@@ -12,7 +13,7 @@ import type { PollSubject } from "@/lib/polls";
 const WIDTH = 900;
 /** Résolution du PNG : 2 pixels par point du SVG, pour rester net une fois l'image agrandie dans Excel. */
 const ZOOM = 2;
-const FONT_FILES = ["inter-latin-400.ttf", "inter-latin-700.ttf"].map((file) =>
+const FONT_FILES = ["inter-latin-400.ttf", "inter-latin-700.ttf", "archivo-latin-800.ttf"].map((file) =>
   path.join(process.cwd(), "src/app/fonts", file),
 );
 const INK = "#1f2430";
@@ -39,12 +40,34 @@ const monthLabel = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "UTC",
 });
 
-type TextStyle = { size?: number; bold?: boolean; fill?: string; anchor?: "start" | "middle" | "end" };
+type TextStyle = {
+  size?: number;
+  bold?: boolean;
+  fill?: string;
+  anchor?: "start" | "middle" | "end";
+  /** Police des titres du site (logo « Observatoire Électoral »), toujours en 800 */
+  display?: boolean;
+};
 
 function text(x: number, y: number, content: string, style: TextStyle = {}): string {
-  const { size = 12, bold = false, fill = INK, anchor = "start" } = style;
-  const weight = bold ? "700" : "400";
-  return `<text x="${x}" y="${y}" font-family="Inter" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${escape(content)}</text>`;
+  const { size = 12, bold = false, fill = INK, anchor = "start", display = false } = style;
+  const font = display
+    ? 'font-family="Archivo" font-weight="800"'
+    : `font-family="Inter" font-weight="${bold ? 700 : 400}"`;
+  return `<text x="${x}" y="${y}" ${font} font-size="${size}" fill="${fill}" text-anchor="${anchor}">${escape(content)}</text>`;
+}
+
+/** Coupe un texte en lignes d'au plus `max` caractères, aux espaces. */
+function wrap(content: string, max: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of content.split(" ")) {
+    if (line !== "" && line.length + 1 + word.length > max) {
+      lines.push(line);
+      line = word;
+    } else line = line === "" ? word : `${line} ${word}`;
+  }
+  return line === "" ? lines : [...lines, line];
 }
 
 function frame(height: number, title: string, subtitle: string, body: string): string {
@@ -207,3 +230,70 @@ export function duelChartImage(title: string, subtitle: string, duels: ImageDuel
 
 export const CHART_PERIOD_DAYS = 180;
 export const chartFrom = (to: number) => to - CHART_PERIOD_DAYS * MS_PER_DAY;
+
+/** Couleurs de l'en-tête du site (globals.css, thème clair) */
+const SITE = { ink: "#15171d", red: "#d6202f", blue: "#1f3fbf", line: "#e3e5ea", soft: "#eef0f4" };
+
+export type CoverContent = {
+  election: string;
+  title: string;
+  exportedAt: string;
+  facts: { label: string; value: string }[];
+  sheets: { name: string; description: string }[];
+  footer: string[];
+};
+
+/**
+ * Page de garde du classeur (demande de Pablo du 15/12/2026) : en-tête du site (drapeau, « Observatoire Électoral » en
+ * Archivo, nom de l'élection, filet noir de 3 points), titre, date d'export, périmètre, sommaire des onglets.
+ */
+export function coverImage(cover: CoverContent): ChartImage {
+  const left = 48;
+  const right = WIDTH - 48;
+  const parts: string[] = [
+    `<rect x="${left}" y="34" width="10" height="26" fill="#ffffff" stroke="${SITE.line}"/>`,
+    `<rect x="${left}" y="34" width="10" height="8.67" fill="${SITE.blue}"/>`,
+    `<rect x="${left}" y="51.33" width="10" height="8.67" fill="${SITE.red}"/>`,
+    text(left + 20, 55, "Observatoire Électoral", { size: 22, display: true, fill: SITE.ink }),
+    text(right, 54, cover.election, { size: 15, bold: true, anchor: "end", fill: SITE.ink }),
+    `<rect x="${left}" y="74" width="${right - left}" height="3" fill="${SITE.ink}"/>`,
+    text(left, 128, "EXPORT DE DONNÉES", { size: 13, bold: true, fill: SITE.red }),
+    text(left, 176, cover.title, { size: 40, display: true, fill: SITE.ink }),
+  ];
+  let y = 214;
+  parts.push(`<rect x="${left}" y="${y}" width="${right - left}" height="72" rx="6" fill="${SITE.soft}"/>`);
+  parts.push(text(left + 20, y + 28, "Exporté le", { size: 12, fill: MUTE }));
+  parts.push(text(left + 20, y + 54, cover.exportedAt, { size: 20, bold: true, fill: SITE.ink }));
+  y += 108;
+  for (const fact of cover.facts) {
+    parts.push(text(left, y, fact.label, { size: 12, fill: MUTE }));
+    for (const line of wrap(fact.value, 96)) {
+      y += 20;
+      parts.push(text(left, y, line, { size: 14, fill: SITE.ink }));
+    }
+    y += 30;
+  }
+  y += 6;
+  parts.push(text(left, y, "Contenu du classeur", { size: 16, bold: true, fill: SITE.ink }));
+  y += 10;
+  for (const sheet of cover.sheets) {
+    y += 26;
+    parts.push(`<line x1="${left}" x2="${right}" y1="${y - 18}" y2="${y - 18}" stroke="${SITE.line}"/>`);
+    parts.push(text(left, y, sheet.name, { size: 13, bold: true, fill: SITE.ink }));
+    parts.push(text(left + 120, y, sheet.description, { size: 13, fill: SITE.ink }));
+  }
+  y += 44;
+  parts.push(`<line x1="${left}" x2="${right}" y1="${y - 22}" y2="${y - 22}" stroke="${SITE.ink}"/>`);
+  for (const line of cover.footer.flatMap((paragraph) => wrap(paragraph, 125))) {
+    parts.push(text(left, y, line, { size: 11.5, fill: MUTE }));
+    y += 18;
+  }
+  const height = y + 24;
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`,
+    `<rect width="${WIDTH}" height="${height}" fill="#ffffff"/>`,
+    ...parts,
+    "</svg>",
+  ].join("");
+  return toPng(svg, height);
+}

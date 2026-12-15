@@ -16,6 +16,7 @@ import { AVERAGE_WINDOW_DAYS } from "@/lib/poll-average";
 import {
   barChartImage,
   chartFrom,
+  coverImage,
   CHART_PERIOD_DAYS,
   type ChartImage,
   duelChartImage,
@@ -37,6 +38,8 @@ import {
 } from "@/lib/polls";
 
 const NOT_GIVEN = "Non communiqué";
+/** Mention des familles en milieu de phrase (« classement indicatif de l'Observatoire »). */
+const FAMILY_NOTICE_IN_SENTENCE = POLITICAL_FAMILY_NOTICE.charAt(0).toLowerCase() + POLITICAL_FAMILY_NOTICE.slice(1);
 const DATE_FORMAT = "dd/mm/yyyy";
 const PERCENT_FORMAT = "0.0";
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -181,6 +184,40 @@ function instituteSheet(columns: Column[], keep: string[] | null): { rows: Row[]
   ];
   return { rows, gapRange: [5, 4 + gapRows.length] };
 }
+
+/** Sommaire des onglets : page de garde (nom + phrase courte) et onglet Méthode (nom + explication). */
+const SHEET_GUIDE = [
+  {
+    name: "Synthèse",
+    short: "Chiffres clés par candidat, graphiques d'évolution et de classement",
+    long: "chiffres clés par candidat (mêmes calculs que la page Sondages), puis graphiques d'évolution et de classement.",
+  },
+  {
+    name: "Évolution",
+    short: "Moyenne jour par jour, un candidat par colonne",
+    long: "moyenne jour par jour, une colonne par candidat ; sélectionner le tableau puis Insertion > Graphique en courbes.",
+  },
+  {
+    name: "Sondages",
+    short: "Un sondage par ligne, avec filtres",
+    long: "un sondage par ligne (2nd tour : un duel par ligne), avec filtres ; scores en %, moyenne des hypothèses quand il y en a plusieurs.",
+  },
+  {
+    name: "Instituts",
+    short: "Écart de chaque institut à la moyenne, dernier score publié",
+    long: "écart moyen de chaque institut à la moyenne de l'Observatoire le jour de la fin de son terrain, et son dernier score publié.",
+  },
+  {
+    name: "Détail",
+    short: "Une ligne par score, toutes les mentions (tableaux croisés dynamiques)",
+    long: "une ligne par score de chaque hypothèse, avec toutes les mentions publiées (format adapté aux tableaux croisés dynamiques).",
+  },
+  {
+    name: "Méthode",
+    short: "Calcul de la moyenne, définitions et limites",
+    long: "ce que contient chaque onglet et la méthode.",
+  },
+] as const;
 
 const DETAIL_HEADERS = [
   "Institut",
@@ -512,9 +549,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   const scope = `Périmètre : ${perimeter} ; instituts : ${institutes === null ? "tous" : institutes.join(", ")}.`;
   const synthesisSheet: Row[] = [
     [{ value: title, fontWeight: "bold", fontSize: 14 }],
-    [
-      `${situation} · moyenne sur 30 jours, tous instituts · familles politiques : ${POLITICAL_FAMILY_NOTICE.toLowerCase()}.`,
-    ],
+    [`${situation} · moyenne sur 30 jours, tous instituts · familles politiques : ${FAMILY_NOTICE_IN_SENTENCE}.`],
     [scope],
     [],
     ...synthesis,
@@ -546,28 +581,14 @@ export async function GET(request: NextRequest): Promise<Response> {
     [scope],
     [],
     [{ value: "Onglets", fontWeight: "bold" }],
-    [
-      "Synthèse : chiffres clés par candidat (mêmes calculs que la page Sondages), puis graphiques d'évolution et de classement.",
-    ],
-    [
-      "Évolution : moyenne jour par jour, une colonne par candidat ; sélectionner le tableau puis Insertion > Graphique en courbes.",
-    ],
-    [
-      "Sondages : un sondage par ligne (2nd tour : un duel par ligne), avec filtres ; scores en %, moyenne des hypothèses quand il y en a plusieurs.",
-    ],
-    [
-      "Instituts : écart moyen de chaque institut à la moyenne de l'Observatoire le jour de la fin de son terrain, et son dernier score publié.",
-    ],
-    [
-      "Détail : une ligne par score de chaque hypothèse, avec toutes les mentions publiées (format adapté aux tableaux croisés dynamiques).",
-    ],
+    ...SHEET_GUIDE.map((sheet): Row => [`${sheet.name} : ${sheet.long}`]),
     [],
     [{ value: "Méthode", fontWeight: "bold" }],
     [POLL_METHOD_RULE.sentence],
     [
-      "Le filtre d'instituts s'applique aux onglets Sondages et Détail ; la moyenne utilise toujours tous les instituts.",
+      "Le filtre d'instituts s'applique aux onglets Sondages, Instituts et Détail ; la moyenne utilise toujours tous les instituts.",
     ],
-    [`Familles politiques : ${POLITICAL_FAMILY_NOTICE.toLowerCase()}.`],
+    [`Familles politiques : ${FAMILY_NOTICE_IN_SENTENCE}.`],
     [
       "« Non communiqué » : donnée absente de la source. Case vide : pas de moyenne ce jour-là (moins de 3 instituts) ou sujet non testé.",
     ],
@@ -580,7 +601,58 @@ export async function GET(request: NextRequest): Promise<Response> {
       : []),
   ];
 
+  // Page de garde (demande de Pablo du 15/12/2026) : en-tête du site et date d'export, en image ; les mêmes informations
+  // en texte sous l'image, pour la recherche et la copie.
+  const cover = coverImage({
+    election: electionName(election),
+    title: `Sondages du ${tour === "1" ? "1er" : "2nd"} tour`,
+    exportedAt: `${generatedAt} (heure de Paris)`,
+    facts: [
+      { label: "Situation", value: situation },
+      { label: "Périmètre", value: perimeter },
+      { label: "Instituts", value: institutes === null ? "tous" : institutes.join(", ") },
+      ...(reserve
+        ? [
+            {
+              label: "Réserve électorale en cours (loi n° 77-808, art. 11)",
+              value: "seuls les sondages publiés avant son début figurent dans ce fichier",
+            },
+          ]
+        : []),
+    ],
+    sheets: SHEET_GUIDE.map((sheet) => ({ name: sheet.name, description: sheet.short })),
+    footer: [
+      POLL_METHOD_RULE.sentence,
+      `Familles politiques : ${FAMILY_NOTICE_IN_SENTENCE}. Sources : onglet Détail (notices de la Commission des sondages).`,
+    ],
+  });
+  const coverRows = Math.ceil(cover.height / 20) + 2;
+  const coverSheet: Row[] = [
+    ...Array.from({ length: coverRows }, (): Row => []),
+    [title],
+    [`Exporté le ${generatedAt} (heure de Paris).`],
+    [scope],
+  ];
+
   const buffer = await writeExcelFile([
+    {
+      sheet: "Page de garde",
+      data: coverSheet,
+      columns: widths([140]),
+      showGridLines: false,
+      images: [
+        {
+          content: cover.content,
+          contentType: "image/png",
+          width: cover.width,
+          height: cover.height,
+          dpi: 96,
+          anchor: { row: 1, column: 1 },
+          title: "Page de garde",
+          description: `${title}. Exporté le ${generatedAt} (heure de Paris).`,
+        },
+      ],
+    },
     {
       sheet: "Synthèse",
       data: synthesisSheet,
