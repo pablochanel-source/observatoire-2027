@@ -111,6 +111,8 @@ export type ImageLine = {
   color: string;
   dashed: boolean;
   points: { time: number; value: number }[];
+  /** Sondages du sujet, dessinés en petits points sous la courbe de moyenne (onglet Sondages) */
+  dots?: { time: number; value: number }[];
 };
 
 /** Courbes de moyenne sur la période [from, to], nom et dernière valeur en bout de courbe. */
@@ -130,9 +132,12 @@ export function lineChartImage(
     .map((l) => ({
       ...l,
       points: l.points.filter((p) => p.time >= from && p.time <= to),
+      dots: (l.dots ?? []).filter((p) => p.time >= from && p.time <= to),
     }))
     .filter((l) => l.points.length > 0);
-  const { yMax, yTicks } = percentAxis(Math.max(1, ...shown.flatMap((l) => l.points.map((p) => p.value))));
+  const { yMax, yTicks } = percentAxis(
+    Math.max(1, ...shown.flatMap((l) => [...l.points, ...l.dots].map((p) => p.value))),
+  );
   const x = (time: number) => left + ((time - from) / Math.max(1, to - from)) * (right - left);
   const y = (value: number) => bottom - (value / yMax) * (bottom - top);
 
@@ -142,17 +147,27 @@ export function lineChartImage(
     parts.push(text(left - 8, y(tick) + 4, `${tick} %`, { anchor: "end", fill: MUTE, size: 11 }));
   }
   const first = new Date(from);
+  // Au-delà d'un an affiché, une graduation par trimestre (janvier, avril, juillet, octobre)
+  const monthStep = to - from > 400 * MS_PER_DAY ? 3 : 1;
   for (
     let month = Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1);
     month <= to;
     month = Date.UTC(new Date(month).getUTCFullYear(), new Date(month).getUTCMonth() + 1, 1)
   ) {
+    if (new Date(month).getUTCMonth() % monthStep !== 0) continue;
     parts.push(`<line x1="${x(month)}" x2="${x(month)}" y1="${bottom}" y2="${bottom + 4}" stroke="${MUTE}"/>`);
     parts.push(
       text(x(month), bottom + 18, monthLabel.format(new Date(month)), { anchor: "middle", fill: MUTE, size: 11 }),
     );
   }
   parts.push(`<line x1="${left}" x2="${right}" y1="${bottom}" y2="${bottom}" stroke="${MUTE}"/>`);
+  for (const line of shown) {
+    for (const dot of line.dots) {
+      parts.push(
+        `<circle cx="${x(dot.time).toFixed(1)}" cy="${y(dot.value).toFixed(1)}" r="2.2" fill="${line.color}" fill-opacity="0.35"/>`,
+      );
+    }
+  }
   for (const line of shown) {
     const d = line.points
       .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.time).toFixed(1)},${y(p.value).toFixed(1)}`)
@@ -296,4 +311,46 @@ export function coverImage(cover: CoverContent): ChartImage {
     "</svg>",
   ].join("");
   return toPng(svg, height);
+}
+
+export type ImageStrip = { name: string; color: string; dots: { label: string; value: number }[] };
+
+/**
+ * Onglet Instituts : une ligne par sujet, un point par institut placé selon son écart à la moyenne (en points), avec le
+ * nom des deux instituts les plus éloignés de part et d'autre.
+ */
+export function gapStripImage(title: string, subtitle: string, strips: ImageStrip[]): ChartImage {
+  const row = 34;
+  const top = 104;
+  const height = top + strips.length * row + 20;
+  const left = 210;
+  const right = WIDTH - 40;
+  const reach = Math.max(2, Math.ceil(Math.max(...strips.flatMap((s) => s.dots.map((d) => Math.abs(d.value))))));
+  const x = (value: number) => left + ((value + reach) / (2 * reach)) * (right - left);
+  const parts: string[] = [];
+  for (let tick = -reach; tick <= reach; tick++) {
+    parts.push(
+      `<line x1="${x(tick)}" x2="${x(tick)}" y1="${top - 6}" y2="${height - 20}" stroke="${tick === 0 ? MUTE : GRID}"/>`,
+    );
+    parts.push(text(x(tick), top - 12, tick > 0 ? `+${tick}` : `${tick}`, { anchor: "middle", fill: MUTE, size: 11 }));
+  }
+  parts.push(text(left, top - 34, "Mesure plus bas que la moyenne", { fill: MUTE, size: 11 }));
+  parts.push(text(right, top - 34, "Mesure plus haut que la moyenne", { fill: MUTE, size: 11, anchor: "end" }));
+  strips.forEach((strip, i) => {
+    const cy = top + i * row + row / 2;
+    parts.push(text(left - 12, cy + 4, strip.name, { anchor: "end" }));
+    for (const dot of strip.dots) {
+      parts.push(
+        `<circle cx="${x(dot.value).toFixed(1)}" cy="${cy}" r="5" fill="${strip.color}" fill-opacity="0.75"/>`,
+      );
+    }
+    const sorted = [...strip.dots].sort((a, b) => a.value - b.value);
+    const low = sorted[0];
+    const high = sorted[sorted.length - 1];
+    if (low && low.value < 0)
+      parts.push(text(x(low.value), cy + 16, low.label, { anchor: "middle", fill: MUTE, size: 9.5 }));
+    if (high && high.value > 0 && high !== low)
+      parts.push(text(x(high.value), cy + 16, high.label, { anchor: "middle", fill: MUTE, size: 9.5 }));
+  });
+  return toPng(frame(height, title, subtitle, parts.join("")), height);
 }
