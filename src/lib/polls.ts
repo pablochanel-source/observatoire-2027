@@ -325,6 +325,8 @@ export async function getPollCards(
   publishedBefore: Date | null,
   /** Seulement les sondages qui testent au moins un de ces sujets (clés « c:… » ou « p:… ») ; null : tous */
   subjectKeys: readonly string[] | null = null,
+  /** "all" : seulement les sondages qui testent tous ces sujets (un duel du 2nd tour) */
+  subjectMatch: "any" | "all" = "any",
 ): Promise<{ cards: PollCard[]; total: number; page: number; totalPages: number }> {
   const candidateIds = (subjectKeys ?? []).filter((k) => k.startsWith("c:")).map((k) => k.slice(2));
   const personNames = (subjectKeys ?? []).filter((k) => k.startsWith("p:")).map((k) => k.slice(2));
@@ -332,7 +334,14 @@ export async function getPollCards(
     ...(institutes === null ? {} : { institute: { in: [...institutes] } }),
     ...(subjectKeys === null
       ? {}
-      : { scores: { some: { OR: [{ candidateId: { in: candidateIds } }, { personName: { in: personNames } }] } } }),
+      : subjectMatch === "any"
+        ? { scores: { some: { OR: [{ candidateId: { in: candidateIds } }, { personName: { in: personNames } }] } } }
+        : {
+            AND: [
+              ...candidateIds.map((id) => ({ scores: { some: { candidateId: id } } })),
+              ...personNames.map((name) => ({ scores: { some: { personName: name } } })),
+            ],
+          }),
     ...reserveWhere(publishedBefore),
   };
   const groups = await prisma.poll.groupBy({
