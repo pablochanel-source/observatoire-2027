@@ -14,6 +14,7 @@ import {
   NoPolls,
   numberFr,
   PollsHeader,
+  PollExportLink,
   PollTable,
   ReserveBanner,
   requestedPage,
@@ -109,7 +110,15 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
         <NoPolls election={election} other={await getLatestOtherElectionWithPolls(election.id)} />
       ) : (
         <>
-          <p className="mb-6 text-sm text-mute">
+          <PollExportLink
+            href={hrefWith("/api/sondages/export", { election: election.slug, tour: "2", duel: duel.key, institut: institutes })}
+            selection={`duel ${duel.subjects[0].subject.name} – ${duel.subjects[1].subject.name}${institutes === null ? "" : `, ${institutes.length} instituts`} ; sondages et moyennes`}
+            all={{
+              href: hrefWith("/api/sondages/export", { election: election.slug, tour: "2", institut: institutes }),
+              label: "tous les duels",
+            }}
+          />
+          <p className="-mt-4 mb-6 text-sm text-mute">
             {numberFr.format(view.pollCount)} sondages de {view.institutes.length} instituts · {view.duels.length} duels testés
             {view.lastPoll ? ` · dernier terrain terminé le ${dayMonthYear.format(view.lastPoll)}` : ""}. Couleurs :{" "}
             {POLITICAL_FAMILY_NOTICE.toLowerCase()}

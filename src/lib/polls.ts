@@ -317,20 +317,16 @@ export type PollCard = {
  * Une page de la liste des sondages d'un tour, limitée aux instituts choisis (null : tous). `requestedPage` commence à
  * 1 ; une page hors limites est ramenée à 1.
  */
-export async function getPollCards(
-  electionId: string,
-  round: PollRound,
-  requestedPage: number,
+/** Filtre commun à la liste des sondages et à l'export : instituts, sujets testés, réserve électorale. */
+function pollFilter(
   institutes: readonly string[] | null,
+  subjectKeys: readonly string[] | null,
+  subjectMatch: "any" | "all",
   publishedBefore: Date | null,
-  /** Seulement les sondages qui testent au moins un de ces sujets (clés « c:… » ou « p:… ») ; null : tous */
-  subjectKeys: readonly string[] | null = null,
-  /** "all" : seulement les sondages qui testent tous ces sujets (un duel du 2nd tour) */
-  subjectMatch: "any" | "all" = "any",
-): Promise<{ cards: PollCard[]; total: number; page: number; totalPages: number }> {
+) {
   const candidateIds = (subjectKeys ?? []).filter((k) => k.startsWith("c:")).map((k) => k.slice(2));
   const personNames = (subjectKeys ?? []).filter((k) => k.startsWith("p:")).map((k) => k.slice(2));
-  const instituteWhere = {
+  return {
     ...(institutes === null ? {} : { institute: { in: [...institutes] } }),
     ...(subjectKeys === null
       ? {}
@@ -344,6 +340,20 @@ export async function getPollCards(
           }),
     ...reserveWhere(publishedBefore),
   };
+}
+
+export async function getPollCards(
+  electionId: string,
+  round: PollRound,
+  requestedPage: number,
+  institutes: readonly string[] | null,
+  publishedBefore: Date | null,
+  /** Seulement les sondages qui testent au moins un de ces sujets (clés « c:… » ou « p:… ») ; null : tous */
+  subjectKeys: readonly string[] | null = null,
+  /** "all" : seulement les sondages qui testent tous ces sujets (un duel du 2nd tour) */
+  subjectMatch: "any" | "all" = "any",
+): Promise<{ cards: PollCard[]; total: number; page: number; totalPages: number }> {
+  const instituteWhere = pollFilter(institutes, subjectKeys, subjectMatch, publishedBefore);
   const groups = await prisma.poll.groupBy({
     by: ["pollGroup"],
     where: { electionId, round, ...instituteWhere },
@@ -427,5 +437,86 @@ export async function getLatestOtherElectionWithPolls(electionId: string) {
     where: { id: { not: electionId }, polls: { some: {} } },
     orderBy: { round1Date: "desc" },
     select: { slug: true, type: true, year: true },
+  });
+}
+
+/** Une ligne de l'onglet « Sondages » de l'export : un score d'une hypothèse d'un sondage (décision de Pablo du 15/12/2026). */
+export type PollExportRow = {
+  pollGroup: string;
+  institute: string;
+  sponsor: string | null;
+  buyer: string | null;
+  fieldworkStart: Date;
+  fieldworkEnd: Date;
+  sampleSize: number;
+  samplePopulation: string | null;
+  intentionSampleSize: number | null;
+  hypothesis: string;
+  subject: PollSubject;
+  value: number;
+  margin: number | null;
+  noticeUrl: string;
+  sourceUrl: string;
+};
+
+/**
+ * Tous les scores des sondages d'un tour, avec les filtres de la page (instituts, sujets) ; du plus récent au plus
+ * ancien. Avec des sujets demandés, seuls leurs scores sont gardés.
+ */
+export async function getPollExportRows(
+  electionId: string,
+  round: PollRound,
+  institutes: readonly string[] | null,
+  publishedBefore: Date | null,
+  subjectKeys: readonly string[] | null,
+  subjectMatch: "any" | "all",
+): Promise<PollExportRow[]> {
+  const polls = await prisma.poll.findMany({
+    where: { electionId, round, ...pollFilter(institutes, subjectKeys, subjectMatch, publishedBefore) },
+    select: {
+      pollGroup: true,
+      institute: true,
+      sponsor: true,
+      buyer: true,
+      fieldworkStart: true,
+      fieldworkEnd: true,
+      sampleSize: true,
+      samplePopulation: true,
+      intentionSampleSize: true,
+      hypothesis: true,
+      noticeUrl: true,
+      sourceUrl: true,
+      scores: { select: SCORE_SELECT },
+    },
+    orderBy: [{ fieldworkEnd: "desc" }, { pollGroup: "desc" }, { hypothesis: "asc" }],
+  });
+  const wanted = subjectKeys === null ? null : new Set(subjectKeys);
+  return polls.flatMap((poll) => {
+    const base = poll.intentionSampleSize?.toNumber() ?? null;
+    // 2nd tour : une hypothèse est un duel ; avec un duel demandé, on ne garde que ses hypothèses
+    const scores = poll.scores.map((score) => ({ subject: subjectOf(score), value: score.value.toNumber() }));
+    if (subjectMatch === "all" && wanted !== null && !(scores.length === wanted.size && scores.every((sc) => wanted.has(sc.subject.key)))) {
+      return [];
+    }
+    return scores
+      .filter((sc) => wanted === null || wanted.has(sc.subject.key))
+      .sort((a, b) => b.value - a.value)
+      .map((sc): PollExportRow => ({
+        pollGroup: poll.pollGroup,
+        institute: poll.institute,
+        sponsor: poll.sponsor,
+        buyer: poll.buyer,
+        fieldworkStart: poll.fieldworkStart,
+        fieldworkEnd: poll.fieldworkEnd,
+        sampleSize: poll.sampleSize,
+        samplePopulation: poll.samplePopulation,
+        intentionSampleSize: base,
+        hypothesis: poll.hypothesis,
+        subject: sc.subject,
+        value: sc.value,
+        margin: marginOfError(sc.value, base),
+        noticeUrl: poll.noticeUrl,
+        sourceUrl: poll.sourceUrl,
+      }));
   });
 }
