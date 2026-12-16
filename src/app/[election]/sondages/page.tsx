@@ -2,9 +2,13 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PollChart } from "@/components/poll-chart";
+import { AVERAGE_WINDOW_DAYS } from "@/lib/poll-average";
 import {
+  averageWindow,
   CHART_PERIODS,
   chartPeriod,
+  periodDates,
+  PollSettings,
   chartWindow,
   dayMonthYear,
   filterPoints,
@@ -62,7 +66,9 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
   // Réserve électorale (décision 7A) : page figée sur les sondages publiés avant le début de la plage
   const reserve = activeReserve(election, new Date());
   const publishedBefore = reserve?.start ?? null;
-  const view = await getFirstRoundView(election.id, publishedBefore);
+  // Fenêtre de la moyenne au choix (30 par défaut, 60, 90, 120 jours ; choix de Pablo du 15/12/2026)
+  const windowDays = averageWindow(query);
+  const view = await getFirstRoundView(election.id, publishedBefore, windowDays);
   const path = `/${election.slug}/sondages`;
   const institutes = selectedInstitutes(query, view.institutes);
   const { cards, page, totalPages } = await getPollCards(
@@ -82,6 +88,8 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
     tour: "1",
     candidat: compared,
     institut: institutes,
+    moyenne: windowDays === AVERAGE_WINDOW_DAYS ? null : String(windowDays),
+    ...periodDates(period),
   });
   // Bouton « Télécharger les candidats cochés » des cartes : le fichier suit les cases cochées
   if (query[DOWNLOAD_PARAM] === "excel") redirect(exportHref);
@@ -94,6 +102,8 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
     institutB: comparison.pair?.[1] ?? null,
     candidat: compared,
     graphe: compareChart.value === COMPARISON_CHART_TYPES[0].value ? null : compareChart.value,
+    moyenne: windowDays === AVERAGE_WINDOW_DAYS ? null : String(windowDays),
+    ...periodDates(period),
   };
   const href = (changes: Record<string, string | readonly string[] | null>, anchor: string) =>
     `${hrefWith(path, { ...settings, institut: institutes, ...changes })}#${anchor}`;
@@ -127,6 +137,15 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
         <NoPolls election={election} other={await getLatestOtherElectionWithPolls(election.id)} />
       ) : (
         <>
+          <PollSettings
+            windowDays={windowDays}
+            windowHref={(w) => href({ moyenne: w === AVERAGE_WINDOW_DAYS ? null : String(w), page: null }, "cards-title")}
+            period={period}
+            path={path}
+            keep={{ ...settings, du: null, au: null, periode: null, institut: institutes }}
+            clearDatesHref={href({ du: null, au: null }, "chart-title")}
+            bounds={timeDomain(view.all)}
+          />
           <PollExportLink
             href={exportHref}
             selection={`${compared.length === 0 ? "tous les candidats" : compared.length === 1 ? "candidat sélectionné" : `${compared.length} candidats sélectionnés`}${institutes === null ? "" : `, ${institutes.length} instituts`} ; sondages et moyennes`}
@@ -147,7 +166,7 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
           />
           {view.former.length > 0 ? (
             <p className="-mt-6 mb-10 text-sm text-mute">
-              Plus testés depuis plus de 30 jours :{" "}
+              Plus testés depuis plus de {windowDays} jours :{" "}
               {view.former.map((f) => `${f.subject.name} (${dayMonthYear.format(f.lastPoll)})`).join(", ")}.
             </p>
           ) : null}
@@ -196,7 +215,10 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
               {CHART_PERIODS.map((p) => (
                 <Pill
                   key={p.value}
-                  href={href({ periode: p.value === CHART_PERIODS[0].value ? null : p.value, page: null }, "chart-title")}
+                  href={href(
+                    { periode: p.value === CHART_PERIODS[0].value ? null : p.value, du: null, au: null, page: null },
+                    "chart-title",
+                  )}
                   active={p.value === period.value}
                 >
                   {p.label}
@@ -227,6 +249,7 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
                 height={480}
                 yStep={5}
                 toggleable
+                windowDays={windowDays}
               />
             </div>
             <p className="mt-2 text-sm text-mute">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   CHART_PERIODS,
+  averageWindow,
   chartPeriod,
   COMPARISON_CHART_TYPES,
   comparisonChartType,
@@ -14,16 +15,20 @@ import {
   NoPolls,
   numberFr,
   PollsHeader,
+  periodDates,
   PollExportLink,
+  PollSettings,
   PollTable,
   ReserveBanner,
   requestedPage,
   selectedInstitutes,
   SubjectComparison,
+  timeDomain,
 } from "@/components/poll-parts";
 import { PollRound } from "@/generated/prisma/client";
 import { electionName, getElectionBySlug } from "@/lib/election";
 import { activeReserve, firstRoundClosed } from "@/lib/electoral-reserve";
+import { AVERAGE_WINDOW_DAYS } from "@/lib/poll-average";
 import { POLITICAL_FAMILY_NOTICE } from "@/lib/political-families";
 import { getLatestOtherElectionWithPolls, getPollCards, getSecondRoundView } from "@/lib/polls";
 
@@ -53,7 +58,9 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
   // Réserve électorale (décision 7A) : page figée sur les sondages publiés avant le début de la plage
   const reserve = activeReserve(election, new Date());
   const publishedBefore = reserve?.start ?? null;
-  const view = await getSecondRoundView(election.id, publishedBefore);
+  // Fenêtre de la moyenne au choix (30 par défaut, 60, 90, 120 jours ; choix de Pablo du 15/12/2026)
+  const windowDays = averageWindow(query);
+  const view = await getSecondRoundView(election.id, publishedBefore, windowDays);
   const path = `/${election.slug}/sondages/second-tour`;
   const institutes = selectedInstitutes(query, view.institutes);
   // Après le 1er tour (décision de Pablo du 15/12/2026, option A) : le vrai duel est le seul dont un sondage a fini son
@@ -76,6 +83,16 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
     duel: duel !== null && duel !== defaultDuel ? duel.key : null,
     periode: period.value === CHART_PERIODS[0].value ? null : period.value,
     graphe: chartType.value === COMPARISON_CHART_TYPES[0].value ? null : chartType.value,
+    moyenne: windowDays === AVERAGE_WINDOW_DAYS ? null : String(windowDays),
+    ...periodDates(period),
+  };
+  const exportSettings = {
+    election: election.slug,
+    tour: "2",
+    institut: institutes,
+    moyenne: settings.moyenne,
+    du: settings.du,
+    au: settings.au,
   };
   const href = (changes: Record<string, string | readonly string[] | null>, anchor: string) =>
     `${hrefWith(path, { ...settings, institut: institutes, ...changes })}#${anchor}`;
@@ -110,11 +127,20 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
         <NoPolls election={election} other={await getLatestOtherElectionWithPolls(election.id)} />
       ) : (
         <>
+          <PollSettings
+            windowDays={windowDays}
+            windowHref={(w) => href({ moyenne: w === AVERAGE_WINDOW_DAYS ? null : String(w), page: null }, "compare-subjects")}
+            period={period}
+            path={path}
+            keep={{ ...settings, du: null, au: null, periode: null, institut: institutes }}
+            clearDatesHref={href({ du: null, au: null }, "compare-subjects")}
+            bounds={timeDomain(view.duels.flatMap((d) => d.subjects))}
+          />
           <PollExportLink
-            href={hrefWith("/api/sondages/export", { election: election.slug, tour: "2", duel: duel.key, institut: institutes })}
+            href={hrefWith("/api/sondages/export", { ...exportSettings, duel: duel.key })}
             selection={`duel ${duel.subjects[0].subject.name} – ${duel.subjects[1].subject.name}${institutes === null ? "" : `, ${institutes.length} instituts`} ; sondages et moyennes`}
             all={{
-              href: hrefWith("/api/sondages/export", { election: election.slug, tour: "2", institut: institutes }),
+              href: hrefWith("/api/sondages/export", exportSettings),
               label: "tous les duels",
             }}
           />
@@ -174,7 +200,7 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
             lastTime={duelLastTime(duel)}
             period={period}
             periodHref={(p) =>
-              href({ periode: p.value === CHART_PERIODS[0].value ? null : p.value, hpage: null }, "compare-subjects")
+              href({ periode: p.value === CHART_PERIODS[0].value ? null : p.value, du: null, au: null, hpage: null }, "compare-subjects")
             }
             chartType={chartType}
             hrefForChartType={(t) =>

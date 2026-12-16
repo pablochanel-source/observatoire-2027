@@ -12,7 +12,7 @@ import writeExcelFile, { type Row } from "write-excel-file/node";
 import { PollRound } from "@/generated/prisma/client";
 import { electionName, getElectionBySlug } from "@/lib/election";
 import { activeReserve } from "@/lib/electoral-reserve";
-import { AVERAGE_WINDOW_DAYS } from "@/lib/poll-average";
+import { averageWindowOf } from "@/lib/poll-average";
 import {
   barChartImage,
   chartFrom,
@@ -34,6 +34,8 @@ import {
   type PollExportRow,
   type PollSubject,
   type SubjectSeries,
+  clipSeries,
+  dateRangeOf,
   summaryOf,
 } from "@/lib/polls";
 import {
@@ -67,32 +69,32 @@ function familyOf(subject: PollSubject): string {
   return subject.kind === "candidate" && subject.family ? FAMILY_STYLES[subject.family].label : "—";
 }
 
-const SYNTHESIS_HEADERS = [
+const synthesisHeaders = (days: number) => [
   "Candidat ou personnalité",
   "Statut",
   "Famille politique (indicatif)",
-  "Moyenne sur 30 jours (%)",
-  "Variation sur 30 jours (points)",
-  "Plus bas des sondages sur 30 jours (%)",
-  "Plus haut des sondages sur 30 jours (%)",
-  "Sondages sur 30 jours",
+  `Moyenne sur ${days} jours (%)`,
+  `Variation sur ${days} jours (points)`,
+  `Plus bas des sondages sur ${days} jours (%)`,
+  `Plus haut des sondages sur ${days} jours (%)`,
+  `Sondages sur ${days} jours`,
   "Instituts dans la moyenne",
 ];
 
 /** Une ligne de synthèse : chiffres clés d'un sujet au jour `lastTime` (mêmes calculs que les cartes de la page). */
 function synthesisCells(series: SubjectSeries, lastTime: number): Row {
   const summary = summaryOf(series, lastTime);
-  const from = lastTime - AVERAGE_WINDOW_DAYS * MS_PER_DAY;
+  const from = lastTime - series.windowDays * MS_PER_DAY;
   const polls = series.points.filter((p) => p.fieldworkEnd.getTime() > from && p.values.has(series.subject.key)).length;
   return [
     series.subject.name,
     statusOf(series.subject),
     familyOf(series.subject),
     percent(summary.average?.value ?? null),
-    summary.change30 === null
+    summary.change === null
       ? null
       : {
-          value: Math.round(summary.change30 * 10) / 10,
+          value: Math.round(summary.change * 10) / 10,
           format: "+0.0;-0.0;0.0",
         },
     percent(summary.recentRange?.min ?? null),
@@ -204,6 +206,19 @@ export async function GET(request: NextRequest): Promise<Response> {
     return kept.length === 0 || kept.length === all.length ? null : kept;
   };
   const dayLabel = (time: number) => new Date(time).toLocaleDateString("fr-FR", { timeZone: "UTC" });
+  // Fenêtre de la moyenne et dates libres de la page (choix de Pablo du 15/12/2026) : la synthèse est calculée au
+  // dernier jour de la période ; les autres onglets et les graphiques ne gardent que la période.
+  const windowDays = averageWindowOf(params.get("moyenne"));
+  const range = dateRangeOf(params.get("du"), params.get("au"));
+  const clip = (series: SubjectSeries) => (range === null ? series : clipSeries(series, range));
+  const inRange = (r: PollExportRow) =>
+    range === null || (r.fieldworkEnd.getTime() >= range.from && r.fieldworkEnd.getTime() <= range.to);
+  const endOf = (time: number) => (range === null ? time : Math.min(time, range.to));
+  const chartSpan = (end: number) =>
+    range === null
+      ? `${CHART_PERIOD_DAYS} derniers jours jusqu'au ${dayLabel(end)}`
+      : `du ${dayLabel(range.from)} au ${dayLabel(end)}`;
+  const periodText = range === null ? "toute la campagne" : `du ${dayLabel(range.from)} au ${dayLabel(range.to)}`;
 
   let institutes: string[] | null;
   let perimeter: string;
@@ -215,12 +230,12 @@ export async function GET(request: NextRequest): Promise<Response> {
   let columns: Column[];
   let charts: ChartImage[];
   if (tour === "1") {
-    const view = await getFirstRoundView(election.id, publishedBefore);
+    const view = await getFirstRoundView(election.id, publishedBefore, windowDays);
     institutes = keepInstitutes(view.institutes);
     const asked = new Set(params.getAll("candidat"));
     const chosen = view.all.filter((s) => asked.has(s.subject.key));
     const shown = chosen.length === 0 ? view.current : chosen;
-    const lastTime = view.lastPoll?.getTime() ?? null;
+    const lastTime = view.lastPoll === null ? null : endOf(view.lastPoll.getTime());
     detail = await getPollExportRows(
       election.id,
       PollRound.TOUR_1,
@@ -228,19 +243,20 @@ export async function GET(request: NextRequest): Promise<Response> {
       publishedBefore,
       chosen.length === 0 ? null : chosen.map((s) => s.subject.key),
       "any",
-    );
+    ).then((rows) => rows.filter(inRange));
     perimeter =
       chosen.length === 0 ? "tous les candidats et personnalités testés" : chosen.map((s) => s.subject.name).join(", ");
     situation =
       lastTime === null
         ? "Aucun sondage publié"
-        : `Situation au ${dayLabel(lastTime)} (dernier terrain terminé) ; sujets testés dans les 30 derniers jours`;
+        : `Situation au ${dayLabel(lastTime)} (${range === null ? "dernier terrain terminé" : "fin de la période choisie"}) ; sujets testés dans les ${windowDays} derniers jours`;
     synthesis = [
-      header(SYNTHESIS_HEADERS),
+      header(synthesisHeaders(windowDays)),
       ...(lastTime === null ? [] : shown.map((s) => synthesisCells(s, lastTime))),
     ];
-    columns = shown.map((s) => ({ label: s.subject.name, series: s }));
-    evolution = evolutionSheet(columns, shown, "Évolution de la moyenne sur 30 jours");
+    const clipped = shown.map(clip);
+    columns = clipped.map((s) => ({ label: s.subject.name, series: s }));
+    evolution = evolutionSheet(columns, clipped, `Évolution de la moyenne sur ${windowDays} jours`);
     const ranked = shown.flatMap((s) => {
       const average = lastTime === null ? null : summaryOf(s, lastTime).average;
       return average === null
@@ -258,10 +274,10 @@ export async function GET(request: NextRequest): Promise<Response> {
         ? []
         : [
             lineChartImage(
-              "Évolution de la moyenne sur 30 jours",
-              `${CHART_PERIOD_DAYS} derniers jours jusqu'au ${dayLabel(lastTime)} · tous instituts · personnalités non candidates en pointillés gris`,
+              `Évolution de la moyenne sur ${windowDays} jours`,
+              `${chartSpan(lastTime)} · tous instituts · personnalités non candidates en pointillés gris`,
               shown.map((s) => averageLine(s, s.subject.name)),
-              chartFrom(lastTime),
+              range === null ? chartFrom(lastTime) : range.from,
               lastTime,
             ),
             ...(ranked.length === 0
@@ -269,14 +285,14 @@ export async function GET(request: NextRequest): Promise<Response> {
               : [
                   barChartImage(
                     `Moyenne au ${dayLabel(lastTime)}`,
-                    "Moyenne sur 30 jours, un institut = une voix · sujets sans moyenne (moins de 3 instituts) non représentés",
+                    `Moyenne sur ${windowDays} jours, un institut = une voix · sujets sans moyenne (moins de 3 instituts) non représentés`,
                     ranked,
                   ),
                 ]),
           ];
-    polls = firstRoundPollsSheet(detail, shown);
+    polls = firstRoundPollsSheet(detail, clipped);
   } else {
-    const view = await getSecondRoundView(election.id, publishedBefore);
+    const view = await getSecondRoundView(election.id, publishedBefore, windowDays);
     institutes = keepInstitutes(view.institutes);
     const duel = view.duels.find((d) => d.key === params.get("duel")) ?? null;
     const duels = duel === null ? view.duels : [duel];
@@ -287,14 +303,14 @@ export async function GET(request: NextRequest): Promise<Response> {
       publishedBefore,
       duel === null ? null : duel.subjects.map((s) => s.subject.key),
       "all",
-    );
+    ).then((rows) => rows.filter(inRange));
     const duelName = (d: DuelSeries) => `${d.subjects[0].subject.name} – ${d.subjects[1].subject.name}`;
     const lastOf = (d: DuelSeries) =>
-      Math.max(...d.subjects.flatMap((s) => s.points.map((p) => p.fieldworkEnd.getTime())));
+      endOf(Math.max(...d.subjects.flatMap((s) => s.points.map((p) => p.fieldworkEnd.getTime()))));
     perimeter = duel === null ? "tous les duels testés" : `duel ${duelName(duel)}`;
     situation = "Dernière moyenne de chaque duel, au dernier terrain terminé de ce duel";
     synthesis = [
-      header(["Duel", "Au", ...SYNTHESIS_HEADERS]),
+      header(["Duel", "Au", ...synthesisHeaders(windowDays)]),
       ...duels.flatMap((d) =>
         d.subjects.map((s) => [duelName(d), date(new Date(lastOf(d))), ...synthesisCells(s, lastOf(d))]),
       ),
@@ -303,13 +319,13 @@ export async function GET(request: NextRequest): Promise<Response> {
       d.subjects.map((s, i) => ({
         label:
           duel === null ? `${lastName(s.subject)} (face à ${lastName(d.subjects[1 - i].subject)})` : s.subject.name,
-        series: s,
+        series: clip(s),
       })),
     );
     const featured = duel ?? view.duels[0] ?? null;
     evolution = evolutionSheet(
       columns,
-      featured?.subjects ?? [],
+      (featured?.subjects ?? []).map(clip),
       featured === null ? "Évolution de la moyenne" : `Évolution de la moyenne · ${duelName(featured)}`,
     );
     const duelBars = duels.flatMap((d) => {
@@ -340,9 +356,9 @@ export async function GET(request: NextRequest): Promise<Response> {
         : [
             lineChartImage(
               `Évolution de la moyenne · ${duelName(featured)}`,
-              `${CHART_PERIOD_DAYS} derniers jours jusqu'au ${dayLabel(lastOf(featured))} · moyenne sur 30 jours, tous instituts`,
+              `${chartSpan(lastOf(featured))} · moyenne sur ${windowDays} jours, tous instituts`,
               featured.subjects.map((s) => averageLine(s, s.subject.name)),
-              chartFrom(lastOf(featured)),
+              range === null ? chartFrom(lastOf(featured)) : range.from,
               lastOf(featured),
             ),
           ]),
@@ -352,13 +368,17 @@ export async function GET(request: NextRequest): Promise<Response> {
             duelChartImage(
               duelBars.length === 1 ? "Dernière moyenne du duel" : "Dernière moyenne de chaque duel",
               duelBars.length === 1
-                ? "Au dernier terrain terminé du duel · moyenne sur 30 jours, tous instituts"
+                ? `Au dernier terrain terminé du duel · moyenne sur ${windowDays} jours, tous instituts`
                 : "Au dernier terrain terminé de chaque duel · duels sans moyenne (moins de 3 instituts) non représentés",
               duelBars,
             ),
           ]),
     ];
-    polls = secondRoundPollsSheet(detail, duels, featured);
+    polls = secondRoundPollsSheet(
+      detail,
+      duels,
+      featured === null ? null : { ...featured, subjects: [clip(featured.subjects[0]), clip(featured.subjects[1])] },
+    );
   }
 
   const generatedAt = new Intl.DateTimeFormat("fr-FR", {
@@ -367,10 +387,12 @@ export async function GET(request: NextRequest): Promise<Response> {
     timeStyle: "short",
   }).format(new Date());
   const title = `Sondages du ${tour === "1" ? "1er" : "2nd"} tour · ${electionName(election)} · Observatoire Électoral`;
-  const scope = `Périmètre : ${perimeter} ; instituts : ${institutes === null ? "tous" : institutes.join(", ")}.`;
+  const scope = `Périmètre : ${perimeter} ; instituts : ${institutes === null ? "tous" : institutes.join(", ")} ; période : ${periodText} ; moyenne sur ${windowDays} jours.`;
   const synthesisSheet: Row[] = [
     [{ value: title, fontWeight: "bold", fontSize: 14 }],
-    [`${situation} · moyenne sur 30 jours, tous instituts · familles politiques : ${FAMILY_NOTICE_IN_SENTENCE}.`],
+    [
+      `${situation} · moyenne sur ${windowDays} jours, tous instituts · familles politiques : ${FAMILY_NOTICE_IN_SENTENCE}.`,
+    ],
     [scope],
     [],
     ...synthesis,
@@ -392,7 +414,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     offsetY: charts.slice(0, i).reduce((sum, c) => sum + c.height + 24, 0),
     title: i === 0 ? "Graphique d'évolution" : "Graphique de classement",
   }));
-  const range = (column: number) => ({
+  const columnRange = (column: number) => ({
     from: { row: firstDataRow, column: shift + column },
     to: { row: lastDataRow, column: shift + column },
   });
@@ -432,6 +454,7 @@ export async function GET(request: NextRequest): Promise<Response> {
       { label: "Situation", value: situation },
       { label: "Périmètre", value: perimeter },
       { label: "Instituts", value: institutes === null ? "tous" : institutes.join(", ") },
+      { label: "Période et moyenne", value: `${periodText} ; moyenne sur ${windowDays} jours` },
       ...(reserve
         ? [
             {
@@ -497,14 +520,14 @@ export async function GET(request: NextRequest): Promise<Response> {
       conditionalFormatting:
         lastDataRow >= firstDataRow
           ? [
-              { cellRange: range(4), dataBar: { color: "#B45309" } },
+              { cellRange: columnRange(4), dataBar: { color: "#B45309" } },
               {
-                cellRange: range(5),
+                cellRange: columnRange(5),
                 condition: { operator: ">", value: 0 },
                 style: { textColor: POSITIVE },
               },
               {
-                cellRange: range(5),
+                cellRange: columnRange(5),
                 condition: { operator: "<", value: 0 },
                 style: { textColor: NEGATIVE },
               },
