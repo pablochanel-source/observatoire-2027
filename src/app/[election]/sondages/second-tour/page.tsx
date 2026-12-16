@@ -148,9 +148,6 @@ export default async function SecondRoundPollsPage({ params, searchParams }: Pro
             {numberFr.format(view.pollCount)} sondages de {view.institutes.length} instituts · {view.duels.length} duels testés
             {view.lastPoll ? ` · dernier terrain terminé le ${dayMonthYear.format(view.lastPoll)}` : ""}. Couleurs :{" "}
             {POLITICAL_FAMILY_NOTICE.toLowerCase()}
-            {view.duels.some((d) => d.subjects.some((s) => s.subject.kind === "person"))
-              ? " ; en gris et en italique, les personnalités testées qui ne sont pas candidates"
-              : ""}
             .
           </p>
 

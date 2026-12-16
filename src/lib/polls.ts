@@ -244,7 +244,7 @@ function institutesOf(points: readonly PollPoint[]): string[] {
 }
 
 /**
- * 1er tour : une série par sujet (points de chaque sondage et moyenne quotidienne). Le graphique ne montre que les
+ * 1er tour : une série par candidat (points de chaque sondage et moyenne quotidienne). Le graphique ne montre que les
  * sujets encore testés (choix de Claude du 14/12/2026, à valider) ; ordre : moyenne la plus récente décroissante, puis
  * dernier point, puis nom (ordre factuel, sans choix éditorial).
  */
@@ -256,7 +256,11 @@ export async function getFirstRoundView(
   const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_1, publishedBefore);
   const points = toPollPoints(hypotheses);
   const lastTime = points.length > 0 ? Math.max(...points.map((p) => p.fieldworkEnd.getTime())) : null;
-  const all = [...subjects.values()].map((subject) => seriesOf(points, subject, windowDays));
+  // Seuls les candidats ont une carte, une courbe et une moyenne (décision de Pablo du 16/12/2026, option A) ; les
+  // personnalités testées restent dans le détail de chaque sondage, tel que publié.
+  const all = [...subjects.values()]
+    .filter((subject) => subject.kind === "candidate")
+    .map((subject) => seriesOf(points, subject, windowDays));
   const lastOf = (s: SubjectSeries) => Math.max(...s.points.map((p) => p.fieldworkEnd.getTime()));
   const isCurrent = (s: SubjectSeries) => lastTime !== null && lastOf(s) > lastTime - windowDays * MS_PER_DAY;
   const latestValue = (s: SubjectSeries) => {
@@ -323,7 +327,9 @@ export async function getSecondRoundView(
     const duelKey = keys.join("|");
     byDuel.set(duelKey, [...(byDuel.get(duelKey) ?? []), h]);
   }
+  // Seuls les duels entre candidats ont une carte et une courbe (décision de Pablo du 16/12/2026, option A)
   const duels = [...byDuel]
+    .filter(([duelKey]) => duelKey.split("|").every((key) => subjects.get(key)?.kind === "candidate"))
     .map(([duelKey, duelHypotheses]): DuelSeries => {
       const points = toPollPoints(duelHypotheses);
       const [a, b] = duelKey

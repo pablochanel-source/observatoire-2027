@@ -254,9 +254,6 @@ export default async function FirstRoundPollsPage({ params, searchParams }: Prop
             </div>
             <p className="mt-2 text-sm text-mute">
               Couleurs : {POLITICAL_FAMILY_NOTICE.toLowerCase()}
-              {view.current.some((s) => s.subject.kind === "person")
-                ? " ; en gris et en italique, les personnalités testées qui ne sont pas candidates"
-                : ""}
               . Cliquez sur un nom pour le masquer ou l&apos;afficher : l&apos;échelle se resserre sur les candidats affichés.
               {withPoints ? " Chaque point est un sondage." : ""} Survol : date, moyenne de chaque candidat et sondages du jour.
             </p>
