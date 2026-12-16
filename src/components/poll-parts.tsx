@@ -783,8 +783,8 @@ export function PollSettings({
         ) : null}
       </form>
       <p className="basis-full text-mute">
-        La moyenne de chaque jour compte, pour chaque institut, son dernier sondage des {windowDays} jours précédents ; plus
-        la fenêtre est longue, plus la courbe est lisse et lente à réagir. Les dates choisissent la période des graphiques
+        La moyenne de chaque jour donne une voix à chaque institut : la moyenne de ses sondages des {windowDays} jours
+        précédents ; plus la fenêtre est longue, plus la courbe est lisse et lente à réagir. Les dates choisissent la période des graphiques
         et de l&apos;export.
       </p>
     </section>

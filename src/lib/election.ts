@@ -44,6 +44,11 @@ export async function getCurrentElection(): Promise<Election | null> {
   });
 }
 
+/** Toutes les élections, la plus récente d'abord (choix de l'élection dans l'en-tête). */
+export async function listElections(): Promise<Election[]> {
+  return prisma.election.findMany({ orderBy: { round1Date: "desc" } });
+}
+
 /** Élection par slug, mémorisée pour la requête (layout et page partagent le résultat). */
 export const getElectionBySlug = cache(
   async (slug: string): Promise<Election | null> =>
