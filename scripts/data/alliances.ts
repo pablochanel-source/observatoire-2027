@@ -144,4 +144,44 @@ export const ALLIANCES: AllianceEntry[] = [
       { role: BENEFICIAIRE, candidate: "marine-le-pen" },
     ],
   },
+  // Présidentielle 2027. Accord de coalition des Écologistes avec La France insoumise : annoncé le 30/11/2026, approuvé
+  // par le vote des militants écologistes (10-13/12/2026). Ajout demandé par Pablo le 16/12/2026 (veille non lancée, 6B).
+  {
+    id: "presidentielle-2027-ecologistes-melenchon-accord",
+    election: "presidentielle-2027",
+    type: AllianceType.ACCORD,
+    status: AllianceStatus.ANNONCE,
+    eventDate: "2026-11-30",
+    quote: "On va faire campagne de toutes nos forces pour que Jean-Luc Mélenchon soit au deuxième tour et pour qu'il gagne",
+    previousId: null,
+    // LCP, « Présidentielle 2027 : Marine Tondelier annonce un accord avec LFI pour faire gagner Jean-Luc Mélenchon »
+    // (annonce au 20 Heures de France 2 ; accord soumis au vote des militants du 10 au 13 décembre)
+    sourceUrl:
+      "https://lcp.fr/actualites/presidentielle-2027-marine-tondelier-annonce-un-accord-avec-lfi-pour-faire-gagner-jean",
+    publishedAt: "2026-11-30T20:59:00+01:00",
+    actors: [
+      { role: EMETTEUR, person: "Marine Tondelier", family: PoliticalFamily.ECOLOGISTE },
+      { role: EMETTEUR, party: "Les Écologistes", family: PoliticalFamily.ECOLOGISTE },
+      { role: BENEFICIAIRE, candidate: "jean-luc-melenchon" },
+    ],
+  },
+  {
+    id: "presidentielle-2027-ecologistes-melenchon-accord-vote",
+    election: "presidentielle-2027",
+    type: AllianceType.ACCORD,
+    // Acte concret sourcé : accord approuvé par le vote des militants.
+    status: AllianceStatus.CONFIRME,
+    eventDate: "2026-12-13",
+    quote: "les militant·es des Écologistes ont approuvé à 67% des suffrages exprimés",
+    previousId: "presidentielle-2027-ecologistes-melenchon-accord",
+    // LCP, « Présidentielle 2027 : les Écologistes approuvent leur accord de coalition avec La France insoumise à 67% »
+    // (75 % de participation, résultat annoncé en conférence de presse au siège du parti)
+    sourceUrl:
+      "https://lcp.fr/actualites/presidentielle-2027-les-ecologistes-approuvent-leur-accord-de-coalition-avec-la-france",
+    publishedAt: "2026-12-13T10:09:00+01:00",
+    actors: [
+      { role: EMETTEUR, party: "Les Écologistes", family: PoliticalFamily.ECOLOGISTE },
+      { role: BENEFICIAIRE, candidate: "jean-luc-melenchon" },
+    ],
+  },
 ];
