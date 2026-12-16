@@ -1,11 +1,11 @@
 // Enregistre les candidats déclarés de la présidentielle 2027 (scripts/data/candidats-2027.ts, décisions de Pablo du
 // 16/12/2026). Statut DECLARE ; source : liste LCP des candidatures déclarées. Relançable : chaque candidat est créé ou
-// mis à jour par son slug ; un candidat déjà OFFICIEL (liste du Conseil constitutionnel) n'est pas modifié.
+// mis à jour par son slug, avec sa photo (PHOTOS_2027) ; un candidat déjà OFFICIEL (liste du Conseil constitutionnel) n'est pas modifié.
 // Usage : npx tsx scripts/import-candidats-2027.ts
 import "dotenv/config";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { CandidateStatus, PrismaClient } from "../src/generated/prisma/client";
-import { DECLARED_CANDIDATES_2027, DECLARED_LIST_SOURCE, NUANCE_SOURCE_URL } from "./data/candidats-2027";
+import { DECLARED_CANDIDATES_2027, DECLARED_LIST_SOURCE, NUANCE_SOURCE_URL, PHOTOS_2027 } from "./data/candidats-2027";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -26,6 +26,10 @@ async function main() {
   if (new Set(slugs).size !== slugs.length) {
     throw new Error("Slug en double dans scripts/data/candidats-2027.ts.");
   }
+  const withoutPhoto = slugs.filter((slug) => !(slug in PHOTOS_2027));
+  if (withoutPhoto.length > 0) {
+    throw new Error(`Photo absente de PHOTOS_2027 : ${withoutPhoto.join(", ")}.`);
+  }
   const official = await prisma.candidate.findMany({
     where: { electionId: election.id, slug: { in: slugs }, status: CandidateStatus.OFFICIEL },
     select: { slug: true },
@@ -35,12 +39,17 @@ async function main() {
 
   await prisma.$transaction(
     DECLARED_CANDIDATES_2027.filter((c) => !officialSlugs.has(c.slug)).map((c) => {
+      const photo = PHOTOS_2027[c.slug];
       const data = {
         fullName: c.fullName,
         party: c.party,
         politicalNuance: c.nuance,
         politicalNuanceSourceUrl: c.nuance === null ? null : NUANCE_SOURCE_URL,
         politicalFamily: c.family,
+        photoUrl: photo.url,
+        photoCredit: photo.credit,
+        photoLicense: photo.license,
+        photoSourceUrl: photo.sourceUrl,
         status: CandidateStatus.DECLARE,
         sourceUrl: DECLARED_LIST_SOURCE.url,
         publishedAt,
