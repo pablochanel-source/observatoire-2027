@@ -104,7 +104,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const POLL_METHOD_RULE = {
   label: "moyenne des sondages",
   sentence:
-    "Tous les sondages publiés sont affichés. La courbe est la moyenne sur 30 jours (60, 90 ou 120 jours au choix) où chaque institut compte une fois, avec son dernier sondage ; un sondage qui teste plusieurs hypothèses compte une fois, avec la moyenne de ses hypothèses. Pas de courbe avec moins de 3 instituts. Les marges d'erreur sont calculées à 95 % à partir de l'échantillon, comme dans les notices.",
+    "Tous les sondages publiés sont affichés. La courbe est la moyenne sur 30 jours (60, 90 ou 120 jours au choix) où chaque institut compte une fois, avec la moyenne de ses sondages de la période ; un sondage qui teste plusieurs hypothèses compte une fois, avec la moyenne de ses hypothèses. Pas de courbe avec moins de 3 instituts. Les marges d'erreur sont calculées à 95 % à partir de l'échantillon, comme dans les notices.",
   sourceLabel: "Sources et crédits",
 } as const;
 

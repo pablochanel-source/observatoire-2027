@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ElectionSwitcher } from "@/components/election-switcher";
 import { ModuleNav } from "@/components/module-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { electionName, getElectionBySlug } from "@/lib/election";
+import { electionName, getElectionBySlug, listElections } from "@/lib/election";
 import { sourcesHref } from "@/lib/sources";
 
 export default async function ElectionLayout({
@@ -18,6 +19,7 @@ export default async function ElectionLayout({
   if (!election) {
     notFound();
   }
+  const elections = await listElections();
 
   return (
     <>
@@ -32,7 +34,10 @@ export default async function ElectionLayout({
               Observatoire Électoral
             </p>
             <div className="flex items-center gap-3">
-              <p className="text-[15px] font-semibold">{electionName(election)}</p>
+              <ElectionSwitcher
+                elections={elections.map((e) => ({ slug: e.slug, label: electionName(e) }))}
+                current={election.slug}
+              />
               <ThemeToggle />
             </div>
           </div>

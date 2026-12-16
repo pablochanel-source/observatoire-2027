@@ -2,9 +2,11 @@
 // Fonctions pures, sans accès à la base : testables et réutilisables côté serveur.
 // - 4A : un sondage = un point par candidat ; s'il teste plusieurs hypothèses, le point est la moyenne de ses scores
 //   dans les hypothèses où il figure.
-// - 3A : moyenne sur 30 jours, un institut = une voix : pour chaque institut, seul son dernier sondage de la fenêtre
-//   (date de fin de terrain) qui teste ce candidat compte.
+// - 3A : moyenne sur 30 jours, un institut = une voix.
 // - 15/12/2026 (choix de Pablo) : fenêtre au choix, 30 (par défaut), 60, 90 ou 120 jours.
+// - 16/12/2026 (choix de Pablo, option A) : la voix d'un institut est la moyenne de tous ses sondages de la fenêtre
+//   (date de fin de terrain) qui testent ce candidat, et non plus son seul dernier sondage : avec le dernier sondage,
+//   tous les instituts publiant chaque mois, 60, 90 et 120 jours donnaient le même score que 30 jours.
 
 /** Durée par défaut de la fenêtre de la moyenne glissante (cahier des charges §2). */
 export const AVERAGE_WINDOW_DAYS = 30;
@@ -92,10 +94,9 @@ export function toPollPoints(hypotheses: readonly HypothesisInput[]): PollPoint[
 }
 
 /**
- * Moyenne d'un sujet au jour `date` (3A) : sondages dont la fin de terrain est dans les `windowDays` jours qui finissent ce jour
- * (inclus) ; pour chaque institut, son sondage le plus récent qui teste le sujet ; si un institut a plusieurs sondages
- * finis ce même jour le plus récent, ils comptent ensemble pour une voix (moyenne de leurs valeurs).
- * Retourne null si moins de AVERAGE_MIN_INSTITUTES instituts.
+ * Moyenne d'un sujet au jour `date` (3A, précisée le 16/12/2026) : sondages dont la fin de terrain est dans les `windowDays`
+ * jours qui finissent ce jour (inclus) ; chaque institut compte pour une voix, la moyenne de tous ses sondages de la
+ * fenêtre qui testent le sujet. Retourne null si moins de AVERAGE_MIN_INSTITUTES instituts.
  */
 export function averageAt(
   points: readonly PollPoint[],
@@ -105,17 +106,15 @@ export function averageAt(
 ): AveragePoint | null {
   const end = date.getTime();
   const start = end - (windowDays - 1) * MS_PER_DAY;
-  const latest = new Map<string, { time: number; values: number[] }>();
+  const byInstitute = new Map<string, number[]>();
   for (const point of points) {
     const value = point.values.get(subject);
     const time = point.fieldworkEnd.getTime();
     if (value === undefined || time < start || time > end) continue;
-    const current = latest.get(point.institute);
-    if (!current || time > current.time) latest.set(point.institute, { time, values: [value] });
-    else if (time === current.time) current.values.push(value);
+    byInstitute.set(point.institute, [...(byInstitute.get(point.institute) ?? []), value]);
   }
-  if (latest.size < AVERAGE_MIN_INSTITUTES) return null;
-  const votes = [...latest.values()].map((l) => l.values.reduce((a, b) => a + b, 0) / l.values.length);
+  if (byInstitute.size < AVERAGE_MIN_INSTITUTES) return null;
+  const votes = [...byInstitute.values()].map((values) => values.reduce((a, b) => a + b, 0) / values.length);
   return { date, value: votes.reduce((a, b) => a + b, 0) / votes.length, institutes: votes.length };
 }
 
