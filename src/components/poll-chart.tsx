@@ -154,10 +154,12 @@ function ReadingBox({
   reading,
   top,
   plotHeight,
+  windowDays,
 }: {
   reading: Reading;
   top: number;
   plotHeight: number;
+  windowDays: number;
 }) {
   const onRight = reading.left < reading.plotWidth * 0.6;
   return (
@@ -195,7 +197,7 @@ function ReadingBox({
           {dayFr.format(new Date(reading.day))}
         </p>
         {reading.rows.length > 0 ? (
-          <p className="text-xs text-mute">Moyenne sur 30 jours</p>
+          <p className="text-xs text-mute">Moyenne sur {windowDays} jours</p>
         ) : null}
         {reading.rows.map((r) => (
           <p key={r.key} className="flex items-center gap-2">
@@ -264,6 +266,8 @@ type Props = {
    * des pourcentages, qui part toujours de 0, se resserre sur les sujets affichés.
    */
   toggleable?: boolean;
+  /** Fenêtre de la moyenne, en jours (30 par défaut, 60, 90 ou 120), rappelée dans la lecture au survol */
+  windowDays: number;
 };
 
 export function PollChart({
@@ -273,6 +277,7 @@ export function PollChart({
   yStep,
   yMax: fixedMax,
   toggleable = false,
+  windowDays,
 }: Props) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [reading, setReading] = useState<Reading | null>(null);
@@ -435,6 +440,7 @@ export function PollChart({
             reading={reading}
             top={MARGIN.top}
             plotHeight={plotHeight}
+            windowDays={windowDays}
           />
         ) : null}
         <ResponsiveContainer width="100%" height="100%">

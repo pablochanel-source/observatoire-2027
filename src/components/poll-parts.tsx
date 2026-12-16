@@ -7,10 +7,14 @@ import { SourceLink } from "@/components/source-link";
 import type { Election } from "@/generated/prisma/client";
 import { electionName } from "@/lib/election";
 import type { ReserveWindow } from "@/lib/electoral-reserve";
+import { AVERAGE_WINDOW_DAYS, AVERAGE_WINDOWS, type AverageWindow, averageWindowOf } from "@/lib/poll-average";
 import { familyColor } from "@/lib/political-families";
 import {
   POLL_LAW_RULE,
   POLL_METHOD_RULE,
+  clipSeries,
+  type DateRange,
+  dateRangeOf,
   type DuelSeries,
   type PollCard,
   type PollDetail,
@@ -453,7 +457,13 @@ export function InstituteComparison({
           <p className="text-sm text-mute">Aucun sondage de ces deux instituts ne teste ce sujet.</p>
         ) : (
           <>
-            <PollChart series={compared} domain={timeDomain([subject as SubjectSeries])} height={360} yStep={5} />
+            <PollChart
+              series={compared}
+              domain={timeDomain([subject as SubjectSeries])}
+              height={360}
+              yStep={5}
+              windowDays={(subject as SubjectSeries).windowDays}
+            />
             <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
               {compared.map((c, i) => (
                 <li key={c.key} className="flex items-baseline justify-between gap-3 border-b border-line py-1">
@@ -534,7 +544,7 @@ const monthYear = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "sh
 
 /**
  * Piste B (choix de Pablo du 14/12/2026) : une carte par sujet encore testé, dans l'ordre des moyennes (ordre factuel) :
- * photo, moyenne, variation sur 30 jours, petite courbe des 6 derniers mois à sa propre échelle, plus bas et plus haut
+ * photo, moyenne, variation sur la fenêtre de la moyenne, petite courbe des 6 derniers mois à sa propre échelle, plus bas et plus haut
  * des sondages des 30 derniers jours.
  */
 export function SubjectCards({
@@ -565,7 +575,7 @@ export function SubjectCards({
   return (
     <section aria-labelledby="cards-title" className="mb-10">
       <h2 id="cards-title" className="mb-1 font-display text-[22px] font-bold">
-        Moyenne sur 30 jours
+        Moyenne sur {series[0]?.windowDays ?? AVERAGE_WINDOW_DAYS} jours
       </h2>
       <p className="mb-4 text-sm text-mute">
         Une carte par candidat, de la plus haute à la plus basse moyenne. Chaque petite courbe
@@ -624,7 +634,7 @@ export function SubjectCards({
                   {summary.average ? `${percentFr.format(summary.average.value)} %` : "—"}
                 </span>
                 <span className="text-right text-[13px] text-mute">
-                  {summary.average ? `${changeLabel(summary.change30)} / 30 j` : "pas de moyenne (moins de 3 instituts)"}
+                  {summary.average ? `${changeLabel(summary.change)} / ${s.windowDays} j` : "pas de moyenne (moins de 3 instituts)"}
                 </span>
               </div>
               <Sparkline lines={[{ series: s, color: colorOf(s.subject) }]} from={from} />
@@ -660,10 +670,102 @@ export const CHART_PERIODS = [
   { value: "6m", label: "6 mois", days: 182 },
   { value: "tout", label: "Toute la campagne", days: null },
 ] as const;
-export type ChartPeriod = (typeof CHART_PERIODS)[number];
+/** Période du graphique : un choix de CHART_PERIODS, ou des dates libres (?du=&au=, prioritaires ; demande du 15/12/2026). */
+export type ChartPeriod =
+  | (typeof CHART_PERIODS)[number]
+  | { value: "dates"; label: string; days: null; range: DateRange };
 
 export function chartPeriod(query: SearchQuery): ChartPeriod {
+  const range = dateRangeOf(query.du, query.au);
+  if (range !== null) {
+    return {
+      value: "dates",
+      label: `du ${dayMonthYear.format(new Date(range.from))} au ${dayMonthYear.format(new Date(range.to))}`,
+      days: null,
+      range,
+    };
+  }
   return CHART_PERIODS.find((p) => p.value === query.periode) ?? CHART_PERIODS[0];
+}
+
+/** Valeurs ?du= et ?au= à garder dans les liens (null sans dates libres). */
+export function periodDates(period: ChartPeriod): { du: string | null; au: string | null } {
+  if (period.value !== "dates") return { du: null, au: null };
+  const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+  return { du: iso(period.range.from), au: iso(period.range.to) };
+}
+
+/** Fenêtre de la moyenne demandée (?moyenne=), 30 jours par défaut. */
+export function averageWindow(query: SearchQuery): AverageWindow {
+  return averageWindowOf(query.moyenne);
+}
+
+/**
+ * Réglages communs aux deux tours (demande de Pablo du 15/12/2026, option A) : fenêtre de la moyenne (30, 60, 90 ou
+ * 120 jours) et période en dates libres pour les graphiques et l'export. Formulaire envoyé au serveur (sans JavaScript).
+ */
+export function PollSettings({
+  windowDays,
+  windowHref,
+  period,
+  path,
+  keep,
+  clearDatesHref,
+  bounds,
+}: {
+  windowDays: AverageWindow;
+  windowHref: (w: AverageWindow) => string;
+  period: ChartPeriod;
+  path: string;
+  /** Réglages gardés en champs cachés quand on envoie les dates (sans du, au, periode) */
+  keep: Record<string, string | readonly string[] | null>;
+  clearDatesHref: string;
+  /** Premier et dernier jour des sondages du tour, bornes des champs de date */
+  bounds: [number, number];
+}) {
+  const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+  const dates = periodDates(period);
+  return (
+    <section aria-label="Réglages" className="mb-8 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border border-line p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">Moyenne sur</span>
+        {AVERAGE_WINDOWS.map((w) => (
+          <Pill key={w} href={windowHref(w)} active={w === windowDays}>
+            {w} jours
+          </Pill>
+        ))}
+      </div>
+      <form action={path} method="get" className="flex flex-wrap items-center gap-2">
+        {Object.entries(keep).flatMap(([key, value]) =>
+          value === null ? [] : (typeof value === "string" ? [value] : value).map((v) => (
+            <input key={`${key}-${v}`} type="hidden" name={key} value={v} />
+          )),
+        )}
+        <span className="font-semibold">Période</span>
+        <label className="inline-flex items-center gap-1.5">
+          du
+          <input type="date" name="du" required defaultValue={dates.du ?? ""} min={iso(bounds[0])} max={iso(bounds[1])} className="rounded-lg border border-line bg-bg px-2 py-1" />
+        </label>
+        <label className="inline-flex items-center gap-1.5">
+          au
+          <input type="date" name="au" required defaultValue={dates.au ?? ""} min={iso(bounds[0])} max={iso(bounds[1])} className="rounded-lg border border-line bg-bg px-2 py-1" />
+        </label>
+        <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-bg">
+          Afficher
+        </button>
+        {period.value === "dates" ? (
+          <Link href={clearDatesHref} className="text-blue underline">
+            Effacer les dates
+          </Link>
+        ) : null}
+      </form>
+      <p className="basis-full text-mute">
+        La moyenne de chaque jour compte, pour chaque institut, son dernier sondage des {windowDays} jours précédents ; plus
+        la fenêtre est longue, plus la courbe est lisse et lente à réagir. Les dates choisissent la période des graphiques
+        et de l&apos;export.
+      </p>
+    </section>
+  );
 }
 
 /** Séries limitées à la période ; points de chaque sondage seulement si demandés (?points=1). */
@@ -673,6 +775,12 @@ export function chartWindow(
   lastTime: number | null,
   withPoints: boolean,
 ): SubjectSeries[] {
+  if (period.value === "dates") {
+    return list.map((s) => {
+      const clipped = clipSeries(s, period.range);
+      return { ...clipped, points: withPoints ? clipped.points : [] };
+    });
+  }
   const from = period.days === null || lastTime === null ? -Infinity : lastTime - period.days * 24 * 60 * 60 * 1000;
   return list.map((s) => ({
     ...s,
@@ -979,6 +1087,7 @@ export function SubjectComparison({
         />
       ) : (
         <PollChart
+          windowDays={subjects[0]?.windowDays ?? AVERAGE_WINDOW_DAYS}
           series={toChartSeries(windowed, details).map((s, i) => ({ ...s, color: colors[i] }))}
           domain={timeDomain(windowed)}
           height={380}
@@ -988,7 +1097,7 @@ export function SubjectComparison({
       <p className="mt-2 text-sm text-mute">
         {chartType.value === "colonnes"
           ? `Une colonne par candidat et par sondage, du plus ancien au plus récent ; survol : institut, commanditaire, dates. Sondages des ${columnsCount} plus récents qui testent au moins l'un d'eux.`
-          : `Moyenne glissante sur 30 jours${chartType.value === "points" ? ", et chaque sondage en point ; survol : institut, dates, échantillon" : ""}${periodHref ? "" : ". Période réglée avec le graphique « Évolution »"}.`}{" "}
+          : `Moyenne glissante sur ${subjects[0]?.windowDays ?? AVERAGE_WINDOW_DAYS} jours${chartType.value === "points" ? ", et chaque sondage en point ; survol : institut, dates, échantillon" : ""}${periodHref ? "" : ". Période réglée avec le graphique « Évolution »"}.`}{" "}
         {title !== undefined ? "Dernière moyenne" : "Moyenne actuelle"} à droite de chaque nom ; tous instituts, quels que soient
         ceux cochés plus bas.
       </p>
@@ -1006,7 +1115,7 @@ export function duelLastTime(duel: DuelSeries): number {
 
 /**
  * Cartes des duels du 2nd tour (même présentation que le 1er tour, demande de Pablo du 15/12/2026), du plus testé au
- * moins testé : dernière moyenne de chaque candidat du duel, variation sur 30 jours, petite courbe commune des 6 derniers
+ * moins testé : dernière moyenne de chaque candidat du duel, variation sur la fenêtre de la moyenne, petite courbe commune des 6 derniers
  * mois de test ; un duel sans moyenne (moins de 3 instituts) montre son dernier sondage. Un clic ouvre le duel.
  */
 export function DuelCards({
@@ -1066,7 +1175,7 @@ export function DuelCards({
                     from={lastTime - 182 * 24 * 60 * 60 * 1000}
                   />
                   <span className="text-[13px] text-mute">
-                    {duel.subjects[0].subject.name.split(" ").slice(1).join(" ")} {changeLabel(summaries[0].change30)} / 30 j
+                    {duel.subjects[0].subject.name.split(" ").slice(1).join(" ")} {changeLabel(summaries[0].change)} / {duel.subjects[0].windowDays} j
                   </span>
                 </>
               ) : (

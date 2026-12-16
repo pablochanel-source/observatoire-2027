@@ -12,6 +12,7 @@ import {
   type ImageStrip,
   lineChartImage,
 } from "@/lib/poll-chart-image";
+import { AVERAGE_WINDOW_DAYS } from "@/lib/poll-average";
 import type { DuelSeries, PollExportRow, PollSubject, SubjectSeries } from "@/lib/polls";
 
 export const NOT_GIVEN = "Non communiqué";
@@ -129,7 +130,7 @@ function periodOf(lines: readonly SubjectSeries[]): { from: number; to: number }
 }
 
 /**
- * Onglet Évolution : moyenne sur 30 jours semaine par semaine (le lundi), de la plus récente à la plus ancienne, un
+ * Onglet Évolution : moyenne glissante semaine par semaine (le lundi), de la plus récente à la plus ancienne, un
  * sujet par colonne ; graphique de toute la période pour `chartSeries` (1er tour : les sujets du tableau ; 2nd tour :
  * le duel mis en avant).
  */
@@ -138,6 +139,7 @@ export function evolutionSheet(
   chartSeries: readonly SubjectSeries[],
   chartTitle: string,
 ): ReadableSheet {
+  const days = columns[0]?.series.windowDays ?? AVERAGE_WINDOW_DAYS;
   const byDay = columns.map((c) => new Map(c.series.average.map((a) => [utcDay(a.date), a.value])));
   const mondays = [...new Set(columns.flatMap((c) => c.series.average.map((a) => utcDay(a.date))))]
     .filter((day) => new Date(day).getUTCDay() === 1)
@@ -155,13 +157,13 @@ export function evolutionSheet(
       ? null
       : lineChartImage(
           chartTitle,
-          "Moyenne sur 30 jours, tous instituts, sur toute la période disponible",
+          `Moyenne sur ${days} jours, tous instituts, sur la période choisie`,
           chartSeries.map((s) => fullLine(s, s.subject.name, false)),
           period.from,
           period.to,
         );
   return withChart(
-    "Moyenne sur 30 jours, semaine par semaine (%)",
+    `Moyenne sur ${days} jours, semaine par semaine (%)`,
     "Une ligne par semaine (valeur du lundi), de la plus récente à la plus ancienne. Plus la case est foncée, plus le score est haut pour ce candidat. La moyenne jour par jour est sur la page Sondages.",
     chart,
     [
@@ -186,6 +188,7 @@ function monthBand(time: number, labels: string[], colors: (string | null)[]): R
  * hypothèses, décision 4A) ; les autres personnalités testées restent dans l'onglet Détail.
  */
 export function firstRoundPollsSheet(rows: PollExportRow[], subjects: SubjectSeries[]): ReadableSheet {
+  const days = subjects[0]?.windowDays ?? AVERAGE_WINDOW_DAYS;
   const keys = subjects.map((s) => s.subject.key);
   const polls = new Map<string, { info: PollExportRow; values: Map<string, number[]> }>();
   for (const r of rows) {
@@ -234,7 +237,7 @@ export function firstRoundPollsSheet(rows: PollExportRow[], subjects: SubjectSer
       ? null
       : lineChartImage(
           "Tous les sondages et la moyenne",
-          "Un point par sondage, la courbe est la moyenne sur 30 jours (tous instituts)",
+          `Un point par sondage, la courbe est la moyenne sur ${days} jours (tous instituts)`,
           subjects.map((s) => fullLine(s, s.subject.name, true)),
           period.from,
           period.to,
@@ -253,6 +256,7 @@ export function secondRoundPollsSheet(
   duels: readonly DuelSeries[],
   featured: DuelSeries | null,
 ): ReadableSheet {
+  const days = featured?.subjects[0].windowDays ?? AVERAGE_WINDOW_DAYS;
   const rank = new Map(duels.flatMap((d) => d.subjects.map((s, i) => [`${d.key}#${s.subject.key}`, i] as const)));
   const byHypothesis = new Map<string, PollExportRow[]>();
   for (const r of rows) {
@@ -295,7 +299,7 @@ export function secondRoundPollsSheet(
       ? null
       : lineChartImage(
           `Tous les sondages du duel ${featured.subjects[0].subject.name} – ${featured.subjects[1].subject.name}`,
-          "Un point par sondage, la courbe est la moyenne sur 30 jours (tous instituts)",
+          `Un point par sondage, la courbe est la moyenne sur ${days} jours (tous instituts)`,
           chartSeries.map((s) => fullLine(s, s.subject.name, true)),
           period.from,
           period.to,

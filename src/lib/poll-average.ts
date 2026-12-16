@@ -4,9 +4,19 @@
 //   dans les hypothèses où il figure.
 // - 3A : moyenne sur 30 jours, un institut = une voix : pour chaque institut, seul son dernier sondage de la fenêtre
 //   (date de fin de terrain) qui teste ce candidat compte.
+// - 15/12/2026 (choix de Pablo) : fenêtre au choix, 30 (par défaut), 60, 90 ou 120 jours.
 
-/** Durée de la fenêtre de la moyenne glissante (cahier des charges §2). */
+/** Durée par défaut de la fenêtre de la moyenne glissante (cahier des charges §2). */
 export const AVERAGE_WINDOW_DAYS = 30;
+
+/** Fenêtres proposées (?moyenne=60), en jours ; la première est celle par défaut. */
+export const AVERAGE_WINDOWS = [30, 60, 90, 120] as const;
+export type AverageWindow = (typeof AVERAGE_WINDOWS)[number];
+
+/** Fenêtre demandée dans l'adresse (?moyenne=), 30 jours si absente ou inconnue. */
+export function averageWindowOf(value: string | string[] | null | undefined): AverageWindow {
+  return AVERAGE_WINDOWS.find((w) => String(w) === value) ?? AVERAGE_WINDOW_DAYS;
+}
 
 /**
  * Nombre minimal d'instituts différents dans la fenêtre pour afficher une moyenne ; en dessous, points seuls
@@ -51,7 +61,10 @@ export function toPollPoints(hypotheses: readonly HypothesisInput[]): PollPoint[
     if (!group) {
       group = { first: h, sums: new Map() };
       groups.set(h.pollGroup, group);
-    } else if (group.first.institute !== h.institute || group.first.fieldworkEnd.getTime() !== h.fieldworkEnd.getTime()) {
+    } else if (
+      group.first.institute !== h.institute ||
+      group.first.fieldworkEnd.getTime() !== h.fieldworkEnd.getTime()
+    ) {
       throw new Error(`Sondage ${h.pollGroup} : institut ou date de fin de terrain différents selon l'hypothèse.`);
     }
     for (const [subject, value] of h.scores) {
@@ -70,14 +83,19 @@ export function toPollPoints(hypotheses: readonly HypothesisInput[]): PollPoint[
 }
 
 /**
- * Moyenne d'un sujet au jour `date` (3A) : sondages dont la fin de terrain est dans les 30 jours qui finissent ce jour
+ * Moyenne d'un sujet au jour `date` (3A) : sondages dont la fin de terrain est dans les `windowDays` jours qui finissent ce jour
  * (inclus) ; pour chaque institut, son sondage le plus récent qui teste le sujet ; si un institut a plusieurs sondages
  * finis ce même jour le plus récent, ils comptent ensemble pour une voix (moyenne de leurs valeurs).
  * Retourne null si moins de AVERAGE_MIN_INSTITUTES instituts.
  */
-export function averageAt(points: readonly PollPoint[], subject: string, date: Date): AveragePoint | null {
+export function averageAt(
+  points: readonly PollPoint[],
+  subject: string,
+  date: Date,
+  windowDays: AverageWindow = AVERAGE_WINDOW_DAYS,
+): AveragePoint | null {
   const end = date.getTime();
-  const start = end - (AVERAGE_WINDOW_DAYS - 1) * MS_PER_DAY;
+  const start = end - (windowDays - 1) * MS_PER_DAY;
   const latest = new Map<string, { time: number; values: number[] }>();
   for (const point of points) {
     const value = point.values.get(subject);
@@ -93,12 +111,16 @@ export function averageAt(points: readonly PollPoint[], subject: string, date: D
 }
 
 /** Courbe quotidienne d'un sujet, du premier au dernier jour où il est testé ; jours sans moyenne omis. */
-export function averageSeries(points: readonly PollPoint[], subject: string): AveragePoint[] {
+export function averageSeries(
+  points: readonly PollPoint[],
+  subject: string,
+  windowDays: AverageWindow = AVERAGE_WINDOW_DAYS,
+): AveragePoint[] {
   const times = points.filter((p) => p.values.has(subject)).map((p) => p.fieldworkEnd.getTime());
   if (times.length === 0) return [];
   const series: AveragePoint[] = [];
   for (let t = Math.min(...times); t <= Math.max(...times); t += MS_PER_DAY) {
-    const point = averageAt(points, subject, new Date(t));
+    const point = averageAt(points, subject, new Date(t), windowDays);
     if (point) series.push(point);
   }
   return series;

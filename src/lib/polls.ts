@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import { PollRound, type PoliticalFamily } from "@/generated/prisma/client";
 import {
-  AVERAGE_WINDOW_DAYS,
+  type AverageWindow,
   averageSeries,
   marginOfError,
   toPollPoints,
@@ -23,33 +23,66 @@ export type PollSubject =
     }
   | { key: string; kind: "person"; name: string };
 
-export type SubjectSeries = { subject: PollSubject; points: PollPoint[]; average: AveragePoint[] };
+export type SubjectSeries = {
+  subject: PollSubject;
+  points: PollPoint[];
+  average: AveragePoint[];
+  /** Fenêtre de la moyenne, en jours (30 par défaut, 60, 90 ou 120 au choix) */
+  windowDays: AverageWindow;
+};
 
 /** Chiffres clés d'un sujet au jour `lastTime` (piste A de la page Sondages, choix de Pablo du 14/12/2026). */
 export type SubjectSummary = {
   /** Moyenne du jour, null si moins de 3 instituts */
   average: AveragePoint | null;
-  /** Moyenne du jour moins celle d'il y a 30 jours, null si l'une des deux manque */
-  change30: number | null;
-  /** Plus bas et plus haut score des sondages des 30 derniers jours (tous instituts), null si aucun */
+  /** Moyenne du jour moins celle d'il y a `windowDays` jours, null si l'une des deux manque */
+  change: number | null;
+  /** Plus bas et plus haut score des sondages des `windowDays` derniers jours (tous instituts), null si aucun */
   recentRange: { min: number; max: number } | null;
 };
 
 export function summaryOf(series: SubjectSeries, lastTime: number | null): SubjectSummary {
-  if (lastTime === null) return { average: null, change30: null, recentRange: null };
+  if (lastTime === null) return { average: null, change: null, recentRange: null };
+  const span = series.windowDays * MS_PER_DAY;
   const at = (time: number) => series.average.find((a) => a.date.getTime() === time) ?? null;
   const average = at(lastTime);
-  const before = at(lastTime - AVERAGE_WINDOW_DAYS * MS_PER_DAY);
+  const before = at(lastTime - span);
   const recent = series.points
-    .filter((p) => p.fieldworkEnd.getTime() > lastTime - AVERAGE_WINDOW_DAYS * MS_PER_DAY)
+    .filter((p) => p.fieldworkEnd.getTime() > lastTime - span)
     .flatMap((p) => {
       const value = p.values.get(series.subject.key);
       return value === undefined ? [] : [value];
     });
   return {
     average,
-    change30: average && before ? average.value - before.value : null,
+    change: average && before ? average.value - before.value : null,
     recentRange: recent.length > 0 ? { min: Math.min(...recent), max: Math.max(...recent) } : null,
+  };
+}
+
+/** Période choisie par dates libres (?du=AAAA-MM-JJ&au=AAAA-MM-JJ), jours inclus, en millisecondes UTC (minuit). */
+export type DateRange = { from: number; to: number };
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Lit ?du= et ?au= ; null si l'un manque, est mal écrit ou si du est après au. */
+export function dateRangeOf(
+  du: string | string[] | null | undefined,
+  au: string | string[] | null | undefined,
+): DateRange | null {
+  if (typeof du !== "string" || typeof au !== "string" || !ISO_DAY.test(du) || !ISO_DAY.test(au)) return null;
+  const from = Date.parse(`${du}T00:00:00Z`);
+  const to = Date.parse(`${au}T00:00:00Z`);
+  return Number.isNaN(from) || Number.isNaN(to) || from > to ? null : { from, to };
+}
+
+/** Série limitée aux sondages et aux jours de moyenne de la période. */
+export function clipSeries(series: SubjectSeries, range: DateRange): SubjectSeries {
+  const inside = (time: number) => time >= range.from && time <= range.to;
+  return {
+    ...series,
+    points: series.points.filter((p) => inside(p.fieldworkEnd.getTime())),
+    average: series.average.filter((a) => inside(a.date.getTime())),
   };
 }
 
@@ -65,7 +98,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const POLL_METHOD_RULE = {
   label: "moyenne des sondages",
   sentence:
-    "Tous les sondages publiés sont affichés. La courbe est la moyenne sur 30 jours où chaque institut compte une fois, avec son dernier sondage ; un sondage qui teste plusieurs hypothèses compte une fois, avec la moyenne de ses hypothèses. Pas de courbe avec moins de 3 instituts. Les marges d'erreur sont calculées à 95 % à partir de l'échantillon, comme dans les notices.",
+    "Tous les sondages publiés sont affichés. La courbe est la moyenne sur 30 jours (60, 90 ou 120 jours au choix) où chaque institut compte une fois, avec son dernier sondage ; un sondage qui teste plusieurs hypothèses compte une fois, avec la moyenne de ses hypothèses. Pas de courbe avec moins de 3 instituts. Les marges d'erreur sont calculées à 95 % à partir de l'échantillon, comme dans les notices.",
   sourceLabel: "Sources et crédits",
 } as const;
 
@@ -83,7 +116,12 @@ export const POLL_LAW_RULE = {
 type ScoreRow = {
   candidateId: string | null;
   personName: string | null;
-  candidate: { fullName: string; slug: string; politicalFamily: PoliticalFamily | null; photoUrl: string | null } | null;
+  candidate: {
+    fullName: string;
+    slug: string;
+    politicalFamily: PoliticalFamily | null;
+    photoUrl: string | null;
+  } | null;
 };
 
 function subjectOf(score: ScoreRow): PollSubject {
@@ -167,12 +205,17 @@ export type PollDetail = {
   hypotheses: number;
 };
 
-function seriesOf(points: PollPoint[], subject: PollSubject): SubjectSeries {
-  return { subject, points: points.filter((p) => p.values.has(subject.key)), average: averageSeries(points, subject.key) };
+function seriesOf(points: PollPoint[], subject: PollSubject, windowDays: AverageWindow): SubjectSeries {
+  return {
+    subject,
+    points: points.filter((p) => p.values.has(subject.key)),
+    average: averageSeries(points, subject.key, windowDays),
+    windowDays,
+  };
 }
 
 export type FirstRoundView = {
-  /** Sujets encore testés : au moins un sondage dans les 30 jours qui finissent au dernier sondage */
+  /** Sujets encore testés : au moins un sondage dans la fenêtre de la moyenne qui finit au dernier sondage */
   current: SubjectSeries[];
   /** Sujets qui ne sont plus testés, avec la date de leur dernier sondage */
   former: { subject: PollSubject; lastPoll: Date }[];
@@ -195,13 +238,17 @@ function institutesOf(points: readonly PollPoint[]): string[] {
  * sujets encore testés (choix de Claude du 14/12/2026, à valider) ; ordre : moyenne la plus récente décroissante, puis
  * dernier point, puis nom (ordre factuel, sans choix éditorial).
  */
-export async function getFirstRoundView(electionId: string, publishedBefore: Date | null): Promise<FirstRoundView> {
+export async function getFirstRoundView(
+  electionId: string,
+  publishedBefore: Date | null,
+  windowDays: AverageWindow,
+): Promise<FirstRoundView> {
   const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_1, publishedBefore);
   const points = toPollPoints(hypotheses);
   const lastTime = points.length > 0 ? Math.max(...points.map((p) => p.fieldworkEnd.getTime())) : null;
-  const all = [...subjects.values()].map((subject) => seriesOf(points, subject));
+  const all = [...subjects.values()].map((subject) => seriesOf(points, subject, windowDays));
   const lastOf = (s: SubjectSeries) => Math.max(...s.points.map((p) => p.fieldworkEnd.getTime()));
-  const isCurrent = (s: SubjectSeries) => lastTime !== null && lastOf(s) > lastTime - AVERAGE_WINDOW_DAYS * MS_PER_DAY;
+  const isCurrent = (s: SubjectSeries) => lastTime !== null && lastOf(s) > lastTime - windowDays * MS_PER_DAY;
   const latestValue = (s: SubjectSeries) => {
     const avg = s.average.at(-1);
     if (avg && lastTime !== null && avg.date.getTime() === lastTime) return avg.value;
@@ -226,7 +273,10 @@ export async function getFirstRoundView(electionId: string, publishedBefore: Dat
   return {
     current,
     former,
-    all: [...current, ...all.filter((s) => !isCurrent(s)).sort((a, b) => a.subject.name.localeCompare(b.subject.name, "fr"))],
+    all: [
+      ...current,
+      ...all.filter((s) => !isCurrent(s)).sort((a, b) => a.subject.name.localeCompare(b.subject.name, "fr")),
+    ],
     pollCount: points.length,
     institutes: institutesOf(points),
     lastPoll: lastTime !== null ? new Date(lastTime) : null,
@@ -250,7 +300,11 @@ export type SecondRoundView = {
  * nombre de sondages décroissant, puis noms (ordre factuel). Le duel réel en tête après le 1er tour viendra avec les
  * résultats officiels (aucun résultat enregistré à ce jour).
  */
-export async function getSecondRoundView(electionId: string, publishedBefore: Date | null): Promise<SecondRoundView> {
+export async function getSecondRoundView(
+  electionId: string,
+  publishedBefore: Date | null,
+  windowDays: AverageWindow,
+): Promise<SecondRoundView> {
   const { hypotheses, subjects, details } = await loadHypotheses(electionId, PollRound.TOUR_2, publishedBefore);
   const byDuel = new Map<string, HypothesisInput[]>();
   for (const h of hypotheses) {
@@ -267,9 +321,13 @@ export async function getSecondRoundView(electionId: string, publishedBefore: Da
         .map((key) => {
           const subject = subjects.get(key);
           if (!subject) throw new Error(`Sujet inconnu : ${key}.`);
-          return seriesOf(points, subject);
+          return seriesOf(points, subject, windowDays);
         })
-        .sort((x, y) => (y.average.at(-1)?.value ?? -1) - (x.average.at(-1)?.value ?? -1) || x.subject.name.localeCompare(y.subject.name, "fr"));
+        .sort(
+          (x, y) =>
+            (y.average.at(-1)?.value ?? -1) - (x.average.at(-1)?.value ?? -1) ||
+            x.subject.name.localeCompare(y.subject.name, "fr"),
+        );
       return { key: duelKey, subjects: [a, b], polls: points.length };
     })
     .sort(
@@ -412,7 +470,9 @@ export async function getPollCards(
 }
 
 /** Sources distinctes des sondages de l'élection (page « Sources et crédits »). */
-export async function getPollSources(electionId: string): Promise<{ sourceUrl: string; publishedAt: Date; polls: number }[]> {
+export async function getPollSources(
+  electionId: string,
+): Promise<{ sourceUrl: string; publishedAt: Date; polls: number }[]> {
   const rows = await prisma.poll.groupBy({
     by: ["sourceUrl", "publishedAt"],
     where: { electionId },
@@ -495,28 +555,34 @@ export async function getPollExportRows(
     const base = poll.intentionSampleSize?.toNumber() ?? null;
     // 2nd tour : une hypothèse est un duel ; avec un duel demandé, on ne garde que ses hypothèses
     const scores = poll.scores.map((score) => ({ subject: subjectOf(score), value: score.value.toNumber() }));
-    if (subjectMatch === "all" && wanted !== null && !(scores.length === wanted.size && scores.every((sc) => wanted.has(sc.subject.key)))) {
+    if (
+      subjectMatch === "all" &&
+      wanted !== null &&
+      !(scores.length === wanted.size && scores.every((sc) => wanted.has(sc.subject.key)))
+    ) {
       return [];
     }
     return scores
       .filter((sc) => wanted === null || wanted.has(sc.subject.key))
       .sort((a, b) => b.value - a.value)
-      .map((sc): PollExportRow => ({
-        pollGroup: poll.pollGroup,
-        institute: poll.institute,
-        sponsor: poll.sponsor,
-        buyer: poll.buyer,
-        fieldworkStart: poll.fieldworkStart,
-        fieldworkEnd: poll.fieldworkEnd,
-        sampleSize: poll.sampleSize,
-        samplePopulation: poll.samplePopulation,
-        intentionSampleSize: base,
-        hypothesis: poll.hypothesis,
-        subject: sc.subject,
-        value: sc.value,
-        margin: marginOfError(sc.value, base),
-        noticeUrl: poll.noticeUrl,
-        sourceUrl: poll.sourceUrl,
-      }));
+      .map(
+        (sc): PollExportRow => ({
+          pollGroup: poll.pollGroup,
+          institute: poll.institute,
+          sponsor: poll.sponsor,
+          buyer: poll.buyer,
+          fieldworkStart: poll.fieldworkStart,
+          fieldworkEnd: poll.fieldworkEnd,
+          sampleSize: poll.sampleSize,
+          samplePopulation: poll.samplePopulation,
+          intentionSampleSize: base,
+          hypothesis: poll.hypothesis,
+          subject: sc.subject,
+          value: sc.value,
+          margin: marginOfError(sc.value, base),
+          noticeUrl: poll.noticeUrl,
+          sourceUrl: poll.sourceUrl,
+        }),
+      );
   });
 }
