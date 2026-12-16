@@ -45,6 +45,7 @@ import {
   firstRoundPollsSheet,
   header,
   instituteSheet,
+  BELOW_ONE_TEXT,
   NOT_GIVEN,
   percent,
   type ReadableSheet,
@@ -62,7 +63,8 @@ const lastName = (subject: PollSubject) =>
 const widths = (list: number[]) => list.map((width) => ({ width }));
 
 function statusOf(subject: PollSubject): string {
-  return subject.kind === "candidate" ? "Candidat" : "Personnalité non candidate";
+  if (subject.kind === "person") return "Personnalité non candidate";
+  return subject.declared ? "Candidat déclaré" : "Candidat";
 }
 
 function familyOf(subject: PollSubject): string {
@@ -97,7 +99,7 @@ function synthesisCells(series: SubjectSeries, lastTime: number): Row {
           value: Math.round(summary.change * 10) / 10,
           format: "+0.0;-0.0;0.0",
         },
-    percent(summary.recentRange?.min ?? null),
+    summary.recentRange?.minBelowOne ? BELOW_ONE_TEXT : percent(summary.recentRange?.min ?? null),
     percent(summary.recentRange?.max ?? null),
     polls,
     summary.average?.institutes ?? null,
@@ -170,8 +172,8 @@ function detailCells(r: PollExportRow): Row {
     r.subject.name,
     statusOf(r.subject),
     familyOf(r.subject),
-    r.value,
-    r.margin === null ? NOT_GIVEN : Math.round(r.margin * 10) / 10,
+    r.belowOne ? BELOW_ONE_TEXT : r.value,
+    r.belowOne ? "—" : r.margin === null ? NOT_GIVEN : Math.round(r.margin * 10) / 10,
     r.noticeUrl,
     r.sourceUrl,
     r.pollGroup,

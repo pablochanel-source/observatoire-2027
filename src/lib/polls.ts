@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { PollRound, type PoliticalFamily } from "@/generated/prisma/client";
+import { CandidateStatus, PollRound, type PoliticalFamily } from "@/generated/prisma/client";
 import {
   type AverageWindow,
   averageSeries,
@@ -20,6 +20,8 @@ export type PollSubject =
       family: PoliticalFamily | null;
       /** Miniature Wikimedia (Candidate.photoUrl), null si pas de photo */
       photoUrl: string | null;
+      /** Candidature déclarée, avant la liste officielle du Conseil constitutionnel (Candidate.status DECLARE) */
+      declared: boolean;
     }
   | { key: string; kind: "person"; name: string };
 
@@ -38,7 +40,7 @@ export type SubjectSummary = {
   /** Moyenne du jour moins celle d'il y a `windowDays` jours, null si l'une des deux manque */
   change: number | null;
   /** Plus bas et plus haut score des sondages des `windowDays` derniers jours (tous instituts), null si aucun */
-  recentRange: { min: number; max: number } | null;
+  recentRange: { min: number; max: number; minBelowOne: boolean } | null;
 };
 
 export function summaryOf(series: SubjectSeries, lastTime: number | null): SubjectSummary {
@@ -47,16 +49,20 @@ export function summaryOf(series: SubjectSeries, lastTime: number | null): Subje
   const at = (time: number) => series.average.find((a) => a.date.getTime() === time) ?? null;
   const average = at(lastTime);
   const before = at(lastTime - span);
-  const recent = series.points
-    .filter((p) => p.fieldworkEnd.getTime() > lastTime - span)
-    .flatMap((p) => {
-      const value = p.values.get(series.subject.key);
-      return value === undefined ? [] : [value];
-    });
+  const recent = series.points.filter((p) => p.fieldworkEnd.getTime() > lastTime - span && p.values.has(series.subject.key));
+  const values = recent.map((p) => p.values.get(series.subject.key) ?? 0);
+  const min = Math.min(...values);
   return {
     average,
     change: average && before ? average.value - before.value : null,
-    recentRange: recent.length > 0 ? { min: Math.min(...recent), max: Math.max(...recent) } : null,
+    recentRange:
+      recent.length > 0
+        ? {
+            min,
+            max: Math.max(...values),
+            minBelowOne: recent.some((p) => p.belowOne.has(series.subject.key) && p.values.get(series.subject.key) === min),
+          }
+        : null,
   };
 }
 
@@ -121,6 +127,7 @@ type ScoreRow = {
     slug: string;
     politicalFamily: PoliticalFamily | null;
     photoUrl: string | null;
+    status: CandidateStatus;
   } | null;
 };
 
@@ -133,6 +140,7 @@ function subjectOf(score: ScoreRow): PollSubject {
       slug: score.candidate.slug,
       family: score.candidate.politicalFamily,
       photoUrl: score.candidate.photoUrl,
+      declared: score.candidate.status === CandidateStatus.DECLARE,
     };
   }
   if (score.personName) return { key: `p:${score.personName}`, kind: "person", name: score.personName };
@@ -143,7 +151,8 @@ const SCORE_SELECT = {
   candidateId: true,
   personName: true,
   value: true,
-  candidate: { select: { fullName: true, slug: true, politicalFamily: true, photoUrl: true } },
+  belowOne: true,
+  candidate: { select: { fullName: true, slug: true, politicalFamily: true, photoUrl: true, status: true } },
 } as const;
 
 /**
@@ -191,6 +200,7 @@ async function loadHypotheses(electionId: string, round: PollRound, publishedBef
         return [subject.key, score.value.toNumber()] as const;
       }),
     ),
+    belowOne: new Set(poll.scores.filter((score) => score.belowOne).map((score) => subjectOf(score).key)),
   }));
   return { hypotheses, subjects, details };
 }
@@ -363,11 +373,19 @@ export type PollCard = {
   sampleSize: number;
   samplePopulation: string | null;
   noticeUrl: string;
+  /**
+   * Rapport de l'institut d'où viennent les scores quand la notice ne les donne pas (Odoxa 2027, décision de Pablo du
+   * 16/12/2026) ; null si les scores viennent de la notice ou d'un jeu de données commun à plusieurs sondages (NSPPolls).
+   */
+  reportUrl: string | null;
   /** Date de publication enregistrée (2027 : 1re publication ; 2022 : date du fichier NSPPolls, non affichée) */
   publishedAt: Date;
   hypotheses: {
     label: string;
-    scores: { subject: PollSubject; value: number; margin: number | null }[];
+    /** Notice de l'hypothèse : un sondage publié en deux notices (Verian 2025) en a une par hypothèse */
+    noticeUrl: string;
+    /** belowOne : publié « < 1 », value vaut 0 et la marge n'est pas calculée */
+    scores: { subject: PollSubject; value: number; belowOne: boolean; margin: number | null }[];
   }[];
 };
 
@@ -436,10 +454,19 @@ export async function getPollCards(
       noticeUrl: true,
       publishedAt: true,
       hypothesis: true,
+      sourceUrl: true,
       scores: { select: SCORE_SELECT },
     },
-    orderBy: { hypothesis: "asc" },
+    // Un sondage publié en deux notices (Verian 2025) : les hypothèses de la première notice d'abord
+    orderBy: [{ publishedAt: "asc" }, { hypothesis: "asc" }],
   });
+  // Une source propre à un seul sondage, autre que sa notice, est le rapport de l'institut
+  const reportSources = await prisma.poll.groupBy({
+    by: ["sourceUrl", "pollGroup"],
+    where: { electionId, sourceUrl: { in: [...new Set(rows.filter((r) => r.sourceUrl !== r.noticeUrl).map((r) => r.sourceUrl))] } },
+  });
+  const pollsPerSource = new Map<string, number>();
+  for (const r of reportSources) pollsPerSource.set(r.sourceUrl, (pollsPerSource.get(r.sourceUrl) ?? 0) + 1);
   const cards = pageGroups.map((group): PollCard => {
     const hypotheses = rows.filter((r) => r.pollGroup === group);
     const first = hypotheses[0];
@@ -454,13 +481,20 @@ export async function getPollCards(
       sampleSize: first.sampleSize,
       samplePopulation: first.samplePopulation,
       noticeUrl: first.noticeUrl,
+      reportUrl: first.sourceUrl !== first.noticeUrl && pollsPerSource.get(first.sourceUrl) === 1 ? first.sourceUrl : null,
       publishedAt: first.publishedAt,
       hypotheses: hypotheses.map((h) => ({
         label: h.hypothesis,
+        noticeUrl: h.noticeUrl,
         scores: h.scores
           .map((score) => {
             const value = score.value.toNumber();
-            return { subject: subjectOf(score), value, margin: marginOfError(value, base(h)) };
+            return {
+              subject: subjectOf(score),
+              value,
+              belowOne: score.belowOne,
+              margin: score.belowOne ? null : marginOfError(value, base(h)),
+            };
           })
           .sort((a, b) => b.value - a.value || a.subject.name.localeCompare(b.subject.name, "fr")),
       })),
@@ -470,25 +504,41 @@ export async function getPollCards(
 }
 
 /** Sources distinctes des sondages de l'élection (page « Sources et crédits »). */
-export async function getPollSources(
-  electionId: string,
-): Promise<{ sourceUrl: string; publishedAt: Date; polls: number }[]> {
-  const rows = await prisma.poll.groupBy({
-    by: ["sourceUrl", "publishedAt"],
+/** Notices de la Commission des sondages (site officiel) */
+export const POLL_NOTICES_URL = "https://commission-des-sondages.fr/notices/";
+
+export type PollSources = {
+  /** Sondages dont les scores viennent de leur notice de la Commission des sondages (2027) */
+  fromNotices: number;
+  /** Jeux de données communs à plusieurs sondages (NSPPolls 2022), avec la date de la version reprise */
+  datasets: { sourceUrl: string; publishedAt: Date; polls: number }[];
+  /** Rapports d'institut d'où viennent les scores quand la notice ne les donne pas (Odoxa 2027) */
+  reports: { sourceUrl: string; institute: string; publishedAt: Date }[];
+};
+
+export async function getPollSources(electionId: string): Promise<PollSources> {
+  const rows = await prisma.poll.findMany({
     where: { electionId },
-    _count: { pollGroup: true },
+    distinct: ["pollGroup", "sourceUrl"],
+    select: { pollGroup: true, institute: true, sourceUrl: true, noticeUrl: true, publishedAt: true },
     orderBy: { publishedAt: "desc" },
   });
-  const groups = await Promise.all(
-    rows.map((r) =>
-      prisma.poll.findMany({
-        where: { electionId, sourceUrl: r.sourceUrl, publishedAt: r.publishedAt },
-        distinct: ["pollGroup"],
-        select: { pollGroup: true },
-      }),
-    ),
-  );
-  return rows.map((r, i) => ({ sourceUrl: r.sourceUrl, publishedAt: r.publishedAt, polls: groups[i].length }));
+  const notices = new Set(rows.filter((r) => r.sourceUrl === r.noticeUrl).map((r) => r.pollGroup));
+  const bySource = new Map<string, typeof rows>();
+  for (const r of rows.filter((row) => row.sourceUrl !== row.noticeUrl)) {
+    bySource.set(r.sourceUrl, [...(bySource.get(r.sourceUrl) ?? []), r]);
+  }
+  const external = [...bySource.entries()];
+  const reportGroups = new Set(external.filter(([, list]) => list.length === 1).map(([, [r]]) => r.pollGroup));
+  return {
+    fromNotices: [...notices].filter((group) => !reportGroups.has(group)).length,
+    datasets: external
+      .filter(([, list]) => list.length > 1)
+      .map(([sourceUrl, list]) => ({ sourceUrl, publishedAt: list[0].publishedAt, polls: list.length })),
+    reports: external
+      .filter(([, list]) => list.length === 1)
+      .map(([sourceUrl, [r]]) => ({ sourceUrl, institute: r.institute, publishedAt: r.publishedAt })),
+  };
 }
 
 /** Élection la plus récente, autre que celle donnée, qui a des sondages (lien de la page Sondages encore vide). */
@@ -514,6 +564,8 @@ export type PollExportRow = {
   hypothesis: string;
   subject: PollSubject;
   value: number;
+  /** Publié « < 1 » : value vaut 0 */
+  belowOne: boolean;
   margin: number | null;
   noticeUrl: string;
   sourceUrl: string;
@@ -554,7 +606,11 @@ export async function getPollExportRows(
   return polls.flatMap((poll) => {
     const base = poll.intentionSampleSize?.toNumber() ?? null;
     // 2nd tour : une hypothèse est un duel ; avec un duel demandé, on ne garde que ses hypothèses
-    const scores = poll.scores.map((score) => ({ subject: subjectOf(score), value: score.value.toNumber() }));
+    const scores = poll.scores.map((score) => ({
+      subject: subjectOf(score),
+      value: score.value.toNumber(),
+      belowOne: score.belowOne,
+    }));
     if (
       subjectMatch === "all" &&
       wanted !== null &&
@@ -579,7 +635,8 @@ export async function getPollExportRows(
           hypothesis: poll.hypothesis,
           subject: sc.subject,
           value: sc.value,
-          margin: marginOfError(sc.value, base),
+          belowOne: sc.belowOne,
+          margin: sc.belowOne ? null : marginOfError(sc.value, base),
           noticeUrl: poll.noticeUrl,
           sourceUrl: poll.sourceUrl,
         }),
