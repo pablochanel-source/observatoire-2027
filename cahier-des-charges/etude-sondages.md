@@ -144,6 +144,15 @@ Le 2nd tour est inchangé.
 8. Réserve légale (décision 7) et test des plages 2022 et 2027.
 9. Branchement 2027 : lecture des notices par la veille, confirmation par Pablo, script d'enregistrement.
 
+### Fait le 16/12/2026 (étape 9, sondages déjà publiés)
+
+Décisions de Pablo du 16/12/2026 : import immédiat en un lot validé (A) ; candidats déclarés en couleur, autres personnalités en gris (A) ; Odoxa lu dans le rapport de l'institut quand la notice ne donne pas les scores (A) ; « < 1 » enregistré à 0 et affiché « < 1 % » (A) ; lot validé avec ses 7 propositions (A) ; familles des partis sans nuance officielle proposées par Claude (B) puis validées (A). Détail dans `SUIVI.md` §1.
+
+- Lecture : 296 notices du thème « 2027 - Présidentielle » ; 84 notices d'intentions de vote retenues (83 sondages, 459 hypothèses : 348 au 1er tour, 111 duels), de mars 2023 au 15/12/2026 ; score = colonne que l'institut désigne comme publiée ; chaque hypothèse totalise 100 % (97 à 103 accepté pour les arrondis). Notices écartées : potentiel électoral, primaire, stature, autres sujets, question ouverte, sous-population.
+- Données : `scripts/data/sondages-2027.json` (une entrée par sondage, une notice et une source par hypothèse) ; `scripts/data/candidats-2027.ts` (16 candidats déclarés, liste LCP du 3/12/2026, familles).
+- Écran : « < 1 % » sans marge ; lien « Notice de cette hypothèse » quand un sondage a deux notices ; lien « Rapport de l'institut » quand les scores viennent du rapport ; page Sources : sondages lus dans leur notice, rapports Odoxa un par un ; export : « < 1 » et statut « Candidat déclaré ».
+- Reste : lecture automatique des nouvelles notices par la veille (démarre à la mise en ligne, décision 6B), mise à jour des candidats déclarés jusqu'à la liste officielle.
+
 ## 8. Décisions à prendre (posées une par une)
 
 1. **Source des sondages 2022 pour tester** — A : NSPPolls complet (409 sondages, Licence Ouverte) + contrôle de 20 sondages contre les notices ; B : NSPPolls après la liste officielle seulement (189 sondages) ; C : ressaisie à la main depuis les notices. Reco A. **Choix de Pablo (14/12/2026) : A.**

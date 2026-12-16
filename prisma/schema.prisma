@@ -268,6 +268,9 @@ model PollScore {
   /// Personnalité testée non candidate (ou ligne « autre » de l'institut), nom tel que publié
   personName  String?
   value       Decimal @db.Decimal(5, 2)
+  /// Score publié « < 1 » (ou « - » chez Ifop) : value vaut 0 et compte 0 dans la moyenne, l'écran affiche « < 1 % »
+  /// (décision de Pablo du 16/12/2026, option A)
+  belowOne    Boolean @default(false)
 
   poll      Poll       @relation(fields: [pollId], references: [id])
   candidate Candidate? @relation(fields: [candidateId], references: [id], onDelete: Restrict)

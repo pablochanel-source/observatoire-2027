@@ -12,7 +12,8 @@ export const POLITICAL_FAMILY_NOTICE = "Classement indicatif de l'Observatoire";
  *
  * Décision de Pablo du 10/12/2026 : cette table vaut pour 2022 (LFI reste GAUCHE, grille des législatives 2022).
  * Pour 2027, la famille de chaque parti sera revue à partir de la grille officielle des nuances la plus récente
- * (municipales 2026 : LFI dans le bloc extrême gauche). Point ouvert « familles 2027 » dans SUIVI.md §4.
+ * (municipales 2026 : LFI dans le bloc extrême gauche). Appliqué le 16/12/2026 aux candidats déclarés 2027 :
+ * scripts/data/candidats-2027.ts (famille enregistrée candidat par candidat, partis sans nuance validés par Pablo).
  */
 export const NUANCE_TO_FAMILY: Readonly<Record<string, PoliticalFamily>> = {
   // « Divers extrême gauche » : Lutte ouvrière, NPA… (Arthaud, Poutou)

@@ -28,6 +28,11 @@ import { SOURCE_ANCHORS, sourcesHref } from "@/lib/sources";
 
 export const numberFr = new Intl.NumberFormat("fr-FR");
 export const percentFr = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+
+/** Score d'un sondage : « < 1 % » s'il est publié ainsi (enregistré à 0, décision de Pablo du 16/12/2026). */
+export function scoreText(value: number, belowOne: boolean): string {
+  return belowOne ? "< 1 %" : `${percentFr.format(value)} %`;
+}
 const marginFr = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const dayMonthYear = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 /** Date de publication (instant) : jour et heure de Paris */
@@ -78,6 +83,7 @@ export function toChartSeries(list: readonly SubjectSeries[], details: ReadonlyM
             fieldwork: fieldworkLabel(detail.fieldworkStart, p.fieldworkEnd),
             sample: sampleLabel(detail.sampleSize, detail.samplePopulation),
             hypotheses: detail.hypotheses,
+            belowOne: p.belowOne.has(s.subject.key),
           },
         ];
       }),
@@ -156,6 +162,7 @@ function PollCardView({
   electionSlug: string;
   showPublication: boolean;
 }) {
+  const reportUrl = card.reportUrl;
   return (
     <li className="rounded-xl border border-line p-4">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -163,9 +170,16 @@ function PollCardView({
           {card.institute}
           <span className="font-sans text-sm font-normal text-mute"> pour {card.sponsor ?? "commanditaire non communiqué"}</span>
         </h3>
-        <a href={card.noticeUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-blue underline">
-          Notice<span className="sr-only"> du sondage {card.institute} (nouvel onglet)</span>
-        </a>
+        <span className="flex gap-3 text-sm">
+          {reportUrl ? (
+            <a href={reportUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+              Rapport de l&apos;institut<span className="sr-only"> {card.institute}, source des scores (nouvel onglet)</span>
+            </a>
+          ) : null}
+          <a href={card.noticeUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+            Notice<span className="sr-only"> du sondage {card.institute} (nouvel onglet)</span>
+          </a>
+        </span>
       </div>
       <p className="mb-3 text-sm text-mute">
         Terrain : {fieldworkLabel(card.fieldworkStart, card.fieldworkEnd)} · Échantillon :{" "}
@@ -177,16 +191,25 @@ function PollCardView({
         {card.hypotheses.map((h) => (
           <div key={h.label} className="rounded-lg bg-soft p-3">
             {h.label ? <p className="mb-1.5 text-sm font-semibold">{h.label}</p> : null}
+            {h.noticeUrl !== card.noticeUrl ? (
+              <p className="mb-1.5 text-xs">
+                <a href={h.noticeUrl} target="_blank" rel="noopener noreferrer" className="text-blue underline">
+                  Notice de cette hypothèse<span className="sr-only"> (nouvel onglet)</span>
+                </a>
+              </p>
+            ) : null}
             <ul className="space-y-0.5 text-sm">
               {h.scores.map((s) => (
                 <li key={s.subject.key} className="flex items-baseline justify-between gap-3">
                   <SubjectName subject={s.subject} electionSlug={electionSlug} />
                   <span className="tabular-nums">
-                    {percentFr.format(s.value)} %
-                    <span className="text-mute">
-                      {" "}
-                      {s.margin === null ? "(marge non communiquée)" : `± ${marginFr.format(s.margin)}`}
-                    </span>
+                    {scoreText(s.value, s.belowOne)}
+                    {s.belowOne ? null : (
+                      <span className="text-mute">
+                        {" "}
+                        {s.margin === null ? "(marge non communiquée)" : `± ${marginFr.format(s.margin)}`}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}
@@ -651,7 +674,7 @@ export function SubjectCards({
               <span className="text-xs text-mute">
                 Sondages des 30 derniers jours :{" "}
                 {summary.recentRange
-                  ? `${percentFr.format(summary.recentRange.min)} – ${percentFr.format(summary.recentRange.max)} %`
+                  ? `${summary.recentRange.minBelowOne ? "< 1" : percentFr.format(summary.recentRange.min)} – ${percentFr.format(summary.recentRange.max)} %`
                   : "aucun"}
                 {summary.average ? ` · ${summary.average.institutes} instituts` : ""}
               </span>
@@ -838,23 +861,33 @@ export function PollTable({
   const columnKeys = new Set(columns.map((c) => c.key));
   const counted = (h: PollCard["hypotheses"][number]) =>
     !duels || (h.scores.length === columnKeys.size && h.scores.every((sc) => columnKeys.has(sc.subject.key)));
+  // Score sans « % » ; « < 1 » quand toutes les hypothèses le publient ainsi
+  const scoreNumber = (value: number, belowOne: boolean) => (belowOne ? "< 1" : percentFr.format(value));
   const valueOf = (card: PollCard, key: string) => {
-    const values = card.hypotheses
-      .filter(counted)
-      .flatMap((h) => h.scores.filter((s) => s.subject.key === key).map((s) => s.value));
-    return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
+    const scores = card.hypotheses.filter(counted).flatMap((h) => h.scores.filter((s) => s.subject.key === key));
+    return scores.length === 0
+      ? null
+      : {
+          value: scores.reduce((a, s) => a + s.value, 0) / scores.length,
+          belowOne: scores.every((s) => s.belowOne),
+        };
   };
   const shortName = (subject: PollSubject) => subject.name.split(" ").slice(1).join(" ") || subject.name;
   // Sujets d'un sondage avec leur score (moyenne des hypothèses qui les testent), du plus haut au plus bas
   const resultsOf = (card: PollCard) => {
-    const bySubject = new Map<string, { subject: PollSubject; values: number[] }>();
+    const bySubject = new Map<string, { subject: PollSubject; values: number[]; belowOne: boolean }>();
     for (const score of card.hypotheses.flatMap((h) => h.scores)) {
-      const entry = bySubject.get(score.subject.key) ?? { subject: score.subject, values: [] };
+      const entry = bySubject.get(score.subject.key) ?? { subject: score.subject, values: [], belowOne: true };
       entry.values.push(score.value);
+      entry.belowOne &&= score.belowOne;
       bySubject.set(score.subject.key, entry);
     }
     return [...bySubject.values()]
-      .map((e) => ({ subject: e.subject, value: e.values.reduce((a, b) => a + b, 0) / e.values.length }))
+      .map((e) => ({
+        subject: e.subject,
+        value: e.values.reduce((a, b) => a + b, 0) / e.values.length,
+        belowOne: e.belowOne,
+      }))
       .sort((a, b) => b.value - a.value);
   };
   const grid =
@@ -902,12 +935,12 @@ export function PollTable({
                           .map((h) =>
                             [...h.scores]
                               .sort((a, b) => b.value - a.value)
-                              .map((sc) => `${sc.subject.name} ${percentFr.format(sc.value)}`)
+                              .map((sc) => `${sc.subject.name} ${scoreNumber(sc.value, sc.belowOne)}`)
                               .join(" – "),
                           )
                           .join(" ; ")
                       : resultsOf(card)
-                          .map((r) => `${r.subject.name} ${percentFr.format(r.value)}`)
+                          .map((r) => `${r.subject.name} ${scoreNumber(r.value, r.belowOne)}`)
                           .join(" · ")}
                   </span>
                 ) : null}
@@ -916,7 +949,7 @@ export function PollTable({
                   return (
                     <span key={c.key} className="text-right tabular-nums">
                       <span className="sr-only">{c.name} : </span>
-                      {value === null ? <span className="text-mute">—</span> : `${percentFr.format(value)}`}
+                      {value === null ? <span className="text-mute">—</span> : scoreNumber(value.value, value.belowOne)}
                     </span>
                   );
                 })}
@@ -1016,8 +1049,10 @@ export function SubjectComparison({
         label: `${p.institute} · ${shortDay.format(p.fieldworkEnd)}`,
         title: `${p.institute}${detail?.sponsor ? ` pour ${detail.sponsor}` : ""}, terrain ${detail ? fieldworkLabel(detail.fieldworkStart, p.fieldworkEnd) : dayMonthYear.format(p.fieldworkEnd)}`,
         values: {},
+        belowOne: [],
       };
       row.values[s.subject.key] = value;
+      if (p.belowOne.has(s.subject.key)) row.belowOne.push(s.subject.key);
       polls.set(p.pollGroup, row);
     }
   }

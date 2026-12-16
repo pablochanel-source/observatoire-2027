@@ -25,6 +25,8 @@ export type ChartPoint = {
   sample: string;
   /** Nombre d'hypothèses du sondage : au-delà de 1, la valeur est la moyenne des hypothèses (décision 4A) */
   hypotheses: number;
+  /** Publié « < 1 » dans toutes les hypothèses (y vaut 0) : affiché « < 1 % » */
+  belowOne: boolean;
 };
 
 export type ChartSeries = {
@@ -236,7 +238,7 @@ function ReadingBox({
                   </span>
                 </span>
                 <span className="ml-auto whitespace-nowrap pl-3 font-semibold tabular-nums">
-                  {percentFr.format(p.point.y)} %
+                  {p.point.belowOne ? "< 1" : percentFr.format(p.point.y)} %
                 </span>
               </p>
             ))}

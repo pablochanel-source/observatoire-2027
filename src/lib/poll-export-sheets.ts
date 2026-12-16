@@ -16,6 +16,8 @@ import { AVERAGE_WINDOW_DAYS } from "@/lib/poll-average";
 import type { DuelSeries, PollExportRow, PollSubject, SubjectSeries } from "@/lib/polls";
 
 export const NOT_GIVEN = "Non communiqué";
+/** Score publié « < 1 » (enregistré à 0, décision de Pablo du 16/12/2026) */
+export const BELOW_ONE_TEXT = "< 1";
 const DATE_FORMAT = "dd/mm/yyyy";
 const PERCENT_FORMAT = "0.0";
 const HEADER_BACKGROUND = "#1F2430";
@@ -190,19 +192,21 @@ function monthBand(time: number, labels: string[], colors: (string | null)[]): R
 export function firstRoundPollsSheet(rows: PollExportRow[], subjects: SubjectSeries[]): ReadableSheet {
   const days = subjects[0]?.windowDays ?? AVERAGE_WINDOW_DAYS;
   const keys = subjects.map((s) => s.subject.key);
-  const polls = new Map<string, { info: PollExportRow; values: Map<string, number[]> }>();
+  const polls = new Map<string, { info: PollExportRow; values: Map<string, PollExportRow[]> }>();
   for (const r of rows) {
     if (!keys.includes(r.subject.key)) continue;
-    const poll = polls.get(r.pollGroup) ?? { info: r, values: new Map<string, number[]>() };
-    poll.values.set(r.subject.key, [...(poll.values.get(r.subject.key) ?? []), r.value]);
+    const poll = polls.get(r.pollGroup) ?? { info: r, values: new Map<string, PollExportRow[]>() };
+    poll.values.set(r.subject.key, [...(poll.values.get(r.subject.key) ?? []), r]);
     polls.set(r.pollGroup, poll);
   }
   const list = [...polls.values()].map(({ info, values }) => ({
     info,
     scores: keys.map((key) => {
       const all = values.get(key);
-      return all ? all.reduce((a, b) => a + b, 0) / all.length : null;
+      return all ? all.reduce((a, b) => a + b.value, 0) / all.length : null;
     }),
+    // Publié « < 1 » dans toutes les hypothèses : la case l'écrit tel quel
+    belowOne: keys.map((key) => values.get(key)?.every((r) => r.belowOne) ?? false),
   }));
   const colors = subjects.map((s) => imageColor(s.subject));
   const ranges = keys.map((_, i) => {
@@ -227,7 +231,9 @@ export function firstRoundPollsSheet(rows: PollExportRow[], subjects: SubjectSer
     }
     table.push([
       ...pollInfo(poll.info),
-      ...poll.scores.map((v, i) => shaded(v, colors[i], ranges[i].min, ranges[i].max)),
+      ...poll.scores.map((v, i) =>
+        poll.belowOne[i] ? { value: BELOW_ONE_TEXT, align: "center" as const } : shaded(v, colors[i], ranges[i].min, ranges[i].max),
+      ),
       poll.info.noticeUrl,
     ]);
   }

@@ -34,6 +34,8 @@ export type HypothesisInput = {
   fieldworkEnd: Date;
   /** Clé du sujet → score (%) : candidat (`c:<id>`) ou personnalité (`p:<nom>`) */
   scores: ReadonlyMap<string, number>;
+  /** Sujets dont le score est publié « < 1 » (enregistré à 0, décision de Pablo du 16/12/2026) */
+  belowOne: ReadonlySet<string>;
 };
 
 /** Un sondage réduit à un point par sujet (4A). */
@@ -43,6 +45,8 @@ export type PollPoint = {
   fieldworkEnd: Date;
   /** Clé du sujet → moyenne de ses scores dans les hypothèses du sondage où il figure */
   values: ReadonlyMap<string, number>;
+  /** Sujets publiés « < 1 » dans toutes les hypothèses du sondage où ils figurent : affichés « < 1 % » */
+  belowOne: ReadonlySet<string>;
 };
 
 export type AveragePoint = {
@@ -55,7 +59,10 @@ export type AveragePoint = {
 
 /** Regroupe les hypothèses d'un même sondage (même pollGroup) en un point par sujet (décision 4A). */
 export function toPollPoints(hypotheses: readonly HypothesisInput[]): PollPoint[] {
-  const groups = new Map<string, { first: HypothesisInput; sums: Map<string, { total: number; count: number }> }>();
+  const groups = new Map<
+    string,
+    { first: HypothesisInput; sums: Map<string, { total: number; count: number; belowOne: number }> }
+  >();
   for (const h of hypotheses) {
     let group = groups.get(h.pollGroup);
     if (!group) {
@@ -68,9 +75,10 @@ export function toPollPoints(hypotheses: readonly HypothesisInput[]): PollPoint[
       throw new Error(`Sondage ${h.pollGroup} : institut ou date de fin de terrain différents selon l'hypothèse.`);
     }
     for (const [subject, value] of h.scores) {
-      const sum = group.sums.get(subject) ?? { total: 0, count: 0 };
+      const sum = group.sums.get(subject) ?? { total: 0, count: 0, belowOne: 0 };
       sum.total += value;
       sum.count += 1;
+      if (h.belowOne.has(subject)) sum.belowOne += 1;
       group.sums.set(subject, sum);
     }
   }
@@ -79,6 +87,7 @@ export function toPollPoints(hypotheses: readonly HypothesisInput[]): PollPoint[
     institute: first.institute,
     fieldworkEnd: first.fieldworkEnd,
     values: new Map([...sums].map(([subject, s]) => [subject, s.total / s.count])),
+    belowOne: new Set([...sums].filter(([, s]) => s.belowOne === s.count).map(([subject]) => subject)),
   }));
 }
 

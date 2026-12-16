@@ -13,6 +13,8 @@ export type PollColumnsRow = {
   title: string;
   /** Clé du sujet → score (moyenne des hypothèses) ; absent si le sondage ne le teste pas */
   values: Record<string, number>;
+  /** Sujets publiés « < 1 » (valeur 0) : affichés « < 1 % » */
+  belowOne: string[];
 };
 
 type BarSpec = { key: string; name: string; color: string };
@@ -30,7 +32,11 @@ function makeTooltip(bars: readonly BarSpec[]) {
         <p className="mb-1 font-semibold">{row.title}</p>
         {bars.map((b) => (
           <p key={b.key}>
-            {b.name} : {row.values[b.key] === undefined ? "non testé" : `${percentFr.format(row.values[b.key])} %`}
+            {b.name} : {row.values[b.key] === undefined
+              ? "non testé"
+              : row.belowOne.includes(b.key)
+                ? "< 1 %"
+                : `${percentFr.format(row.values[b.key])} %`}
           </p>
         ))}
       </div>

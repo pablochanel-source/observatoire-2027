@@ -5,7 +5,7 @@ import { ALLIANCE_TYPE_LABELS } from "@/lib/alliances";
 import { DEPARTMENT_CONTOURS } from "@/lib/department-contours";
 import { electionName, formatPublishedAt, getElectionBySlug } from "@/lib/election";
 import { COMMUNE_POSITIONS_SOURCE, OPEN_LICENCE } from "@/lib/map-sources";
-import { getPollSources } from "@/lib/polls";
+import { getPollSources, POLL_NOTICES_URL } from "@/lib/polls";
 import { SOURCE_ANCHORS, getSourcesPageData } from "@/lib/sources";
 
 type Props = { params: Promise<{ election: string }> };
@@ -129,14 +129,28 @@ export default async function SourcesPage({ params }: Props) {
         </Section>
       ) : null}
 
-      {pollSources.length > 0 ? (
+      {pollSources.fromNotices + pollSources.datasets.length + pollSources.reports.length > 0 ? (
         <Section id={SOURCE_ANCHORS.polls} title="Sondages">
           <ul>
-            {pollSources.map((p) => (
-              <li key={p.sourceUrl + p.publishedAt.toISOString()} className={LINE}>
+            {pollSources.fromNotices > 0 ? (
+              <li className={LINE}>
+                {numberFr.format(pollSources.fromNotices)} sondage{pollSources.fromNotices > 1 ? "s" : ""} : scores lus
+                dans la notice de chaque sondage, publiée par la{" "}
+                <External href={POLL_NOTICES_URL}>Commission des sondages</External> ; chaque sondage renvoie à sa notice.
+              </li>
+            ) : null}
+            {pollSources.datasets.map((p) => (
+              <li key={p.sourceUrl} className={LINE}>
                 {numberFr.format(p.polls)} sondages : <External href={p.sourceUrl}>{new URL(p.sourceUrl).hostname}</External>,
                 version du {formatPublishedAt(p.publishedAt)} ; chaque sondage renvoie aussi à sa notice de la Commission
                 des sondages.
+              </li>
+            ))}
+            {pollSources.reports.map((p) => (
+              <li key={p.sourceUrl} className={LINE}>
+                Sondage {p.institute} publié le {formatPublishedAt(p.publishedAt)} : scores lus dans le{" "}
+                <External href={p.sourceUrl}>rapport de l&apos;institut</External>, la notice de la Commission des sondages
+                ne les donnant pas.
               </li>
             ))}
           </ul>
