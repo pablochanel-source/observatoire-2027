@@ -57,6 +57,116 @@ export const DECLARED_CANDIDATES_2027: readonly DeclaredCandidate[] = [
   { slug: "teddy-riner", fullName: "Teddy RINER", pollName: "Teddy Riner", party: null, nuance: null, family: SANS_ETIQUETTE },
 ];
 
+/**
+ * Photo d'un candidat (même méthode que 2022, prisma/seed.ts) : miniature officielle Wikimedia de 250 px de large,
+ * aucune copie chez nous ; auteur et licence tels qu'indiqués sur la page Commons.
+ */
+export type CandidatePhoto = { url: string; credit: string; license: string; sourceUrl: string };
+
+// Photos (demande de Pablo du 16/12/2026) : image principale Wikidata (P18, rang « préféré » sinon la première), licence
+// libre vérifiée sur la page Commons le 16/12/2026 (CC BY, CC BY-SA, CC0) ; pour un recadrage d'une photo Flickr, revue
+// de licence (FlickreviewR) validée sur l'original.
+export const PHOTOS_2027: Readonly<Record<string, CandidatePhoto>> = {
+  "nathalie-arthaud": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Nathalie_Arthaud_%28LO%29_19-05-2024.jpg/250px-Nathalie_Arthaud_%28LO%29_19-05-2024.jpg",
+    credit: "Kokluts",
+    license: "CC BY-SA 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Nathalie_Arthaud_(LO)_19-05-2024.jpg",
+  },
+  "jean-luc-melenchon": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Jean_Luc_M%C3%A9lenchon_en_mai_2026-_55261894422_%28cropped%29.jpg/250px-Jean_Luc_M%C3%A9lenchon_en_mai_2026-_55261894422_%28cropped%29.jpg",
+    credit: "jlm2017.fr",
+    license: "CC BY 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Jean_Luc_M%C3%A9lenchon_en_mai_2026-_55261894422_(cropped).jpg",
+  },
+  "fabien-roussel": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Roussel_Fabien_1.jpg/250px-Roussel_Fabien_1.jpg",
+    credit: "Zouhair NAKARA",
+    license: "CC BY-SA 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Roussel_Fabien_1.jpg",
+  },
+  // Image principale Wikidata sous licence du Parlement européen (pas une licence libre) : portrait CC BY-SA de la
+  // catégorie Commons « Raphaël Glucksmann », le plus récent en buste.
+  "raphael-glucksmann": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/Glucksmann_2026_cropped.jpg/250px-Glucksmann_2026_cropped.jpg",
+    credit: "Port!mimi!able",
+    license: "CC BY-SA 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Glucksmann_2026_cropped.jpg",
+  },
+  "gabriel-attal": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Gabriel_Attal_2025_%28close_crop%29.jpg/250px-Gabriel_Attal_2025_%28close_crop%29.jpg",
+    credit: "Ismail Aissoub",
+    license: "CC BY 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Gabriel_Attal_2025_(close_crop).jpg",
+  },
+  "edouard-philippe": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/%C3%89douard_Philippe_2019_%28cropped%29.jpg/250px-%C3%89douard_Philippe_2019_%28cropped%29.jpg",
+    credit: "Jacques Paquier",
+    license: "CC BY 2.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:%C3%89douard_Philippe_2019_(cropped).jpg",
+  },
+  "bruno-retailleau": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/Bruno_Retailleau_-_Ministre_de_l%27Int%C3%A9rieur_fran%C3%A7ais_%28cropped%29.jpg/250px-Bruno_Retailleau_-_Ministre_de_l%27Int%C3%A9rieur_fran%C3%A7ais_%28cropped%29.jpg",
+    credit: "Anthonymontardyfr",
+    license: "CC BY 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Bruno_Retailleau_-_Ministre_de_l'Int%C3%A9rieur_fran%C3%A7ais_(cropped).jpg",
+  },
+  "nicolas-dupont-aignan": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Nicolas_Dupont-Aignan%2C_homme_politique_fran%C3%A7ais.jpg/250px-Nicolas_Dupont-Aignan%2C_homme_politique_fran%C3%A7ais.jpg",
+    credit: "Debout la France",
+    license: "CC BY-SA 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Nicolas_Dupont-Aignan,_homme_politique_fran%C3%A7ais.jpg",
+  },
+  "marine-le-pen": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Marine_Le_Pen_2025_%28cropped%29.jpg/250px-Marine_Le_Pen_2025_%28cropped%29.jpg",
+    credit: "Vox España",
+    license: "CC0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Marine_Le_Pen_2025_(cropped).jpg",
+  },
+  "eric-zemmour": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Portrait_d%27%C3%89ric_Zemmour%2C_avril_2022.jpg/250px-Portrait_d%27%C3%89ric_Zemmour%2C_avril_2022.jpg",
+    credit: "Anh De France",
+    license: "CC0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Portrait_d'%C3%89ric_Zemmour,_avril_2022.jpg",
+  },
+  "david-lisnard": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ce/David_Lisnard_en_2026.jpg/250px-David_Lisnard_en_2026.jpg",
+    credit: "Grégor Sauvagère",
+    license: "CC BY-SA 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:David_Lisnard_en_2026.jpg",
+  },
+  "dominique-de-villepin": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Dominique_de_Villepin_%282010%29.jpg/250px-Dominique_de_Villepin_%282010%29.jpg",
+    credit: "Georges Seguin (Okki)",
+    license: "CC BY-SA 3.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Dominique_de_Villepin_(2010).jpg",
+  },
+  "francois-asselineau": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Fran%C3%A7ois_ASSELINEAU.jpg/250px-Fran%C3%A7ois_ASSELINEAU.jpg",
+    credit: "Union Populaire Républicaine",
+    license: "CC BY-SA 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Fran%C3%A7ois_ASSELINEAU.jpg",
+  },
+  "jean-lassalle": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Jean_Lassalle_03_%28cropped%29.jpg/250px-Jean_Lassalle_03_%28cropped%29.jpg",
+    credit: "Antoine Lamielle",
+    license: "CC BY-SA 4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Jean_Lassalle_03_(cropped).jpg",
+  },
+  "natacha-polony": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/Natacha_Polony_Cannes_2015.jpg/250px-Natacha_Polony_Cannes_2015.jpg",
+    credit: "Georges Biard",
+    license: "CC BY-SA 3.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Natacha_Polony_Cannes_2015.jpg",
+  },
+  "teddy-riner": {
+    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Teddy_Riner_Cannes_2016.jpg/250px-Teddy_Riner_Cannes_2016.jpg",
+    credit: "Georges Biard",
+    license: "CC BY-SA 3.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Teddy_Riner_Cannes_2016.jpg",
+  },
+};
+
 /** Cités comme déclarés par la liste LCP du 3/12/2026, retirés depuis (source du retrait). */
 export const WITHDRAWN = [
   {
