@@ -184,4 +184,45 @@ export const ALLIANCES: AllianceEntry[] = [
       { role: BENEFICIAIRE, candidate: "jean-luc-melenchon" },
     ],
   },
+  // Soutiens déclarés repérés par la veille le 17/12/2026, ajoutés à la demande de Pablo (17/12/2026). Déclarations
+  // seules : « Annoncé », non affichés tant qu'un acte concret sourcé ne les confirme pas. Non saisi : Bernard Cazeneuve
+  // (« tout proche de soutenir » Raphaël Glucksmann, Libération du 16/12/2026) : aucune déclaration à ce jour.
+  {
+    id: "presidentielle-2027-bouamrane-glucksmann",
+    election: "presidentielle-2027",
+    type: AllianceType.SOUTIEN,
+    status: AllianceStatus.ANNONCE,
+    eventDate: "2026-12-03",
+    // Retrait de sa propre candidature annoncé dans la même déclaration (BFMTV), au profit de Raphaël Glucksmann.
+    quote: "Aujourd'hui, force est de constater que le meilleur candidat pour incarner la social-démocratie, c'est [lui]",
+    previousId: null,
+    // LCP, « Présidentielle 2027 : Karim Bouamrane, le maire PS de Saint-Ouen, retire sa candidature et soutient Raphaël
+    // Glucksmann »
+    sourceUrl:
+      "https://lcp.fr/actualites/presidentielle-2027-karim-bouamrane-le-maire-ps-de-saint-ouen-retire-sa-candidature-et",
+    publishedAt: "2026-12-03T09:34:13+01:00",
+    actors: [
+      { role: EMETTEUR, person: "Karim Bouamrane", family: PoliticalFamily.GAUCHE },
+      { role: BENEFICIAIRE, candidate: "raphael-glucksmann" },
+    ],
+  },
+  {
+    id: "presidentielle-2027-kasbarian-lisnard",
+    election: "presidentielle-2027",
+    type: AllianceType.SOUTIEN,
+    status: AllianceStatus.ANNONCE,
+    // Annonce dans Le Figaro le dimanche 6/12/2026, redite sur TF1 le 7/12 (LCP).
+    eventDate: "2026-12-06",
+    quote: "David Lisnard est en train de fédérer autour de lui, autour de ses propositions, des personnalités.",
+    previousId: null,
+    // LCP, « Présidentielle : le député et ancien ministre macroniste Guillaume Kasbarian rejoint les rangs de David
+    // Lisnard » (il rejoindra Nouvelle Énergie)
+    sourceUrl:
+      "https://lcp.fr/actualites/presidentielle-le-depute-et-ancien-ministre-macroniste-guillaume-kasbarian-rejoint-les",
+    publishedAt: "2026-12-07T09:16:06+01:00",
+    actors: [
+      { role: EMETTEUR, person: "Guillaume Kasbarian", family: null },
+      { role: BENEFICIAIRE, candidate: "david-lisnard" },
+    ],
+  },
 ];
