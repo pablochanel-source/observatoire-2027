@@ -56,3 +56,11 @@ Légende : **C** = confirmation de Pablo ; **Auto** = automatique avec contrôle
 6. **B** : rien n'est lancé avant la mise en ligne de l'app ; toute la veille (A et B) démarre d'un coup à ce moment-là.
 
 Reste à faire à l'installation : relever et tester une par une les adresses des flux RSS ; vérifier le format des relevés Arcom 2027 au 1er relevé. Point ouvert : rôle de Claude Haiku dans l'app (CLAUDE.md §3), la veille éditoriale passant par Claude dans le projet.
+
+## 5. Construction (17/12/2026)
+
+Décision de Pablo du 17/12/2026 (option A) : la veille est une tâche Claude dans le projet (pas de Vercel Cron, pas de table « en attente », pas d'écran d'administration).
+
+- `scripts/veille.ts` : relève les nouveautés et les affiche en JSON, sans rien écrire en base. Sondages : nouvelles notices du thème « 2027 - Présidentielle » (signalées « intentions de vote » si le titre porte « IV ») ; actualité : articles des flux RSS vérifiés qui parlent de la présidentielle et d'un événement suivi (candidature, ralliement, retrait, accord, parrainage, décret…). `--marquer` enregistre les éléments signalés dans l'état (`/mnt/project-files/veille/vus.json`, hors dépôt ; au premier passage, les notices du lot du 16/12/2026 comptent comme vues).
+- Circuit : la tâche planifiée (créée à la mise en ligne, 6B) lance le script toutes les 2-3 h, Claude lit chaque nouveauté, notifie Pablo (une notification par passage, rien si rien de nouveau) ; sur « oui », ajout dans `scripts/data/` (sondages, alliances, candidats) par une PR que Claude fusionne, puis Pablo lance l'import.
+- Sources branchées : Commission des sondages, LCP. En attente d'autorisation dans l'environnement : Journal officiel (DILA), Conseil constitutionnel, Public Sénat, Le Monde, Le Figaro, Libération (SUIVI.md §4).
